@@ -1,6 +1,6 @@
 namespace TilesetMonk.Tests;
 
-public class TileImagesTests
+public sealed class TileImagesTests
 {
     [Fact]
     public void ReadMask_BlackOnWhite_SetsBlackPixels()

@@ -18,6 +18,7 @@ public static class SafeFile
 
         // The temporary file is in the same folder, so the move is a rename on the same volume and happens in one step.
         var temporary = Path.Combine(folder, $".{Path.GetFileName(target)}.{Guid.NewGuid():N}.tmp");
+        var moved = false;
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -27,11 +28,14 @@ public static class SafeFile
             }
 
             File.Move(temporary, target, overwrite: true);
+            moved = true;
         }
-        catch
+        finally
         {
-            DeleteQuietly(temporary);
-            throw;
+            if (!moved)
+            {
+                DeleteQuietly(temporary);
+            }
         }
     }
 

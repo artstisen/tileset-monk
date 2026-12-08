@@ -17,7 +17,6 @@ internal sealed partial class MonkApp
     /// <summary>Redraws the whole screen and presents it. Tile glyphs and the palette go out with the same frame as the cells.</summary>
     private void Draw()
     {
-        var canvas = _canvas;
         var document = _session.Document;
         if (_appearanceChanged)
         {
@@ -60,7 +59,7 @@ internal sealed partial class MonkApp
     {
         var document = _session.Document;
         var style = new CellStyle(UiColors.White, UiColors.Bar);
-        _canvas.Fill(new CellRect(0, 0, layout.Columns, 1), ' ', style);
+        canvas.Fill(new CellRect(0, 0, layout.Columns, 1), ' ', style);
         var text = string.Create(
             CultureInfo.InvariantCulture,
             $" Tileset Monk   {DocumentName()}{(_session.IsDirty ? " *" : string.Empty)}   {document.Columns} x {document.Rows}");
@@ -70,7 +69,7 @@ internal sealed partial class MonkApp
             text += string.Create(CultureInfo.InvariantCulture, $"   cell {x},{y}: tile {cell.Tile} fg {cell.Foreground} bg {cell.Background}");
         }
 
-        _canvas.Write(0, 0, text, style);
+        canvas.Write(0, 0, text, style);
     }
 
     private void DrawDocument(ScreenLayout layout)
@@ -87,11 +86,11 @@ internal sealed partial class MonkApp
                 if (x < document.Columns && y < document.Rows)
                 {
                     var cell = document[x, y];
-                    _canvas.SetCell(view.X + column, view.Y + row, CanvasMapping.RuneFor(cell.Tile), CanvasMapping.StyleFor(cell));
+                    canvas.SetCell(view.X + column, view.Y + row, CanvasMapping.RuneFor(cell.Tile), CanvasMapping.StyleFor(cell));
                 }
                 else
                 {
-                    _canvas.SetCell(view.X + column, view.Y + row, ' ', outside);
+                    canvas.SetCell(view.X + column, view.Y + row, ' ', outside);
                 }
             }
         }
@@ -103,7 +102,7 @@ internal sealed partial class MonkApp
         var tile = tileset[index];
         var grid = layout.Editor(tileset.Width, tileset.Height);
         var view = layout.View;
-        _canvas.Write(view.X + 2, view.Y, $"Tile {index}: {tile.Name}", new CellStyle(UiColors.Accent, UiColors.Panel));
+        canvas.Write(view.X + 2, view.Y, $"Tile {index}: {tile.Name}", new CellStyle(UiColors.Accent, UiColors.Panel));
 
         // Blocks keep a one-cell seam to the right and below when they are big enough, which reads as a grid.
         var seamX = grid.BlockWidth >= 4 ? 1 : 0;
@@ -114,35 +113,35 @@ internal sealed partial class MonkApp
             {
                 var block = grid.Block(x, y);
                 var color = tile.Mask[x, y] ? UiColors.PixelSet : UiColors.PixelClear;
-                _canvas.Fill(new CellRect(block.X, block.Y, block.Width - seamX, block.Height - seamY), ' ', new CellStyle(UiColors.Text, color));
+                canvas.Fill(new CellRect(block.X, block.Y, block.Width - seamX, block.Height - seamY), ' ', new CellStyle(UiColors.Text, color));
             }
         }
 
         // Preview: the tile repeated, in the brush colors, as it appears in a picture.
         var brush = _session.Brush;
         var left = grid.Right + 3;
-        _canvas.Write(left, grid.Top, "Preview", new CellStyle(UiColors.Dim, UiColors.Panel));
+        canvas.Write(left, grid.Top, "Preview", new CellStyle(UiColors.Dim, UiColors.Panel));
         var style = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
         for (var y = 0; y < 6; y++)
         {
             for (var x = 0; x < 12; x++)
             {
-                _canvas.SetCell(left + x, grid.Top + 1 + y, CanvasMapping.RuneFor(index), style);
+                canvas.SetCell(left + x, grid.Top + 1 + y, CanvasMapping.RuneFor(index), style);
             }
         }
 
-        _canvas.Write(left, grid.Top + 8, "Click or drag to set/clear pixels.", new CellStyle(UiColors.Dim, UiColors.Panel));
-        _canvas.Write(left, grid.Top + 9, "Esc or 'done' to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
+        canvas.Write(left, grid.Top + 8, "Click or drag to set/clear pixels.", new CellStyle(UiColors.Dim, UiColors.Panel));
+        canvas.Write(left, grid.Top + 9, "Esc or 'done' to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
     }
 
     private void DrawHelp(ScreenLayout layout)
     {
         var view = layout.View;
-        for (var i = 0; i < HelpLines.Length && i + 1 < view.Height; i++)
+        for (var i = 0; i < _helpLines.Length && i + 1 < view.Height; i++)
         {
-            var line = HelpLines[i];
+            var line = _helpLines[i];
             var heading = !line.StartsWith(' ');
-            _canvas.Write(view.X + 1, view.Y + 1 + i, line, new CellStyle(heading ? UiColors.Accent : UiColors.Text, UiColors.Panel));
+            canvas.Write(view.X + 1, view.Y + 1 + i, line, new CellStyle(heading ? UiColors.Accent : UiColors.Text, UiColors.Panel));
         }
     }
 
@@ -156,48 +155,48 @@ internal sealed partial class MonkApp
         var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
         var text = UiColors.Normal;
 
-        using var clip = _canvas.PushClip(panel);
-        _canvas.Write(x0, panel.Y, string.Create(CultureInfo.InvariantCulture, $"Tiles ({document.Tileset.Count})"), heading);
+        using var clip = canvas.PushClip(panel);
+        canvas.Write(x0, panel.Y, string.Create(CultureInfo.InvariantCulture, $"Tiles ({document.Tileset.Count})"), heading);
         var glyphStyle = new CellStyle(UiColors.PixelSet, UiColors.PixelClear);
         for (var i = 0; i < document.Tileset.Count; i++)
         {
             var (column, row) = layout.TileCell(i);
-            _canvas.SetCell(column, row, CanvasMapping.RuneFor(i), glyphStyle);
+            canvas.SetCell(column, row, CanvasMapping.RuneFor(i), glyphStyle);
             if (i == brush.Tile)
             {
                 var marker = i == _editingTile ? ('<', '>') : ('[', ']');
-                _canvas.SetCell(column - 1, row, marker.Item1, heading);
-                _canvas.SetCell(column + 1, row, marker.Item2, heading);
+                canvas.SetCell(column - 1, row, marker.Item1, heading);
+                canvas.SetCell(column + 1, row, marker.Item2, heading);
             }
         }
 
-        _canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {document.Tileset[brush.Tile].Name}", dim);
+        canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {document.Tileset[brush.Tile].Name}", dim);
 
-        _canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count})"), heading);
+        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count})"), heading);
         for (var i = 0; i < document.Palette.Count; i++)
         {
             var (column, row) = layout.SwatchCell(i);
             var ink = ColorMath.Distance(document.Palette[i], 0) > ColorMath.Distance(document.Palette[i], 0xFFFFFF) ? UiColors.Black : UiColors.White;
             var label = (i == brush.Foreground ? "F" : " ") + (i == brush.Background ? "B" : " ");
-            _canvas.Write(column, row, label, new CellStyle(ink, CellColor.FromIndex((byte)i)));
+            canvas.Write(column, row, label, new CellStyle(ink, CellColor.FromIndex((byte)i)));
         }
 
         var brushText = string.Create(
             CultureInfo.InvariantCulture,
             $"fg {brush.Foreground} {ColorMath.ToHex(document.Palette[brush.Foreground])}  bg {brush.Background}");
-        _canvas.Write(x0, layout.BrushRow, "Brush ", text);
+        canvas.Write(x0, layout.BrushRow, "Brush ", text);
         var brushStyle = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
         for (var i = 0; i < 3; i++)
         {
-            _canvas.SetCell(x0 + 6 + i, layout.BrushRow, CanvasMapping.RuneFor(brush.Tile), brushStyle);
+            canvas.SetCell(x0 + 6 + i, layout.BrushRow, CanvasMapping.RuneFor(brush.Tile), brushStyle);
         }
 
-        _canvas.Write(x0 + 10, layout.BrushRow, brush.Mode.ToString().ToLowerInvariant(), text);
-        _canvas.Write(x0, layout.BrushRow + 1, brushText, dim);
+        canvas.Write(x0 + 10, layout.BrushRow, brush.Mode.ToString().ToLowerInvariant(), text);
+        canvas.Write(x0, layout.BrushRow + 1, brushText, dim);
 
         for (var i = 0; i < _hints.Length; i++)
         {
-            _canvas.Write(x0, layout.HintsTop + i, _hints[i], dim);
+            canvas.Write(x0, layout.HintsTop + i, _hints[i], dim);
         }
     }
 
@@ -205,15 +204,15 @@ internal sealed partial class MonkApp
     {
         var row = layout.CommandRow;
         var prompt = new CellStyle(UiColors.Accent, UiColors.Panel);
-        _canvas.Write(0, row, "> ", prompt);
+        canvas.Write(0, row, "> ", prompt);
 
         // Long lines scroll so the caret stays visible.
         var text = _commandLine.Text;
         var room = Math.Max(1, layout.Columns - 3);
         var start = Math.Max(0, _commandLine.Caret - room);
         var visible = text[start..Math.Min(text.Length, start + room)];
-        _canvas.Write(2, row, visible, UiColors.Normal);
-        _canvas.SetCursor(2 + CharWidth.Of(text.AsSpan(start, _commandLine.Caret - start)), row);
-        _canvas.CursorVisible = true;
+        canvas.Write(2, row, visible, UiColors.Normal);
+        canvas.SetCursor(2 + CharWidth.Of(text.AsSpan(start, _commandLine.Caret - start)), row);
+        canvas.CursorVisible = true;
     }
 }

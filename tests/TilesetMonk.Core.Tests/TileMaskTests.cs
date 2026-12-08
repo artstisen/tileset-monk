@@ -1,6 +1,6 @@
 namespace TilesetMonk.Tests;
 
-public class TileMaskTests
+public sealed class TileMaskTests
 {
     [Fact]
     public void Parse_Rows_ReadsPixelsAndCountsSetOnes()

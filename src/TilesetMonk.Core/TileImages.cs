@@ -12,6 +12,7 @@ public static class TileImages
     /// <exception cref="InvalidDataException">The file is not a picture, or is larger than <see cref="TileMask.MaxSize"/>.</exception>
     public static TileMask ReadMask(string path)
     {
+        ArgumentException.ThrowIfNullOrEmpty(path);
         using var stream = File.OpenRead(path);
         return ReadMask(stream);
     }
@@ -54,6 +55,10 @@ public static class TileImages
     /// <param name="folder">The folder.</param>
     /// <param name="searchPattern">Which files to take, such as <c>tile-*.png</c>.</param>
     /// <returns>The tileset.</returns>
-    public static Tileset ReadFolder(string folder, string searchPattern = "*.png") =>
-        ReadTileset(Directory.GetFiles(folder, searchPattern).Order(StringComparer.Ordinal));
+    public static Tileset ReadFolder(string folder, string searchPattern = "*.png")
+    {
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        ArgumentException.ThrowIfNullOrEmpty(searchPattern);
+        return ReadTileset(Directory.GetFiles(folder, searchPattern).Order(StringComparer.Ordinal));
+    }
 }

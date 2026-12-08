@@ -1,6 +1,6 @@
 namespace TilesetMonk.Tests;
 
-public class TileConverterTests
+public sealed class TileConverterTests
 {
     [Theory]
     [InlineData(1920, 1080, 120, 41)]

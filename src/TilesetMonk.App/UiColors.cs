@@ -10,7 +10,8 @@ internal static class UiColors
 {
     public const int First = Session.MaxColors;
 
-    public static readonly uint[] Values =
+    // A span over constant data: callers can read the colors but not change them for everyone else.
+    public static ReadOnlySpan<uint> Values =>
     [
         0x1A1A1E, // panel background
         0xC8C8C8, // text

@@ -5,6 +5,9 @@ namespace TilesetMonk;
 /// <summary>Reads and writes picture files (PNG, JPEG, WebP, BMP, GIF and whatever else Skia decodes; PNG for writing).</summary>
 public static class ImageFile
 {
+    /// <summary>The most pixels a picture may have (about 100 megapixels), so a huge or forged file cannot use up the memory.</summary>
+    public const long MaxPixels = 100_000_000;
+
     /// <summary>Reads a picture. Transparent parts are blended over <paramref name="background"/>.</summary>
     /// <param name="path">The file to read.</param>
     /// <param name="background">The color under transparent pixels, as 0xRRGGBB.</param>
@@ -12,6 +15,7 @@ public static class ImageFile
     /// <exception cref="InvalidDataException">The file is not a picture Skia can decode.</exception>
     public static RgbImage Load(string path, uint background = 0x000000)
     {
+        ArgumentException.ThrowIfNullOrEmpty(path);
         using var stream = File.OpenRead(path);
         return Load(stream, background);
     }
@@ -26,7 +30,7 @@ public static class ImageFile
         using var bitmap = DecodeRgba(stream);
         var image = new RgbImage(bitmap.Width, bitmap.Height);
         var source = bitmap.GetPixelSpan();
-        var target = image.Pixels;
+        var target = image.WritablePixels;
         var br = (int)((background >> 16) & 0xFF);
         var bg = (int)((background >> 8) & 0xFF);
         var bb = (int)(background & 0xFF);
@@ -49,6 +53,7 @@ public static class ImageFile
     public static void SavePng(RgbImage image, string path)
     {
         ArgumentNullException.ThrowIfNull(image);
+        ArgumentException.ThrowIfNullOrEmpty(path);
         using var bitmap = new SKBitmap(new SKImageInfo(image.Width, image.Height, SKColorType.Rgba8888, SKAlphaType.Opaque));
         var target = bitmap.GetPixelSpan();
         var source = image.Pixels;
@@ -73,6 +78,12 @@ public static class ImageFile
         if (codec is null)
         {
             throw new InvalidDataException("The data is not a picture in a known format.");
+        }
+
+        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
+        {
+            throw new InvalidDataException(
+                $"The picture is {codec.Info.Width}x{codec.Info.Height} pixels; at most 100 megapixels are allowed.");
         }
 
         var info = codec.Info.WithColorType(SKColorType.Rgba8888).WithAlphaType(SKAlphaType.Unpremul);

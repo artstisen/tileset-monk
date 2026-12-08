@@ -1,0 +1,32 @@
+using System.Text.Json.Serialization;
+
+namespace TilesetMonk;
+
+// The JSON shape of project and tileset files, read and written by ProjectFile. The records and the source-generated context are
+// one small feature (the file format), so they share this file.
+internal sealed record ProjectDto(
+    string Format,
+    TilesetDto Tileset,
+    List<string> Palette,
+    int Columns,
+    int Rows,
+    List<string> Cells,
+    string? SourceImage = null,
+    ConversionDto? Conversion = null);
+
+internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteSize = 32);
+
+internal sealed record TilesetFileDto(string Format, TilesetDto Tileset);
+
+internal sealed record TilesetDto(int Width, int Height, List<TileDto> Tiles);
+
+internal sealed record TileDto(string Name, List<string> Rows);
+
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    RespectRequiredConstructorParameters = true,
+    RespectNullableAnnotations = true)]
+[JsonSerializable(typeof(ProjectDto))]
+[JsonSerializable(typeof(TilesetFileDto))]
+internal sealed partial class ProjectJson : JsonSerializerContext;

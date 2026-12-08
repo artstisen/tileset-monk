@@ -4,7 +4,7 @@ namespace TilesetMonk.App;
 
 internal sealed partial class MonkApp
 {
-    public static readonly string[] HelpLines =
+    private static readonly string[] _helpLines =
     [
         "Pictures and projects",
         "  open <file>                 a project (.tmonk) or a picture to convert",

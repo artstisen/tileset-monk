@@ -1,29 +1,5 @@
 namespace TilesetMonk.App;
 
-/// <summary>What the brush changes when painting.</summary>
-public enum BrushMode
-{
-    /// <summary>Tile and both colors.</summary>
-    All,
-
-    /// <summary>Only the tile; the cell keeps its colors.</summary>
-    Tile,
-
-    /// <summary>Only the colors; the cell keeps its tile.</summary>
-    Colors,
-}
-
-/// <summary>What a left click paints.</summary>
-public readonly record struct Brush(int Tile, byte Foreground, byte Background, BrushMode Mode)
-{
-    public TileCell Apply(TileCell cell) => Mode switch
-    {
-        BrushMode.Tile => cell with { Tile = Tile },
-        BrushMode.Colors => cell with { Foreground = Foreground, Background = Background },
-        _ => new TileCell(Tile, Foreground, Background),
-    };
-}
-
 /// <summary>
 /// The open work: the document, where it came from, the conversion settings, the brush and the undo history.
 /// Everything here is independent of the screen, so it can be tested without a window.

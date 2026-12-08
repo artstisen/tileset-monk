@@ -1,6 +1,6 @@
 namespace TilesetMonk.App.Tests;
 
-public class SessionTests
+public sealed class SessionTests
 {
     [Fact]
     public void Paint_ThenUndo_RestoresCell()

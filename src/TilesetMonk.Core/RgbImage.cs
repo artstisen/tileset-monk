@@ -25,8 +25,11 @@ public sealed class RgbImage
     /// <summary>The height in pixels.</summary>
     public int Height { get; }
 
-    /// <summary>The pixels as 0xRRGGBB, row by row; writable, for code that fills a whole picture.</summary>
-    public Span<uint> Pixels => _pixels;
+    /// <summary>The pixels as 0xRRGGBB, row by row.</summary>
+    public ReadOnlySpan<uint> Pixels => _pixels;
+
+    /// <summary>The pixels, writable, for the code in this library that fills a whole picture at once.</summary>
+    internal Span<uint> WritablePixels => _pixels;
 
     /// <summary>Gets or sets a pixel as 0xRRGGBB.</summary>
     /// <param name="x">The column, from the left.</param>

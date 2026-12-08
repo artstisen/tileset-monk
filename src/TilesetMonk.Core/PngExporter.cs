@@ -27,7 +27,7 @@ public static class PngExporter
         using var bitmap = Draw(document, options ?? new ExportOptions());
         var image = new RgbImage(bitmap.Width, bitmap.Height);
         var source = bitmap.GetPixelSpan();
-        var target = image.Pixels;
+        var target = image.WritablePixels;
         for (var i = 0; i < target.Length; i++)
         {
             var o = i * 4;

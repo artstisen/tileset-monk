@@ -4,6 +4,8 @@
     <Description>Tileset Monk core: tilesets, image-to-tile conversion, palettes, project files and SVG/PNG export. No UI dependency.</Description>
     <RootNamespace>TilesetMonk</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- The JSON is source-generated and nothing uses reflection, so the analyzers keep the library trimming- and AOT-safe. -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

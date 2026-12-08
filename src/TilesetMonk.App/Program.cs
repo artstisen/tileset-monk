@@ -20,7 +20,7 @@ foreach (var arg in args)
 }
 
 return CanvasApp.Run(
-    canvas => new MonkApp(canvas, file).RunAsync(),
+    canvas => new MonkApp(canvas, file).RunAsync(canvas.Closed),
     new CanvasAppOptions
     {
         Title = "Tileset Monk",

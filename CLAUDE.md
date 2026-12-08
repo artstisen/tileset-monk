@@ -49,6 +49,17 @@ dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNIN
 - Files are culture-independent (`CultureInfo.InvariantCulture`, ordinal sorting).
 - **Files are written with `SafeFile.Write`** (temporary file, flush, then replace in one step); see [Files](AGENTS.md#files).
 
+## Coding kit: what applies
+
+The kit is general purpose. For Tileset Monk:
+
+- **Applies in full**: `00-core`, `coding-style`, `async-performance` (no time is used, so no `TimeProvider`), `error-handling` (with the exception below), `security`, `testing`, `packages`, `git-workflow`, and `project-types/class-library` for `TilesetMonk.Core` (which is `IsAotCompatible`, but not packed).
+- **Does not apply**: `data-access` (no database), `web-api`, `di-configuration` (no host, DI container, options or HTTP: `Program.cs` builds the app directly) and `logging-observability` (no logging; the app shows messages on the message line). Don't add `Microsoft.Extensions.*` to make those rules fit.
+- **Project types not installed**: `desktop-mvvm` assumes XAML, view models, CommunityToolkit.Mvvm and a generic host, and the app is a canvas program without them; `console-cli` is for console tools, and Tileset Monk is a window program.
+- **Deviations on purpose**: bad files throw instead of returning a Result (see above); `ProjectJson.cs` holds the JSON records and the source-generated context together, as one small feature file; app types are public for tests (see below).
+- **Tests**: one test class per production type (`SvgExporterTests` for `SvgExporter`), sealed, named `Method_Scenario_ExpectedResult`.
+- **Input limits**: pictures larger than `ImageFile.MaxPixels` (100 megapixels) are refused from the header, before decoding; project files are read with source-generated JSON into fixed types and checked against the model's limits.
+
 ## Domain notes
 
 - **Tile pixels are square**: a cell covers tile-width x tile-height samples. Without explicit rows, `TileConverter.RowsFor` keeps the picture's proportions (rounding half up).
@@ -59,7 +70,7 @@ dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNIN
 - **App screen** (`ScreenLayout`): status bar, document view or tile editor, a 26-column panel (tiles, palette, brush, hints), message line, command line. Tile rows in the panel are two apart, because glyphs fill the cells and would merge. Drawing redraws everything after each batch of input; glyphs and palette are published with the same `Present()` as the cells.
 - **App colors**: the canvas palette holds the document's colors at 0-239 and the interface's at 240-255 (`UiColors`), so the app caps documents at 240 colors (`Session.MaxColors`); the core allows 256.
 - **Undo** keeps up to 100 document snapshots (`TileDocument.Clone`); a paint stroke or tile-editor stroke is one step, taken at the first real change of the stroke.
-- **App types are public** (`Session`, `CommandLine`, `ScreenLayout`, `CanvasMapping`, `CellLine`) only so `TilesetMonk.App.Tests` reaches them without `InternalsVisibleTo`, as in the AsciiCanvas editor sample.
+- **App types are public** (`Session`, `Brush`, `BrushMode`, `CommandLine`, `ScreenLayout`, `EditorGrid`, `CanvasMapping`, `CellLine`) only so `TilesetMonk.App.Tests` reaches them without `InternalsVisibleTo`, as in the AsciiCanvas editor sample.
 - **Known app limits**: no prompt for unsaved changes on close; tiles cannot be deleted or reordered; the zoom is the font size at start (`--font-size`); cells are about 0.55 wide to 1 high, so 3 x 5 tiles look slightly tall on screen (exports are exact).
 - **Speed** (Release, 160 x 54 cells, 32 colors, 8 tiles): about 0.1 s to convert a 2544 x 1437 picture.
 

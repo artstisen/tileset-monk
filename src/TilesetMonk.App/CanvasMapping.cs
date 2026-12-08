@@ -35,7 +35,7 @@ public static class CanvasMapping
             colors[i] = palette[i];
         }
 
-        UiColors.Values.CopyTo(colors, UiColors.First);
+        UiColors.Values.CopyTo(colors.AsSpan(UiColors.First));
         return new ColorPalette(colors, UiColors.Values[1], UiColors.Values[0]);
     }
 

@@ -6,12 +6,10 @@ namespace TilesetMonk.App;
 /// The app: reads input from the canvas, changes the <see cref="Session"/>, and redraws. Input handling is here; commands are in
 /// <c>MonkApp.Commands.cs</c> and drawing in <c>MonkApp.Drawing.cs</c>.
 /// </summary>
-internal sealed partial class MonkApp
+internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 {
-    private readonly CellCanvas _canvas;
     private readonly Session _session = new();
     private readonly CommandLine _commandLine = new();
-    private readonly string? _startFile;
 
     private int _viewX;
     private int _viewY;
@@ -28,13 +26,6 @@ internal sealed partial class MonkApp
     private (int Column, int Row, int ViewX, int ViewY) _panStart;
     private (int X, int Y) _lastPaint;
 
-    public MonkApp(CellCanvas canvas, string? startFile)
-    {
-        _canvas = canvas;
-        _startFile = startFile;
-        _session.AppearanceChanged += () => _appearanceChanged = true;
-    }
-
     private enum Stroke
     {
         None,
@@ -44,31 +35,32 @@ internal sealed partial class MonkApp
     }
 
     private ScreenLayout Layout =>
-        new(_canvas.Columns, _canvas.Rows, _session.Document.Tileset.Count, _session.Document.Palette.Count);
+        new(canvas.Columns, canvas.Rows, _session.Document.Tileset.Count, _session.Document.Palette.Count);
 
-    public async Task RunAsync()
+    public async Task RunAsync(CancellationToken cancellationToken)
     {
-        _canvas.CursorShape = CursorShape.Bar;
-        if (_startFile is not null)
+        _session.AppearanceChanged += () => _appearanceChanged = true;
+        canvas.CursorShape = CursorShape.Bar;
+        if (startFile is not null)
         {
-            Execute($"open \"{_startFile}\"");
+            Execute($"open \"{startFile}\"");
         }
 
         Draw();
         while (true)
         {
-            var input = await _canvas.Input.ReadAsync(_canvas.Closed).ConfigureAwait(false);
+            var input = await canvas.Input.ReadAsync(cancellationToken).ConfigureAwait(false);
 
             // Handle everything waiting (a fast mouse drag sends many moves) before drawing once.
             var keepRunning = Handle(input);
-            while (keepRunning && _canvas.Input.TryRead(out var more))
+            while (keepRunning && canvas.Input.TryRead(out var more))
             {
                 keepRunning = Handle(more);
             }
 
             if (!keepRunning)
             {
-                _canvas.Exit();
+                canvas.Exit();
                 return;
             }
 

@@ -1,6 +1,6 @@
 namespace TilesetMonk.App.Tests;
 
-public class CommandLineTests
+public sealed class CommandLineTests
 {
     [Theory]
     [InlineData("grid 160 54", new[] { "grid", "160", "54" })]
