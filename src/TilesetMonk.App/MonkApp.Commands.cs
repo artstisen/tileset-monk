@@ -22,6 +22,8 @@ internal sealed partial class MonkApp
         "  tile <n>, fg <n>, bg <n>    choose the brush (or click the panel: left fg, right bg)",
         "  brush all|tile|colors       what painting changes",
         "  color <n> <#rrggbb>         change a palette color",
+        "  empty <color> [<old color>] give every empty cell (no tile shape shown) a color: a palette number",
+        "                              or #rrggbb; with an old color, only the empty cells in that color",
         "  outline on|off              a line inside the edge of every tile's shape",
         "  outline color <#rrggbb>     the color of the outline",
         "  outline width <n>           thickness as a part of a tile pixel, up to 0.5 (0.15 is thin)",
@@ -161,6 +163,9 @@ internal sealed partial class MonkApp
                 session.SetColor(colorIndex, rgb);
                 Say($"Color {colorIndex} set to {ColorMath.ToHex(rgb)}.");
                 break;
+            case "empty":
+                RecolorEmpty(args);
+                break;
             case "outline":
                 Outline(args);
                 break;
@@ -202,6 +207,29 @@ internal sealed partial class MonkApp
         }
 
         ConvertIfPicture($"Grid {columns} x {rows?.ToString(CultureInfo.InvariantCulture) ?? "auto"}");
+    }
+
+    private void RecolorEmpty(string[] args)
+    {
+        const string usage = "empty <color> [<old color>], each a palette number or #rrggbb";
+        var color = ColorArgument(Arg(args, 0, usage));
+        uint? only = args.Length > 1 ? ColorArgument(args[1]) : null;
+        var changed = _session.RecolorEmpty(color, only);
+        Say(changed == 0
+            ? "No empty cells to change."
+            : string.Create(CultureInfo.InvariantCulture, $"{changed} empty cells set to {ColorMath.ToHex(color)}."));
+    }
+
+    // A color typed as a palette number (3) or as #rrggbb.
+    private uint ColorArgument(string text)
+    {
+        if (ColorMath.TryParseHex(text, out var rgb) && (text.StartsWith('#') || text.Length == 6))
+        {
+            return rgb;
+        }
+
+        var palette = _session.Document.Palette;
+        return palette[Number(text, 0, palette.Count - 1)];
     }
 
     private void Zoom(string how)

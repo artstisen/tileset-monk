@@ -122,4 +122,68 @@ public sealed class SessionTests
         Assert.Equal(outline, set);
         Assert.False(session.Document.Outline.Visible);
     }
+
+    [Fact]
+    public void RecolorEmpty_NewColor_AddsItAndColorsOnlyEmptyCells()
+    {
+        var session = new Session();
+        session.ResizeDocument(3, 1);
+        session.Document[0, 0] = new TileCell(0, 2, 2);   // empty tile
+        session.Document[1, 0] = new TileCell(1, 3, 3);   // full tile, one color: no shape shown
+        session.Document[2, 0] = new TileCell(1, 4, 5);   // a shape in two colors
+        var count = session.Document.Palette.Count;
+
+        var changed = session.RecolorEmpty(0x123456, only: null);
+
+        Assert.Equal(2, changed);
+        Assert.Equal(count + 1, session.Document.Palette.Count);
+        Assert.Equal(new TileCell(0, (byte)count, (byte)count), session.Document[0, 0]);
+        Assert.Equal(new TileCell(1, (byte)count, (byte)count), session.Document[1, 0]);
+        Assert.Equal(new TileCell(1, 4, 5), session.Document[2, 0]);
+    }
+
+    [Fact]
+    public void RecolorEmpty_OnlyOneOldColor_LeavesOtherEmptyCells()
+    {
+        var session = new Session();
+        session.ResizeDocument(2, 1);
+        session.Document[0, 0] = new TileCell(0, 2, 2);
+        session.Document[1, 0] = new TileCell(0, 3, 3);
+        var palette = session.Document.Palette;
+
+        var changed = session.RecolorEmpty(palette[6], only: palette[2]);
+
+        Assert.Equal(1, changed);
+        Assert.Equal(new TileCell(0, 6, 6), session.Document[0, 0]);
+        Assert.Equal(new TileCell(0, 3, 3), session.Document[1, 0]);
+    }
+
+    [Fact]
+    public void RecolorEmpty_ThenUndo_RestoresCellsAndPalette()
+    {
+        var session = new Session();
+        session.ResizeDocument(2, 1);
+        var before = session.Document.Palette.Count;
+
+        session.RecolorEmpty(0xABCDEF, only: null);
+        session.Undo();
+
+        Assert.Equal(before, session.Document.Palette.Count);
+        Assert.Equal(default, session.Document[0, 0]);
+    }
+
+    [Fact]
+    public void RecolorEmpty_NothingEmpty_ChangesNothing()
+    {
+        var session = new Session();
+        session.ResizeDocument(1, 1);
+        session.Document[0, 0] = new TileCell(1, 2, 3);
+        var count = session.Document.Palette.Count;
+
+        var changed = session.RecolorEmpty(0x123456, only: null);
+
+        Assert.Equal(0, changed);
+        Assert.Equal(count, session.Document.Palette.Count);
+        Assert.Equal(new TileCell(1, 2, 3), session.Document[0, 0]);
+    }
 }

@@ -11,6 +11,8 @@ internal sealed partial class MonkApp
         "M drag/wheel scroll",
         "Tile: L brush, R edit",
         "Color: L fg, R bg",
+        "Ctrl+wheel/+/- zoom",
+        "Ctrl+0 zoom reset",
         "F1 help, Ctrl+Z undo",
     ];
 

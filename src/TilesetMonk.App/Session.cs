@@ -213,6 +213,59 @@ public sealed class Session
         AppearanceChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Gives every empty cell one color, as one undo step. A cell is empty when it shows no tile shape: the tile has no set pixels,
+    /// or the cell's two colors are the same. A color that is not in the palette is added to it.
+    /// </summary>
+    /// <param name="color">The new color, as 0xRRGGBB.</param>
+    /// <param name="only">Change only the empty cells that show this color now; null for all of them.</param>
+    /// <returns>The number of cells changed.</returns>
+    /// <exception cref="InvalidOperationException">The color is new and the palette is full.</exception>
+    public int RecolorEmpty(uint color, uint? only)
+    {
+        var document = Document;
+        var palette = document.Palette;
+        var matches = new List<(int Column, int Row)>();
+        for (var row = 0; row < document.Rows; row++)
+        {
+            for (var column = 0; column < document.Columns; column++)
+            {
+                var cell = document[column, row];
+                var empty = document.Tileset[cell.Tile].Mask.SetCount == 0 || palette[cell.Foreground] == palette[cell.Background];
+                if (empty && (only is null || palette[cell.Background] == only))
+                {
+                    matches.Add((column, row));
+                }
+            }
+        }
+
+        if (matches.Count == 0)
+        {
+            return 0;
+        }
+
+        var index = palette.Colors.ToList().IndexOf(color & 0xFFFFFF);
+        if (index < 0 && palette.Count >= MaxColors)
+        {
+            throw new InvalidOperationException($"The palette is full ({MaxColors} colors); use a color that is in it.");
+        }
+
+        Checkpoint();
+        if (index < 0)
+        {
+            document.Palette = new Palette([.. palette.Colors, color]);
+            index = palette.Count;
+            AppearanceChanged?.Invoke();
+        }
+
+        foreach (var (column, row) in matches)
+        {
+            document[column, row] = document[column, row] with { Foreground = (byte)index, Background = (byte)index };
+        }
+
+        return matches.Count;
+    }
+
     public void SetColor(int index, uint color)
     {
         Checkpoint();
