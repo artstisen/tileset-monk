@@ -9,7 +9,7 @@ foreach (var arg in args)
 {
     if (arg.StartsWith("--font-size=", StringComparison.Ordinal)
         && double.TryParse(arg["--font-size=".Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out var size)
-        && size is >= 6 and <= 72)
+        && size is >= ZoomSteps.Smallest and <= ZoomSteps.Largest)
     {
         fontSize = size;
     }

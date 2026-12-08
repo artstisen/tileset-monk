@@ -11,6 +11,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private readonly Session _session = new();
     private readonly CommandLine _commandLine = new();
 
+    private double _startFontSize;
     private int _viewX;
     private int _viewY;
     private int? _editingTile;
@@ -41,6 +42,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     {
         _session.AppearanceChanged += () => _appearanceChanged = true;
         canvas.CursorShape = CursorShape.Bar;
+        _startFontSize = canvas.FontSize;
         if (startFile is not null)
         {
             Execute($"open \"{startFile}\"");
@@ -102,6 +104,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                     return Execute("redo");
                 case Key.Z:
                     return Execute("undo");
+                case Key.OemPlus or Key.Add:
+                    return Execute("zoom in");
+                case Key.OemMinus or Key.Subtract:
+                    return Execute("zoom out");
+                case Key.D0 or Key.NumPad0:
+                    return Execute("zoom reset");
                 case Key.S:
                     return Execute("save");
                 case Key.Left:
@@ -188,6 +196,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         switch (mouse.Action)
         {
+            case MouseAction.Wheel when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
+                Execute(mouse.WheelDelta > 0 ? "zoom in" : "zoom out");
+                break;
             case MouseAction.Wheel when inView && _editingTile is null:
                 var step = -Math.Sign(mouse.WheelDelta) * 3;
                 if ((mouse.Modifiers & KeyModifiers.Shift) != 0)

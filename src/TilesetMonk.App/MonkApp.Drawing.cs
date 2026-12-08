@@ -63,7 +63,7 @@ internal sealed partial class MonkApp
         canvas.Fill(new CellRect(0, 0, layout.Columns, 1), ' ', style);
         var text = string.Create(
             CultureInfo.InvariantCulture,
-            $" Tileset Monk   {DocumentName()}{(_session.IsDirty ? " *" : string.Empty)}   {document.Columns} x {document.Rows}");
+            $" Tileset Monk   {DocumentName()}{(_session.IsDirty ? " *" : string.Empty)}   {document.Columns} x {document.Rows}   zoom {canvas.FontSize:0.#}");
         if (_hover is var (x, y) && x >= 0 && y >= 0 && x < document.Columns && y < document.Rows)
         {
             var cell = document[x, y];

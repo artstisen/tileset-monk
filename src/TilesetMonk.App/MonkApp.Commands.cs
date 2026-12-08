@@ -26,6 +26,7 @@ internal sealed partial class MonkApp
         "  outline color <#rrggbb>     the color of the outline",
         "  outline width <n>           thickness as a part of a tile pixel, up to 0.5 (0.15 is thin)",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
+        "  zoom in|out|reset|<size>    bigger or smaller cells (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0)",
         "  quit",
         "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
         "Mouse: left paints, right picks tile and colors, middle drag or wheel scrolls (Shift: sideways).",
@@ -163,6 +164,9 @@ internal sealed partial class MonkApp
             case "outline":
                 Outline(args);
                 break;
+            case "zoom":
+                Zoom(Arg(args, 0, "zoom in|out|reset|<size>"));
+                break;
             case "undo":
                 Say(session.Undo() ? "Undone." : "Nothing to undo.");
                 AfterHistory();
@@ -198,6 +202,23 @@ internal sealed partial class MonkApp
         }
 
         ConvertIfPicture($"Grid {columns} x {rows?.ToString(CultureInfo.InvariantCulture) ?? "auto"}");
+    }
+
+    private void Zoom(string how)
+    {
+        var size = how.ToLowerInvariant() switch
+        {
+            "in" or "+" => ZoomSteps.Next(canvas.FontSize, zoomIn: true),
+            "out" or "-" => ZoomSteps.Next(canvas.FontSize, zoomIn: false),
+            "reset" => _startFontSize,
+            _ => ParsedCommand.TryParseDecimal(how, out var value) && value is >= ZoomSteps.Smallest and <= ZoomSteps.Largest
+                ? value
+                : throw new FormatException("Usage: zoom in|out|reset|<size>, with a size from 6 to 72."),
+        };
+
+        // The window keeps its size and holds more or fewer cells; the resize that follows redraws the screen.
+        canvas.FontSize = size;
+        Say(string.Create(CultureInfo.InvariantCulture, $"Zoom: font size {size:0.#}."));
     }
 
     private void Outline(string[] args)

@@ -23,6 +23,7 @@ Type commands in the line at the bottom (F1 shows them all):
 | `outline on\|off`, `outline color <#rrggbb>`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports |
 | `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset |
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export |
+| `zoom in\|out\|reset\|<size>` | Bigger or smaller cells; also Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0 |
 | `undo`, `redo`, `quit` | |
 
 File names may contain spaces without quotes (`open C:\Pictures\my city.png`, `export my city.svg style=rounded`); `~` is
