@@ -61,4 +61,62 @@ public sealed class TileMaskTests
         Assert.Equal(a.GetHashCode(), b.GetHashCode());
         Assert.NotEqual(a, TileMask.Parse("#.", "##"));
     }
+
+    [Fact]
+    public void Outline_SinglePixel_HasFourSides()
+    {
+        var mask = TileMask.Parse("...", ".#.", "...");
+
+        var strips = mask.Outline(0.25);
+
+        Assert.Equal(
+            [new PixelRect(1, 1, 0.25, 1), new PixelRect(1.75, 1, 0.25, 1), new PixelRect(1, 1, 1, 0.25), new PixelRect(1, 1.75, 1, 0.25)],
+            strips);
+    }
+
+    [Fact]
+    public void Outline_TouchingPixels_HaveNoLineBetweenThem()
+    {
+        var mask = TileMask.Parse("##");
+
+        var strips = mask.Outline(0.25);
+
+        // Each pixel keeps the top, the bottom and its outer side: no strip on the shared edge at x = 1.
+        Assert.Equal(6, strips.Count);
+        Assert.DoesNotContain(strips, s => s.X is > 0.5 and < 1.5 && s.Height > 0.5);
+    }
+
+    [Fact]
+    public void Outline_Ring_OutlinesTheHoleToo()
+    {
+        var mask = TileMask.Parse("###", "#.#", "###");
+
+        var strips = mask.Outline(0.25);
+
+        // The four pixels around the hole each get a strip on the side that faces it.
+        Assert.Contains(new PixelRect(0.75, 1, 0.25, 1), strips);
+        Assert.Contains(new PixelRect(2, 1, 0.25, 1), strips);
+        Assert.Contains(new PixelRect(1, 0.75, 1, 0.25), strips);
+        Assert.Contains(new PixelRect(1, 2, 1, 0.25), strips);
+    }
+
+    [Fact]
+    public void Outline_InnerCorner_GetsCornerSquare()
+    {
+        var mask = TileMask.Parse("#.", "##");
+
+        var strips = mask.Outline(0.25);
+
+        // Pixel (0,1) has set neighbours above and to the right, and the pixel across the corner (1,0) is clear.
+        Assert.Contains(new PixelRect(0.75, 1, 0.25, 0.25), strips);
+    }
+
+    [Fact]
+    public void Outline_EmptyTile_HasNoStrips() => Assert.Empty(TileMask.Parse("...", "...").Outline(0.15));
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(0.6)]
+    public void Outline_WidthOutOfRange_Throws(double width) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => TileMask.Parse("#").Outline(width));
 }

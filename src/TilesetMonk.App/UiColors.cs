@@ -48,6 +48,11 @@ internal static class UiColors
 
     public static CellColor PixelSet => Color(10);
 
+    /// <summary>The outline of the tiles: the slot after the fixed colors, set from the document (<see cref="CanvasMapping.PaletteFor"/>).</summary>
+    public static CellColor Outline => Color(OutlineOffset);
+
+    public static int OutlineOffset => Values.Length;
+
     public static CellStyle Normal => new(Text, Panel);
 
     private static CellColor Color(int offset) => CellColor.FromIndex((byte)(First + offset));

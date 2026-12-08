@@ -37,4 +37,20 @@ public sealed class PngExporterTests
 
         Assert.Throws<ArgumentException>(() => PngExporter.Render(document, new ExportOptions { PixelSize = 4 }));
     }
+
+    [Fact]
+    public void Render_OutlineOn_DrawsLineInsideEdgeOfSetPixels()
+    {
+        var document = TestData.SampleDocument();
+        document.Outline = new TileOutline { Visible = true, Color = 0x000002, Width = 0.25 };
+
+        var image = PngExporter.Render(document, new ExportOptions { PixelSize = 8 });
+
+        // Tile 0 (checker) at cell 0,0: pixel 0,0 is set, so its edge is outline and its middle keeps the fill.
+        Assert.Equal(0x000002u, image[0, 0]);
+        Assert.Equal(0x000002u, image[7, 4]);
+        Assert.Equal(0xC08040u, image[4, 4]);
+        // Pixel 1,0 is clear: no outline inside it.
+        Assert.Equal(0x101010u, image[12, 4]);
+    }
 }

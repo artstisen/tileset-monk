@@ -134,6 +134,65 @@ public sealed class TileMask : IEquatable<TileMask>
         return new TileMask(Width, Height, pixels);
     }
 
+    /// <summary>
+    /// The inside outline of the shape: strips of <paramref name="width"/> along every edge where a set pixel meets a clear pixel
+    /// or the edge of the tile, plus a small square in each inner corner, so the line turns corners without a notch.
+    /// </summary>
+    /// <param name="width">The thickness of the line as a part of a pixel, more than 0 and at most 0.5.</param>
+    /// <returns>The strips, in tile pixels; empty for a tile without set pixels.</returns>
+    public IReadOnlyList<PixelRect> Outline(double width)
+    {
+        if (double.IsNaN(width) || width <= 0 || width > 0.5)
+        {
+            throw new ArgumentOutOfRangeException(nameof(width), width, "The width must be more than 0 and at most 0.5.");
+        }
+
+        bool Clear(int x, int y) => x < 0 || y < 0 || x >= Width || y >= Height || !_pixels[(y * Width) + x];
+
+        var strips = new List<PixelRect>();
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                if (Clear(x, y))
+                {
+                    continue;
+                }
+
+                if (Clear(x - 1, y))
+                {
+                    strips.Add(new PixelRect(x, y, width, 1));
+                }
+
+                if (Clear(x + 1, y))
+                {
+                    strips.Add(new PixelRect(x + 1 - width, y, width, 1));
+                }
+
+                if (Clear(x, y - 1))
+                {
+                    strips.Add(new PixelRect(x, y, 1, width));
+                }
+
+                if (Clear(x, y + 1))
+                {
+                    strips.Add(new PixelRect(x, y + 1 - width, 1, width));
+                }
+
+                // An inner corner: both neighbours toward the corner are set, the pixel across it is clear.
+                foreach (var (dx, dy) in (ReadOnlySpan<(int, int)>)[(-1, -1), (1, -1), (-1, 1), (1, 1)])
+                {
+                    if (!Clear(x + dx, y) && !Clear(x, y + dy) && Clear(x + dx, y + dy))
+                    {
+                        strips.Add(new PixelRect(dx < 0 ? x : x + 1 - width, dy < 0 ? y : y + 1 - width, width, width));
+                    }
+                }
+            }
+        }
+
+        return strips;
+    }
+
     /// <inheritdoc/>
     public bool Equals(TileMask? other) =>
         other is not null && Width == other.Width && Height == other.Height && _pixels.AsSpan().SequenceEqual(other._pixels);

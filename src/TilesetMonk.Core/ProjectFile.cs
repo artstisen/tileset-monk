@@ -53,7 +53,8 @@ public static class ProjectFile
             document.Rows,
             rows,
             project.SourceImage is null ? null : Path.GetRelativePath(folder, project.SourceImage).Replace('\\', '/'),
-            project.Conversion is null ? null : new ConversionDto(project.Conversion.Columns, project.Conversion.Rows, project.Conversion.PaletteSize));
+            project.Conversion is null ? null : new ConversionDto(project.Conversion.Columns, project.Conversion.Rows, project.Conversion.PaletteSize),
+            new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
 
@@ -83,6 +84,11 @@ public static class ProjectFile
         }
 
         var document = Guard(() => new TileDocument(tileset, palette, dto.Columns, dto.Rows, cells));
+        if (dto.Outline is { } outline)
+        {
+            document.Outline = Guard(() => new TileOutline { Visible = outline.Visible, Color = ParseColor(outline.Color), Width = outline.Width });
+        }
+
         var folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
         var source = dto.SourceImage is null ? null : Path.GetFullPath(Path.Combine(folder, dto.SourceImage));
         var conversion = dto.Conversion is null

@@ -40,7 +40,9 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int BrushRow => SwatchesTop + RowsFor(ColorCount, SwatchesPerRow) + 1;
 
-    public int HintsTop => BrushRow + 2;
+    public int OutlineRow => BrushRow + 2;
+
+    public int HintsTop => OutlineRow + 2;
 
     /// <summary>The cell of a tile's glyph in the panel; its brackets are one cell to each side.</summary>
     public (int Column, int Row) TileCell(int tile) => (PanelLeft + ((tile % TilesPerRow) * 3) + 1, TilesTop + ((tile / TilesPerRow) * 2));

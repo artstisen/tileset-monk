@@ -20,6 +20,7 @@ Type commands in the line at the bottom (F1 shows them all):
 | `edit [n]`, `newtile [name]` | Edit a tile's pixels (or right-click a tile in the panel) |
 | `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
 | `color <n> <#rrggbb>` | Change a palette color everywhere it is used |
+| `outline on\|off`, `outline color <#rrggbb>`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports |
 | `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset |
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export |
 | `undo`, `redo`, `quit` | |

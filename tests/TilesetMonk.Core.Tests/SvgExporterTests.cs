@@ -48,4 +48,42 @@ public sealed class SvgExporterTests
         SvgExporter.Write(document, writer, options);
         return writer.ToString();
     }
+
+    [Fact]
+    public void SvgWrite_OutlineOn_DefinesOutlinesAndPlacesThemInOneColoredGroup()
+    {
+        var document = TestData.SampleDocument();
+        document.Outline = new TileOutline { Visible = true, Color = 0x123456, Width = 0.2 };
+
+        var svg = ToSvg(document, new ExportOptions());
+
+        Assert.NotNull(XDocument.Parse(svg).Root);
+        Assert.Contains("""<g id="t0o">""", svg, StringComparison.Ordinal);
+        Assert.Contains("""<g fill="#123456">""", svg, StringComparison.Ordinal);
+        Assert.Contains("""<use href="#t0o" x="0" y="0"/>""", svg, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SvgWrite_OutlineOnCellInOneColor_LeavesItOut()
+    {
+        var document = TestData.SampleDocument();
+        document[0, 0] = new TileCell(0, 2, 2);
+        document.Outline = TileOutline.Hidden with { Visible = true };
+
+        var svg = ToSvg(document, new ExportOptions());
+
+        Assert.DoesNotContain("""<use href="#t0o" x="0" y="0"/>""", svg, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SvgWrite_OutlineWithStones_StrokesEachSetStone()
+    {
+        var document = TestData.SampleDocument();
+        document.Outline = TileOutline.Hidden with { Visible = true };
+
+        var svg = ToSvg(document, new ExportOptions { Style = PixelStyle.Gap });
+
+        Assert.Contains("""<g stroke="#101010">""", svg, StringComparison.Ordinal);
+        Assert.Contains("""fill="none" stroke-width="0.15"/>""", svg, StringComparison.Ordinal);
+    }
 }

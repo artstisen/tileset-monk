@@ -22,6 +22,9 @@ internal sealed partial class MonkApp
         "  tile <n>, fg <n>, bg <n>    choose the brush (or click the panel: left fg, right bg)",
         "  brush all|tile|colors       what painting changes",
         "  color <n> <#rrggbb>         change a palette color",
+        "  outline on|off              a line inside the edge of every tile's shape",
+        "  outline color <#rrggbb>     the color of the outline",
+        "  outline width <n>           thickness as a part of a tile pixel, up to 0.5 (0.15 is thin)",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
         "  quit",
         "Mouse: left paints, right picks tile and colors, middle drag or wheel scrolls (Shift: sideways).",
@@ -149,6 +152,9 @@ internal sealed partial class MonkApp
                 session.SetColor(colorIndex, rgb);
                 Say($"Color {colorIndex} set to {ColorMath.ToHex(rgb)}.");
                 break;
+            case "outline":
+                Outline(args);
+                break;
             case "undo":
                 Say(session.Undo() ? "Undone." : "Nothing to undo.");
                 AfterHistory();
@@ -184,6 +190,34 @@ internal sealed partial class MonkApp
         }
 
         ConvertIfPicture($"Grid {columns} x {rows?.ToString(CultureInfo.InvariantCulture) ?? "auto"}");
+    }
+
+    private void Outline(string[] args)
+    {
+        const string usage = "outline on|off, outline color <#rrggbb>, outline width <n>";
+        var outline = _session.Document.Outline;
+        outline = Arg(args, 0, usage).ToLowerInvariant() switch
+        {
+            "on" => outline with { Visible = true },
+            "off" => outline with { Visible = false },
+            "color" => outline with
+            {
+                Visible = true,
+                Color = ColorMath.TryParseHex(Arg(args, 1, usage), out var color) ? color : throw new FormatException($"'{args[1]}' is not a #rrggbb color."),
+            },
+            "width" => outline with
+            {
+                Visible = true,
+                Width = double.TryParse(Arg(args, 1, usage), NumberStyles.Float, CultureInfo.InvariantCulture, out var width) && width is > 0 and <= TileOutline.MaxWidth
+                    ? width
+                    : throw new FormatException($"'{args[1]}' should be a number more than 0 and at most {TileOutline.MaxWidth}."),
+            },
+            _ => throw new FormatException($"Usage: {usage}"),
+        };
+        _session.SetOutline(outline);
+        Say(outline.Visible
+            ? string.Create(CultureInfo.InvariantCulture, $"Outline on: {ColorMath.ToHex(outline.Color)}, width {outline.Width:0.##} of a tile pixel.")
+            : "Outline off.");
     }
 
     private void Export(string[] args)

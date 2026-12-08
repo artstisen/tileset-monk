@@ -21,10 +21,11 @@ internal sealed partial class MonkApp
         if (_appearanceChanged)
         {
             CanvasMapping.ApplyTileset(canvas, document.Tileset);
-            canvas.Palette = CanvasMapping.PaletteFor(document.Palette);
+            canvas.Palette = CanvasMapping.PaletteFor(document.Palette, document.Outline.Color);
             _appearanceChanged = false;
         }
 
+        canvas.GlyphOutline = document.Outline.Visible ? new GlyphOutline(CanvasMapping.OutlineColor, document.Outline.Width) : null;
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
         var layout = Layout;
         ClampView();
@@ -193,6 +194,14 @@ internal sealed partial class MonkApp
 
         canvas.Write(x0 + 10, layout.BrushRow, brush.Mode.ToString().ToLowerInvariant(), text);
         canvas.Write(x0, layout.BrushRow + 1, brushText, dim);
+        var outline = document.Outline;
+        canvas.Write(
+            x0,
+            layout.OutlineRow,
+            outline.Visible
+                ? string.Create(CultureInfo.InvariantCulture, $"Outline {ColorMath.ToHex(outline.Color)} {outline.Width:0.##}")
+                : "Outline off",
+            outline.Visible ? text : dim);
 
         for (var i = 0; i < _hints.Length; i++)
         {

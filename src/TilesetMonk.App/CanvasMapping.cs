@@ -6,6 +6,9 @@ namespace TilesetMonk.App;
 /// <summary>How a document is shown on the canvas: tile i is the custom glyph U+E000 + i, palette index i is canvas color i.</summary>
 public static class CanvasMapping
 {
+    /// <summary>The canvas color the outline of the tiles is drawn in; <see cref="PaletteFor"/> fills it with the document's outline color.</summary>
+    public static CellColor OutlineColor => UiColors.Outline;
+
     public static Rune RuneFor(int tile) => new(CellCanvas.CustomGlyphFirst + tile);
 
     public static CellStyle StyleFor(TileCell cell) => new(CellColor.FromIndex(cell.Foreground), CellColor.FromIndex(cell.Background));
@@ -21,8 +24,11 @@ public static class CanvasMapping
         return new CellBitmap(mask.Width, mask.Height, pixels);
     }
 
-    /// <summary>The canvas palette: the document's colors first, unused entries black, the interface colors at the top.</summary>
-    public static ColorPalette PaletteFor(Palette palette)
+    /// <summary>
+    /// The canvas palette: the document's colors first, unused entries black, the interface colors at the top, and the outline
+    /// color in the slot after them.
+    /// </summary>
+    public static ColorPalette PaletteFor(Palette palette, uint outlineColor)
     {
         if (palette.Count > Session.MaxColors)
         {
@@ -36,6 +42,7 @@ public static class CanvasMapping
         }
 
         UiColors.Values.CopyTo(colors.AsSpan(UiColors.First));
+        colors[UiColors.First + UiColors.OutlineOffset] = outlineColor;
         return new ColorPalette(colors, UiColors.Values[1], UiColors.Values[0]);
     }
 

@@ -12,7 +12,10 @@ internal sealed record ProjectDto(
     int Rows,
     List<string> Cells,
     string? SourceImage = null,
-    ConversionDto? Conversion = null);
+    ConversionDto? Conversion = null,
+    OutlineDto? Outline = null);
+
+internal sealed record OutlineDto(bool Visible, string Color, double Width);
 
 internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteSize = 32);
 

@@ -56,4 +56,16 @@ public sealed class ProjectFileTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
     }
+
+    [Fact]
+    public void SaveThenLoad_Outline_KeepsIt()
+    {
+        var document = TestData.SampleDocument();
+        document.Outline = new TileOutline { Visible = true, Color = 0x202830, Width = 0.3 };
+        var path = Path.Combine(_folder, "outline.tmonk");
+
+        ProjectFile.Save(new TileProject(document), path);
+
+        Assert.Equal(document.Outline, ProjectFile.Load(path).Document.Outline);
+    }
 }

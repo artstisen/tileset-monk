@@ -199,6 +199,20 @@ public sealed class Session
         return Document.Tileset.Count - 1;
     }
 
+    /// <summary>Changes the outline of the tiles (one undo step).</summary>
+    public void SetOutline(TileOutline outline)
+    {
+        ArgumentNullException.ThrowIfNull(outline);
+        if (outline == Document.Outline)
+        {
+            return;
+        }
+
+        Checkpoint();
+        Document.Outline = outline;
+        AppearanceChanged?.Invoke();
+    }
+
     public void SetColor(int index, uint color)
     {
         Checkpoint();

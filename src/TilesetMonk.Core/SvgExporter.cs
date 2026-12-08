@@ -54,6 +54,10 @@ public static class SvgExporter
             if (used[t])
             {
                 WriteTile(writer, t, tileset[t], options);
+                if (document.Outline.Visible && tileset[t].Mask.SetCount > 0)
+                {
+                    WriteOutline(writer, t, tileset[t].Mask, document.Outline.Width, options);
+                }
             }
         }
 
@@ -69,6 +73,11 @@ public static class SvgExporter
         }
 
         WriteCells(writer, document, stones);
+        if (document.Outline.Visible)
+        {
+            WriteOutlines(writer, document, stones);
+        }
+
         writer.WriteLine("</svg>");
     }
 
@@ -126,6 +135,65 @@ public static class SvgExporter
 
             writer.WriteLine("</g>");
         }
+    }
+
+    // The outline of a tile ("t3o"), drawn over the tile. Square style: the strips along the inside edge of the shape. Stone
+    // styles: a line inside the edge of each set stone (a rectangle with a stroke and no fill, inset by half the stroke).
+    private static void WriteOutline(TextWriter writer, int index, TileMask mask, double width, ExportOptions options)
+    {
+        writer.WriteLine(Invariant($"""<g id="t{index}o">"""));
+        if (options.Style == PixelStyle.Square)
+        {
+            foreach (var strip in mask.Outline(width))
+            {
+                writer.WriteLine(Invariant(
+                    $"""<rect x="{N(strip.X)}" y="{N(strip.Y)}" width="{N(strip.Width)}" height="{N(strip.Height)}"/>"""));
+            }
+        }
+        else
+        {
+            var size = 1 - options.Gap;
+            var stroke = Math.Min(width, size / 2);
+            var inset = (options.Gap / 2) + (stroke / 2);
+            var side = size - stroke;
+            var radius = options.Style == PixelStyle.Rounded ? Math.Max(0, (options.CornerRadius * size) - (stroke / 2)) : 0;
+            var corner = radius > 0 ? Invariant($""" rx="{N(radius)}" """).TrimEnd() : string.Empty;
+            for (var y = 0; y < mask.Height; y++)
+            {
+                for (var x = 0; x < mask.Width; x++)
+                {
+                    if (mask[x, y])
+                    {
+                        writer.WriteLine(Invariant(
+                            $"""<rect x="{N(x + inset)}" y="{N(y + inset)}" width="{N(side)}" height="{N(side)}"{corner} fill="none" stroke-width="{N(stroke)}"/>"""));
+                    }
+                }
+            }
+        }
+
+        writer.WriteLine("</g>");
+    }
+
+    // All outlines in one group with the color set once: other tools can change the color of every outline in one place.
+    // A cell in one color shows no shape, so it gets no outline.
+    private static void WriteOutlines(TextWriter writer, TileDocument document, bool stones)
+    {
+        var color = ColorMath.ToHex(document.Outline.Color);
+        writer.WriteLine(stones ? $"""<g stroke="{color}">""" : $"""<g fill="{color}">""");
+        for (var row = 0; row < document.Rows; row++)
+        {
+            for (var column = 0; column < document.Columns; column++)
+            {
+                var cell = document[column, row];
+                if (document.Tileset[cell.Tile].Mask.SetCount > 0 && document.Palette[cell.Foreground] != document.Palette[cell.Background])
+                {
+                    writer.WriteLine(Invariant(
+                        $"""<use href="#t{cell.Tile}o" x="{column * document.Tileset.Width}" y="{row * document.Tileset.Height}"/>"""));
+                }
+            }
+        }
+
+        writer.WriteLine("</g>");
     }
 
     // Neighbouring cells with the same background color share one rectangle.

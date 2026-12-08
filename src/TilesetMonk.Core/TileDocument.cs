@@ -101,6 +101,13 @@ public sealed class TileDocument
         }
     }
 
+    /// <summary>The outline drawn along the inside edge of every tile's shape; <see cref="TileOutline.Hidden"/> by default.</summary>
+    public TileOutline Outline
+    {
+        get;
+        set => field = value ?? throw new ArgumentNullException(nameof(value));
+    } = TileOutline.Hidden;
+
     /// <summary>Gets or sets a cell. A new cell must refer to a tile and colors that exist.</summary>
     /// <param name="column">The column, from the left.</param>
     /// <param name="row">The row, from the top.</param>
@@ -117,7 +124,7 @@ public sealed class TileDocument
 
     /// <summary>Returns an independent copy (tileset and palette are immutable and shared), for undo.</summary>
     /// <returns>The copy.</returns>
-    public TileDocument Clone() => new(Tileset, Palette, Columns, Rows, (TileCell[])_cells.Clone());
+    public TileDocument Clone() => new(Tileset, Palette, Columns, Rows, (TileCell[])_cells.Clone()) { Outline = Outline };
 
     private static void CheckCell(TileCell cell, Tileset tileset, Palette palette, string parameter)
     {

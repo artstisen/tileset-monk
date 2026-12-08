@@ -108,4 +108,18 @@ public sealed class SessionTests
     [Fact]
     public void Reconvert_WithoutPicture_Throws() =>
         Assert.Throws<InvalidOperationException>(() => new Session().Reconvert());
+
+    [Fact]
+    public void SetOutline_ThenUndo_RestoresHiddenOutline()
+    {
+        var session = new Session();
+        var outline = new TileOutline { Visible = true, Color = 0x202020, Width = 0.2 };
+
+        session.SetOutline(outline);
+        var set = session.Document.Outline;
+        session.Undo();
+
+        Assert.Equal(outline, set);
+        Assert.False(session.Document.Outline.Visible);
+    }
 }

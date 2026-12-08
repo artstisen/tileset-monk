@@ -66,6 +66,11 @@ public static class PngExporter
             DrawStones(canvas, paint, document, options);
         }
 
+        if (document.Outline.Visible)
+        {
+            DrawOutlines(canvas, document, options);
+        }
+
         canvas.Flush();
         return bitmap;
     }
@@ -148,6 +153,83 @@ public static class PngExporter
                         else
                         {
                             canvas.DrawRect(rect, paint);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The outline over the cells: strips inside the shape (square style) or a line inside each set stone (stone styles).
+    // Square and gap lines are whole output pixels (at least one), so they stay sharp; rounded stones are drawn smoothed.
+    private static void DrawOutlines(SKCanvas canvas, TileDocument document, ExportOptions options)
+    {
+        var tileset = document.Tileset;
+        var size = options.PixelSize;
+        var outline = document.Outline;
+        using var paint = new SKPaint();
+        paint.Color = ToSk(outline.Color);
+        paint.IsAntialias = options.Style == PixelStyle.Rounded;
+        var thickness = Math.Max(1, Math.Round(outline.Width * size));
+        var strips = new IReadOnlyList<PixelRect>?[tileset.Count];
+
+        float stoneInset = 0, stoneSide = 0, radius = 0;
+        if (options.Style != PixelStyle.Square)
+        {
+            float inset, stone;
+            if (options.Style == PixelStyle.Rounded)
+            {
+                inset = (float)(options.Gap * size / 2);
+                stone = size - (2 * inset);
+            }
+            else
+            {
+                var gap = (int)Math.Round(options.Gap * size);
+                inset = (float)Math.Floor(gap / 2.0);
+                stone = size - gap;
+            }
+
+            var stroke = (float)Math.Min(options.Style == PixelStyle.Rounded ? outline.Width * size : thickness, stone / 2);
+            paint.Style = SKPaintStyle.Stroke;
+            paint.StrokeWidth = stroke;
+            stoneInset = inset + (stroke / 2);
+            stoneSide = stone - stroke;
+            radius = options.Style == PixelStyle.Rounded ? Math.Max(0, (float)(options.CornerRadius * stone) - (stroke / 2)) : 0;
+        }
+
+        for (var row = 0; row < document.Rows; row++)
+        {
+            for (var column = 0; column < document.Columns; column++)
+            {
+                var cell = document[column, row];
+                var mask = tileset[cell.Tile].Mask;
+                if (mask.SetCount == 0 || document.Palette[cell.Foreground] == document.Palette[cell.Background])
+                {
+                    continue;
+                }
+
+                var left = column * tileset.Width * size;
+                var top = row * tileset.Height * size;
+                if (options.Style == PixelStyle.Square)
+                {
+                    strips[cell.Tile] ??= mask.Outline(Math.Min(0.5, thickness / size));
+                    foreach (var strip in strips[cell.Tile]!)
+                    {
+                        canvas.DrawRect(
+                            (float)(left + (strip.X * size)), (float)(top + (strip.Y * size)), (float)(strip.Width * size), (float)(strip.Height * size), paint);
+                    }
+
+                    continue;
+                }
+
+                for (var y = 0; y < mask.Height; y++)
+                {
+                    for (var x = 0; x < mask.Width; x++)
+                    {
+                        if (mask[x, y])
+                        {
+                            var rect = SKRect.Create(left + (x * size) + stoneInset, top + (y * size) + stoneInset, stoneSide, stoneSide);
+                            canvas.DrawRoundRect(rect, radius, radius, paint);
                         }
                     }
                 }
