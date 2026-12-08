@@ -32,7 +32,7 @@ public sealed record TileOutline
         {
             if (double.IsNaN(value) || value <= 0 || value > MaxWidth)
             {
-                throw new ArgumentOutOfRangeException(nameof(value), value, $"The outline width must be more than 0 and at most {MaxWidth}.");
+                throw new ArgumentOutOfRangeException(nameof(value), value, "The outline width must be more than 0 and at most 0.5.");
             }
 
             field = value;

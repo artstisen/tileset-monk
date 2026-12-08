@@ -86,44 +86,6 @@ public sealed class CommandLine
         return line;
     }
 
-    /// <summary>Splits a command line into words; double quotes keep spaces inside a word (for paths).</summary>
-    public static IReadOnlyList<string> Split(string line)
-    {
-        var words = new List<string>();
-        var word = new System.Text.StringBuilder();
-        var quoted = false;
-        var inWord = false;
-        foreach (var c in line)
-        {
-            if (c == '"')
-            {
-                quoted = !quoted;
-                inWord = true;
-            }
-            else if (char.IsWhiteSpace(c) && !quoted)
-            {
-                if (inWord)
-                {
-                    words.Add(word.ToString());
-                    word.Clear();
-                    inWord = false;
-                }
-            }
-            else
-            {
-                word.Append(c);
-                inWord = true;
-            }
-        }
-
-        if (inWord)
-        {
-            words.Add(word.ToString());
-        }
-
-        return words;
-    }
-
     private void Set(string text)
     {
         Text = text;

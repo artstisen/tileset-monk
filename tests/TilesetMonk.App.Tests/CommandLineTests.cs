@@ -2,13 +2,6 @@ namespace TilesetMonk.App.Tests;
 
 public sealed class CommandLineTests
 {
-    [Theory]
-    [InlineData("grid 160 54", new[] { "grid", "160", "54" })]
-    [InlineData("  open   \"C:\\my pictures\\city.png\" ", new[] { "open", "C:\\my pictures\\city.png" })]
-    [InlineData("export out.png style=rounded", new[] { "export", "out.png", "style=rounded" })]
-    [InlineData("", new string[0])]
-    public void Split_Line_ReturnsWords(string line, string[] expected) => Assert.Equal(expected, CommandLine.Split(line));
-
     [Fact]
     public void Insert_AtCaret_InsertsAndMovesCaret()
     {

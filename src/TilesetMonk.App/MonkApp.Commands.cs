@@ -27,6 +27,7 @@ internal sealed partial class MonkApp
         "  outline width <n>           thickness as a part of a tile pixel, up to 0.5 (0.15 is thin)",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
         "  quit",
+        "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
         "Mouse: left paints, right picks tile and colors, middle drag or wheel scrolls (Shift: sideways).",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
     ];
@@ -34,15 +35,15 @@ internal sealed partial class MonkApp
     /// <returns>False when the app should end.</returns>
     private bool Execute(string line)
     {
-        var words = CommandLine.Split(line);
-        if (words.Count == 0)
+        var command = ParsedCommand.Parse(line);
+        if (command.Name.Length == 0)
         {
             return true;
         }
 
         try
         {
-            return Run(words[0].ToLowerInvariant(), [.. words.Skip(1)]);
+            return Run(command);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
             or ArgumentException or InvalidOperationException or FormatException)
@@ -52,9 +53,11 @@ internal sealed partial class MonkApp
         }
     }
 
-    private bool Run(string command, string[] args)
+    private bool Run(ParsedCommand parsed)
     {
         var session = _session;
+        var command = parsed.Name;
+        string[] args = [.. parsed.Arguments];
         switch (command)
         {
             case "quit" or "exit":
@@ -63,7 +66,7 @@ internal sealed partial class MonkApp
                 _showHelp = true;
                 break;
             case "open":
-                var file = Arg(args, 0, "open <file>");
+                var file = PathArgument(parsed, 0, null, "open <file>");
                 Say($"Opening {Path.GetFileName(file)}...");
                 Draw();
                 if (Path.GetExtension(file).Equals(".tmonk", StringComparison.OrdinalIgnoreCase))
@@ -91,20 +94,25 @@ internal sealed partial class MonkApp
                 ConvertIfPicture($"Palette size {session.PaletteSize}");
                 break;
             case "save":
-                session.SaveProject(args.Length > 0 ? args[0] : null);
+                session.SaveProject(parsed.Count > 0 ? PathArgument(parsed, 0, null, "save [file.tmonk]") : null);
                 Say($"Saved {session.ProjectPath}");
                 break;
             case "export":
-                Export(args);
+                Export(parsed);
                 break;
             case "tiles":
-                session.LoadTiles(Arg(args, 0, "tiles <folder|file.tiles> [pattern]"), args.Length > 1 ? args[1] : "*.png");
+                // A last word with * or ? is the pattern; everything before it is the folder or file, spaces included.
+                var hasPattern = parsed.Count > 1 && args[^1].AsSpan().IndexOfAny('*', '?') >= 0;
+                session.LoadTiles(
+                    PathArgument(parsed, 0, hasPattern ? parsed.Count - 1 : null, "tiles <folder|file.tiles> [pattern]"),
+                    hasPattern ? args[^1] : "*.png");
                 DocumentReplaced();
                 Say($"{session.Document.Tileset.Count} tiles loaded. {Describe()}");
                 break;
             case "savetiles":
-                ProjectFile.SaveTileset(session.Document.Tileset, Arg(args, 0, "savetiles <file.tiles>"));
-                Say($"Saved {session.Document.Tileset.Count} tiles to {args[0]}");
+                var tilesFile = PathArgument(parsed, 0, null, "savetiles <file.tiles>");
+                ProjectFile.SaveTileset(session.Document.Tileset, tilesFile);
+                Say($"Saved {session.Document.Tileset.Count} tiles to {tilesFile}");
                 break;
             case "edit":
                 _editingTile = args.Length > 0 ? Number(args[0], 0, session.Document.Tileset.Count - 1) : session.Brush.Tile;
@@ -208,9 +216,9 @@ internal sealed partial class MonkApp
             "width" => outline with
             {
                 Visible = true,
-                Width = double.TryParse(Arg(args, 1, usage), NumberStyles.Float, CultureInfo.InvariantCulture, out var width) && width is > 0 and <= TileOutline.MaxWidth
+                Width = ParsedCommand.TryParseDecimal(Arg(args, 1, usage), out var width) && width is > 0 and <= TileOutline.MaxWidth
                     ? width
-                    : throw new FormatException($"'{args[1]}' should be a number more than 0 and at most {TileOutline.MaxWidth}."),
+                    : throw new FormatException($"'{args[1]}' should be a number more than 0 and at most 0.5, such as 0.15."),
             },
             _ => throw new FormatException($"Usage: {usage}"),
         };
@@ -220,11 +228,13 @@ internal sealed partial class MonkApp
             : "Outline off.");
     }
 
-    private void Export(string[] args)
+    private void Export(ParsedCommand parsed)
     {
-        var path = Arg(args, 0, "export <file.svg|file.png> [style=...] [scale=N] [gap=F] [grout=#rrggbb]");
+        // The file name runs up to the first name=value setting, so it may contain spaces.
+        var settingsFrom = parsed.FirstSetting(1);
+        var path = PathArgument(parsed, 0, settingsFrom, "export <file.svg|file.png> [style=...] [scale=N] [gap=F] [grout=#rrggbb]");
         var options = new ExportOptions();
-        foreach (var setting in args.Skip(1))
+        foreach (var setting in parsed.Arguments.Skip(settingsFrom))
         {
             var parts = setting.Split('=', 2);
             var value = parts.Length == 2 ? parts[1] : throw new FormatException($"'{setting}' should be name=value.");
@@ -302,6 +312,12 @@ internal sealed partial class MonkApp
             $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles, {document.Palette.Count} colors");
     }
 
+    private static string PathArgument(ParsedCommand parsed, int from, int? to, string usage)
+    {
+        var text = parsed.Text(from, to);
+        return string.IsNullOrWhiteSpace(text) ? throw new FormatException($"Usage: {usage}") : ParsedCommand.ExpandPath(text);
+    }
+
     private static string Arg(string[] args, int index, string usage) =>
         index < args.Length ? args[index] : throw new FormatException($"Usage: {usage}");
 
@@ -311,7 +327,7 @@ internal sealed partial class MonkApp
             : throw new FormatException($"'{text}' should be a number from {min} to {max}.");
 
     private static double Fraction(string text) =>
-        double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && value is >= 0 and <= 0.5
+        ParsedCommand.TryParseDecimal(text, out var value) && value is >= 0 and <= 0.5
             ? value
             : throw new FormatException($"'{text}' should be a number from 0 to 0.5.");
 }

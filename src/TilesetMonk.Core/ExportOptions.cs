@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace TilesetMonk;
 
 /// <summary>Settings for <see cref="SvgExporter"/> and <see cref="PngExporter"/>.</summary>
@@ -33,12 +35,12 @@ public sealed record ExportOptions
 
         if (Gap is < 0 or > 0.5 || double.IsNaN(Gap))
         {
-            throw new ArgumentException($"Gap must be 0 to 0.5; got {Gap}.", nameof(Gap));
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Gap must be 0 to 0.5; got {Gap}."), nameof(Gap));
         }
 
         if (CornerRadius is < 0 or > 0.5 || double.IsNaN(CornerRadius))
         {
-            throw new ArgumentException($"CornerRadius must be 0 to 0.5; got {CornerRadius}.", nameof(CornerRadius));
+            throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"CornerRadius must be 0 to 0.5; got {CornerRadius}."), nameof(CornerRadius));
         }
     }
 }

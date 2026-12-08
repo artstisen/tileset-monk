@@ -25,6 +25,9 @@ Type commands in the line at the bottom (F1 shows them all):
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export |
 | `undo`, `redo`, `quit` | |
 
+File names may contain spaces without quotes (`open C:\Pictures\my city.png`, `export my city.svg style=rounded`); `~` is
+the home folder. Decimal numbers take a point or a comma (`outline width 0.2` or `0,2`).
+
 Mouse: left paints, right picks a cell's tile and colors, middle drag or the wheel scrolls. In the panel, left-click a tile to
 paint with it and right-click it to edit it; left-click a color for the foreground, right-click for the background.
 
