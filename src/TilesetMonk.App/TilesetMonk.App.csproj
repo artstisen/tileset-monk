@@ -4,8 +4,14 @@
     <OutputType>WinExe</OutputType>
     <RootNamespace>TilesetMonk.App</RootNamespace>
     <AssemblyName>TilesetMonk</AssemblyName>
-    <ApplicationIcon>..\..\..\_ASCII-CANVAS\src\AsciiCanvas.Avalonia\Assets\Icons\AsciiCanvas.ico</ApplicationIcon>
+    <!-- Drawn by tools/icon.py: change the script and run it again rather than editing the files. -->
+    <ApplicationIcon>Assets\TilesetMonk.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The window icon, on every system (the .ico is only the icon of the program file on Windows). -->
+    <EmbeddedResource Include="Assets\TilesetMonk.png" LogicalName="TilesetMonk.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\TilesetMonk.Core\TilesetMonk.Core.csproj" />

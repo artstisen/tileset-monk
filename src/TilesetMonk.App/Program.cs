@@ -28,5 +28,15 @@ return CanvasApp.Run(
         Rows = 48,
         FontSize = fontSize,
         Sizing = CanvasSizing.FillWithCells,
-        UseExecutableIcon = true,
+        Icon = WindowIcon(),
     });
+
+// The monk drawn by tools/icon.py, built into the program.
+static byte[] WindowIcon()
+{
+    using var stream = typeof(MonkApp).Assembly.GetManifestResourceStream("TilesetMonk.png")
+        ?? throw new InvalidOperationException("The window icon TilesetMonk.png is missing from the program.");
+    using var bytes = new MemoryStream();
+    stream.CopyTo(bytes);
+    return bytes.ToArray();
+}

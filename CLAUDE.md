@@ -35,6 +35,7 @@ dotnet format --verify-no-changes
 dotnet list package --vulnerable --include-transitive
 dotnet run --project src/TilesetMonk.App -- [project.tmonk | picture] [--font-size=N]
 dotnet tool restore                      # once: ReSharper command-line tools
+python tools/icon.py                     # draws the app icon again (needs Pillow)
 dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNING --output=inspect.xml   # build first; do not commit inspect.xml
 ```
 
@@ -72,6 +73,7 @@ The kit is general purpose. For Tileset Monk:
 - **Undo** keeps up to 100 document snapshots (`TileDocument.Clone`); a paint stroke or tile-editor stroke is one step, taken at the first real change of the stroke.
 - **App types are public** (`Session`, `Brush`, `BrushMode`, `CommandLine`, `ScreenLayout`, `EditorGrid`, `CanvasMapping`, `CellLine`) only so `TilesetMonk.App.Tests` reaches them without `InternalsVisibleTo`, as in the AsciiCanvas editor sample.
 - **Known app limits**: no prompt for unsaved changes on close; tiles cannot be deleted or reordered; the zoom is the font size at start (`--font-size`); cells are about 0.55 wide to 1 high, so 3 x 5 tiles look slightly tall on screen (exports are exact).
+- **The icon is drawn by `tools/icon.py`** (Python with Pillow, as Beeline's icon): a pixel monk on 32 pixels, with a simpler drawing on 16 for the smallest sizes, on Beeline's dark square in its colors. It writes `src/TilesetMonk.App/Assets/`: `TilesetMonk.ico` (the program file, Windows), `TilesetMonk.png` (embedded; the window icon on every system, given to `CanvasAppOptions.Icon`) and `TilesetMonk.svg`. Change the script and run it again; do not edit the files by hand.
 - **Speed** (Release, 160 x 54 cells, 32 colors, 8 tiles): about 0.1 s to convert a 2544 x 1437 picture.
 
 ## Publishing safety
