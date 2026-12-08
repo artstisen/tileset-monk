@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TilesetMonk.Core/TilesetMonk.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TilesetMonk.Core.Tests/TilesetMonk.Core.Tests.csproj" />
+  </Folder>
+</Solution>

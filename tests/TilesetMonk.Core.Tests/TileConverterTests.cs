@@ -1,0 +1,78 @@
+namespace TilesetMonk.Tests;
+
+public class TileConverterTests
+{
+    [Theory]
+    [InlineData(1920, 1080, 120, 41)]
+    [InlineData(300, 500, 10, 10)]
+    [InlineData(1000, 1, 10, 1)]
+    public void RowsFor_Picture_KeepsProportionsWithSquarePixels(int width, int height, int columns, int expected) =>
+        Assert.Equal(expected, TileConverter.RowsFor(width, height, columns, TestData.ExampleTiles()));
+
+    [Fact]
+    public void Convert_PictureMadeOfTiles_ReproducesIt()
+    {
+        var original = TestData.SampleDocument();
+        var picture = PngExporter.Render(original, new ExportOptions { PixelSize = 4 });
+
+        var converted = TileConverter.Convert(
+            picture,
+            original.Tileset,
+            new ConversionOptions { Columns = original.Columns, Rows = original.Rows, Palette = original.Palette });
+
+        Assert.Equal(picture.Pixels.ToArray(), PngExporter.Render(converted, new ExportOptions { PixelSize = 4 }).Pixels.ToArray());
+    }
+
+    [Fact]
+    public void Convert_NoRows_TakesRowsFromProportions()
+    {
+        var picture = new RgbImage(300, 500, 0x808080);
+        var tiles = TestData.ExampleTiles();
+
+        var document = TileConverter.Convert(picture, tiles, new ConversionOptions { Columns = 10 });
+
+        Assert.Equal(10, document.Columns);
+        Assert.Equal(10, document.Rows);
+    }
+
+    [Fact]
+    public void Convert_FlatPicture_UsesOneColorForBothSides()
+    {
+        var picture = new RgbImage(30, 50, 0x336699);
+
+        var document = TileConverter.Convert(picture, TestData.ExampleTiles(), new ConversionOptions { Columns = 2 });
+
+        Assert.All(document.Cells.ToArray(), cell => Assert.Equal(0x336699u, document.Palette[cell.Foreground]));
+        Assert.All(document.Cells.ToArray(), cell => Assert.Equal(cell.Foreground, cell.Background));
+    }
+
+    [Fact]
+    public void FitCell_SamplesShowingATile_PicksThatTileAndColors()
+    {
+        var tiles = TestData.ExampleTiles();
+        var palette = TestData.FourColors();
+        var mask = tiles[5].Mask;
+        var samples = new uint[15];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            samples[i] = mask.IsSet(i) ? palette[2] : palette[3];
+        }
+
+        var cell = TileConverter.FitCell(samples, tiles, palette);
+
+        Assert.Equal(new TileCell(5, 2, 3), cell);
+    }
+
+    [Fact]
+    public void Convert_MosaicPicture_FillsGridWithinPaletteSize()
+    {
+        var picture = ImageFile.Load(TestData.File("mosaic.png"));
+        var tiles = TestData.ExampleTiles();
+
+        var document = TileConverter.Convert(picture, tiles, new ConversionOptions { Columns = 120, PaletteSize = 24 });
+
+        Assert.Equal(TileConverter.RowsFor(picture.Width, picture.Height, 120, tiles), document.Rows);
+        Assert.InRange(document.Palette.Count, 2, 24);
+        Assert.True(document.Cells.ToArray().Select(c => c.Tile).Distinct().Count() > 4, "Expected a mix of tiles.");
+    }
+}

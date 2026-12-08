@@ -1,0 +1,148 @@
+namespace TilesetMonk;
+
+/// <summary>
+/// Turns a picture into a <see cref="TileDocument"/>. The picture is scaled so each cell covers tile-width x tile-height samples
+/// (3 x 5 by default), a palette is picked from the samples, and each cell gets the tile and the two palette colors that
+/// reproduce its samples best (the smallest total <see cref="ColorMath.Distance(uint, uint)"/>).
+/// </summary>
+public static class TileConverter
+{
+    /// <summary>
+    /// The number of rows that keeps a picture's proportions with square tile pixels: a cell is as wide as the tile width and as
+    /// high as the tile height.
+    /// </summary>
+    /// <param name="imageWidth">The picture width in pixels.</param>
+    /// <param name="imageHeight">The picture height in pixels.</param>
+    /// <param name="columns">The number of columns.</param>
+    /// <param name="tileset">The tileset, for the tile size.</param>
+    /// <returns>The number of rows, at least 1.</returns>
+    public static int RowsFor(int imageWidth, int imageHeight, int columns, Tileset tileset)
+    {
+        ArgumentNullException.ThrowIfNull(tileset);
+        ArgumentOutOfRangeException.ThrowIfLessThan(imageWidth, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(imageHeight, 1);
+        var rows = (double)columns * tileset.Width * imageHeight / ((double)imageWidth * tileset.Height);
+        return Math.Clamp((int)Math.Round(rows, MidpointRounding.AwayFromZero), 1, TileDocument.MaxSize);
+    }
+
+    /// <summary>Converts a picture.</summary>
+    /// <param name="image">The picture.</param>
+    /// <param name="tileset">The tiles to use.</param>
+    /// <param name="options">The grid size and palette settings.</param>
+    /// <returns>A new document.</returns>
+    public static TileDocument Convert(RgbImage image, Tileset tileset, ConversionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ArgumentNullException.ThrowIfNull(tileset);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Columns, 1, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Columns, TileDocument.MaxSize, nameof(options));
+
+        var columns = options.Columns;
+        var rows = options.Rows ?? RowsFor(image.Width, image.Height, columns, tileset);
+        ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, TileDocument.MaxSize, nameof(options));
+
+        var tw = tileset.Width;
+        var th = tileset.Height;
+        var samples = Resampler.Box(image, columns * tw, rows * th);
+        var palette = options.Palette ?? PaletteFitter.Fit(samples, options.PaletteSize);
+
+        var masks = tileset.Tiles.Select(t => t.Mask).ToArray();
+        var cells = new TileCell[columns * rows];
+
+        // Rows are independent, and each writes only its own cells.
+        Parallel.For(0, rows, row =>
+        {
+            var cellSamples = new uint[tw * th];
+            for (var column = 0; column < columns; column++)
+            {
+                for (var y = 0; y < th; y++)
+                {
+                    for (var x = 0; x < tw; x++)
+                    {
+                        cellSamples[(y * tw) + x] = samples[((((row * th) + y) * columns * tw) + (column * tw)) + x];
+                    }
+                }
+
+                cells[(row * columns) + column] = FitCell(cellSamples, masks, palette);
+            }
+        });
+
+        return new TileDocument(tileset, palette, columns, rows, cells);
+    }
+
+    /// <summary>
+    /// Finds the tile and colors that reproduce one cell's samples best. For each tile, the colors are the palette colors nearest to
+    /// the average of the samples under its set pixels and under its clear pixels; the tile with the smallest error wins
+    /// (the lowest index on a tie).
+    /// </summary>
+    /// <param name="samples">The cell's samples as 0xRRGGBB, row by row, one per tile pixel.</param>
+    /// <param name="tileset">The tiles to choose from; their pixel count must match <paramref name="samples"/>.</param>
+    /// <param name="palette">The colors to choose from.</param>
+    /// <returns>The best cell.</returns>
+    public static TileCell FitCell(ReadOnlySpan<uint> samples, Tileset tileset, Palette palette)
+    {
+        ArgumentNullException.ThrowIfNull(tileset);
+        ArgumentNullException.ThrowIfNull(palette);
+        if (samples.Length != tileset.Width * tileset.Height)
+        {
+            throw new ArgumentException($"Expected {tileset.Width * tileset.Height} samples, got {samples.Length}.", nameof(samples));
+        }
+
+        return FitCell(samples, [.. tileset.Tiles.Select(t => t.Mask)], palette);
+    }
+
+    private static TileCell FitCell(ReadOnlySpan<uint> samples, TileMask[] masks, Palette palette)
+    {
+        var best = default(TileCell);
+        var bestError = long.MaxValue;
+        for (var t = 0; t < masks.Length; t++)
+        {
+            var mask = masks[t];
+            long onR = 0, onG = 0, onB = 0, offR = 0, offG = 0, offB = 0;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var s = samples[i];
+                if (mask.IsSet(i))
+                {
+                    onR += (s >> 16) & 0xFF;
+                    onG += (s >> 8) & 0xFF;
+                    onB += s & 0xFF;
+                }
+                else
+                {
+                    offR += (s >> 16) & 0xFF;
+                    offG += (s >> 8) & 0xFF;
+                    offB += s & 0xFF;
+                }
+            }
+
+            var on = mask.SetCount;
+            var off = samples.Length - on;
+
+            // An empty or full tile has one color; both indexes get it, so a later recolor of either looks the same.
+            var background = off > 0 ? Nearest(palette, offR, offG, offB, off) : Nearest(palette, onR, onG, onB, on);
+            var foreground = on > 0 ? Nearest(palette, onR, onG, onB, on) : background;
+
+            long error = 0;
+            var fg = palette[foreground];
+            var bg = palette[background];
+            for (var i = 0; i < samples.Length && error < bestError; i++)
+            {
+                error += ColorMath.Distance(samples[i], mask.IsSet(i) ? fg : bg);
+            }
+
+            if (error < bestError)
+            {
+                bestError = error;
+                best = new TileCell(t, foreground, background);
+            }
+        }
+
+        return best;
+    }
+
+    private static byte Nearest(Palette palette, long r, long g, long b, int count) =>
+        palette.Nearest((int)((r + (count / 2)) / count), (int)((g + (count / 2)) / count), (int)((b + (count / 2)) / count));
+}

@@ -1,0 +1,59 @@
+namespace TilesetMonk.Tests;
+
+public sealed class ProjectFileTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("tmonk-tests-").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void SaveThenLoad_Project_KeepsEverything()
+    {
+        var document = TestData.SampleDocument();
+        var source = Path.Combine(_folder, "pictures", "city.png");
+        var conversion = new ConversionOptions { Columns = 8, Rows = 2, PaletteSize = 4 };
+        var path = Path.Combine(_folder, "city.tmonk");
+
+        ProjectFile.Save(new TileProject(document, source, conversion), path);
+        var loaded = ProjectFile.Load(path);
+
+        Assert.Equal(document.Cells.ToArray(), loaded.Document.Cells.ToArray());
+        Assert.Equal(document.Palette.Colors, loaded.Document.Palette.Colors);
+        Assert.Equal(document.Tileset.Tiles, loaded.Document.Tileset.Tiles);
+        Assert.Equal(source, loaded.SourceImage);
+        Assert.Equal(conversion, loaded.Conversion);
+        Assert.Contains("\"sourceImage\": \"pictures/city.png\"", File.ReadAllText(path), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SaveThenLoad_Tileset_KeepsTiles()
+    {
+        var tiles = TestData.ExampleTiles();
+        var path = Path.Combine(_folder, "examples.tiles");
+
+        ProjectFile.SaveTileset(tiles, path);
+
+        Assert.Equal(tiles.Tiles, ProjectFile.LoadTileset(path).Tiles);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{ "format": "something/else", "tileset": { "width": 1, "height": 1, "tiles": [] } }""")]
+    public void LoadTileset_BadFile_ThrowsInvalidData(string content)
+    {
+        var path = Path.Combine(_folder, "bad.tiles");
+        File.WriteAllText(path, content);
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.LoadTileset(path));
+    }
+
+    [Fact]
+    public void Load_CellOutsidePalette_ThrowsInvalidData()
+    {
+        var path = Path.Combine(_folder, "bad.tmonk");
+        ProjectFile.Save(new TileProject(TestData.SampleDocument()), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("0:1:0 ", "0:9:0 ", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
+}

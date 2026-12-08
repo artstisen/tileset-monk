@@ -1,0 +1,67 @@
+# Tileset Monk
+
+> Project memory for Claude Code.
+> Shared .NET rules are loaded automatically from `.claude/rules/csharp-coding-kit/` (CSharp Coding Kit, version in `.claude/csharp-coding-kit/kit.json`). Don't edit them; put project-specific decisions here.
+
+## Project context
+
+- **What it is:** a proof of concept that turns pictures into tile art. You define a small tileset (12-24 one-bit tiles of 3 x 5 pixels), convert a picture into a grid of tiles with two palette colors each, adjust tiles and colors by hand, and export SVG or PNG.
+- **Type:** class library (`TilesetMonk.Core`) plus tests; a desktop app on AsciiCanvas follows (step 3).
+- **Target:** net10.0 / C# 14, Windows and Linux.
+- **Architecture:** `Core` has no UI dependency. The app will show a document on an AsciiCanvas `CellCanvas`: each tile becomes a custom glyph (`CellCanvas.SetGlyph`, a Private Use Area rune per tile) and the document palette becomes the canvas's 256-entry `ColorPalette`. AsciiCanvas lives in the sibling folder `../_ASCII-CANVAS`.
+- **Database:** none
+
+## Solution layout
+
+```
+src/
+  TilesetMonk.Core/        tiles, palette fitting, converter, project files, SVG/PNG export
+tests/
+  TilesetMonk.Core.Tests/  xUnit v3; uses the pictures in test-data/
+test-data/                 example tiles (tile-example1..8.png) and pictures (mosaic.png, a screenshot)
+out/                       conversion output from manual runs (git-ignored)
+```
+
+## Commands
+
+```powershell
+dotnet build
+dotnet test                              # xUnit v3 on Microsoft.Testing.Platform (global.json)
+dotnet format --verify-no-changes
+dotnet list package --vulnerable --include-transitive
+dotnet tool restore                      # once: ReSharper command-line tools
+dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNING --output=inspect.xml   # build first; do not commit inspect.xml
+```
+
+## Project conventions and overrides
+
+- Build settings copy AsciiCanvas: `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `AnalysisLevel` latest-recommended, the same `.editorconfig`. Fix the code instead of lowering a severity.
+- **SkiaSharp** decodes and encodes pictures and draws PNG exports. Its version matches what Avalonia uses in AsciiCanvas (one native library in the app); bump both together. `SkiaSharp.NativeAssets.Linux` is referenced for Linux. ImageSharp is not used (license).
+- **Colors are 0xRRGGBB `uint`s**, compared with `ColorMath.Distance` (squared RGB weighted 2:4:3). Averaging is done in sRGB, not linear light; good enough for now.
+- **Documents are indexed**: a `TileCell` holds a tile index and two palette indexes, as an AsciiCanvas cell does, so the app can map one to the other directly. Palettes hold at most 256 colors, tilesets at most 256 tiles.
+- **Model types are immutable** (`TileMask`, `Tile`, `Tileset`, `Palette`; edits return copies); `TileDocument` is mutable and not thread-safe.
+- **Bad files throw, they do not return results**: loaders throw `InvalidDataException` (bad content) or the usual I/O exceptions, and the app catches them where a command runs. This deviates from the kit's Result pattern on purpose: the only expected failures are file reads, and a message is all the user needs.
+- Files are culture-independent (`CultureInfo.InvariantCulture`, ordinal sorting).
+
+## Domain notes
+
+- **Tile pixels are square**: a cell covers tile-width x tile-height samples. Without explicit rows, `TileConverter.RowsFor` keeps the picture's proportions (rounding half up).
+- **Conversion**: box-filter the picture to `columns*tw x rows*th`, fit a palette (median cut, then 8 rounds of k-means on a 15-bit histogram; deterministic, darkest first), then per cell try every tile: fg/bg are the palette colors nearest to the average under set/clear pixels, and the tile with the smallest total distance wins (lowest index on a tie). Flat areas therefore get tile 0 with fg == bg.
+- **Tile pictures**: dark opaque pixels are set; light or transparent pixels are clear (`tile-example4.png` uses transparency, the others white).
+- **Project files** (`.tmonk`, JSON): tiles as `#.#` rows, palette as `#rrggbb`, cells as one string per row of `tile:fg:bg`. The source picture is stored relative to the project file, with the conversion settings (not a fixed palette), so a conversion can be rerun. Tilesets can be saved alone (`.tiles`).
+- **Export**: SVG uses one user unit per tile pixel, one `<g>` per used tile and `<use>` with a fill per cell (`href`, SVG 2). Styles: `Square` (touching pixels), `Gap` and `Rounded` (stones on grout, the mosaic look).
+- **Speed** (Release, 160 x 54 cells, 32 colors, 8 tiles): about 0.1 s to convert a 2544 x 1437 picture.
+
+## Publishing safety
+
+Not on GitHub yet. Commits use `46990511+artstisen@users.noreply.github.com` (set in this clone's git config); check `git config user.email` before committing. Never write a private address into files or messages.
+
+## Reference files (read on demand, not loaded at start)
+
+- `.claude/csharp-coding-kit/reference/antipatterns.md` — BAD/GOOD catalog; use when reviewing code
+- `.claude/csharp-coding-kit/reference/snippets.md` — Result, ProblemDetails mapping, exception handler, endpoint groups, test fixture
+- `.claude/csharp-coding-kit/reference/architecture-advisor.md` — architecture questionnaire and decision matrix
+
+## Corrections learned
+
+<!-- When Claude gets something wrong and you correct it, add a one-line rule here. -->
