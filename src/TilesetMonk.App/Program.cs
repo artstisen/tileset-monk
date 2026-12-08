@@ -1,0 +1,32 @@
+using System.Globalization;
+using AsciiCanvas.Avalonia;
+using TilesetMonk.App;
+
+// Usage: TilesetMonk [project.tmonk | picture] [--font-size=N]
+string? file = null;
+var fontSize = 14.0;
+foreach (var arg in args)
+{
+    if (arg.StartsWith("--font-size=", StringComparison.Ordinal)
+        && double.TryParse(arg["--font-size=".Length..], NumberStyles.Float, CultureInfo.InvariantCulture, out var size)
+        && size is >= 6 and <= 72)
+    {
+        fontSize = size;
+    }
+    else if (!arg.StartsWith("--", StringComparison.Ordinal))
+    {
+        file = arg;
+    }
+}
+
+return CanvasApp.Run(
+    canvas => new MonkApp(canvas, file).RunAsync(),
+    new CanvasAppOptions
+    {
+        Title = "Tileset Monk",
+        Columns = 150,
+        Rows = 48,
+        FontSize = fontSize,
+        Sizing = CanvasSizing.FillWithCells,
+        UseExecutableIcon = true,
+    });

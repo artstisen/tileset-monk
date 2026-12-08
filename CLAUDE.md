@@ -6,9 +6,9 @@
 ## Project context
 
 - **What it is:** a proof of concept that turns pictures into tile art. You define a small tileset (12-24 one-bit tiles of 3 x 5 pixels), convert a picture into a grid of tiles with two palette colors each, adjust tiles and colors by hand, and export SVG or PNG.
-- **Type:** class library (`TilesetMonk.Core`) plus tests; a desktop app on AsciiCanvas follows (step 3).
+- **Type:** class library (`TilesetMonk.Core`), desktop app (`TilesetMonk.App`, built on AsciiCanvas) and tests.
 - **Target:** net10.0 / C# 14, Windows and Linux.
-- **Architecture:** `Core` has no UI dependency. The app will show a document on an AsciiCanvas `CellCanvas`: each tile becomes a custom glyph (`CellCanvas.SetGlyph`, a Private Use Area rune per tile) and the document palette becomes the canvas's 256-entry `ColorPalette`. AsciiCanvas lives in the sibling folder `../_ASCII-CANVAS`.
+- **Architecture:** `Core` has no UI dependency. The app shows a document on an AsciiCanvas `CellCanvas`: tile i is the custom glyph U+E000 + i (`CellCanvas.SetGlyph`) and the document palette goes into the canvas palette (`CellCanvas.Palette`, 256 entries). AsciiCanvas is referenced as a project from the sibling folder `../_ASCII-CANVAS` (not a package yet), so both folders must sit side by side.
 - **Database:** none
 
 ## Solution layout
@@ -16,8 +16,10 @@
 ```
 src/
   TilesetMonk.Core/        tiles, palette fitting, converter, project files, SVG/PNG export
+  TilesetMonk.App/         the window: Session (state, undo), MonkApp (input, commands, drawing), ScreenLayout (geometry)
 tests/
   TilesetMonk.Core.Tests/  xUnit v3; uses the pictures in test-data/
+  TilesetMonk.App.Tests/   command line, session (paint, undo, pick), screen geometry
 test-data/                 example tiles (tile-example1..8.png) and pictures (mosaic.png, a screenshot)
 out/                       conversion output from manual runs (git-ignored)
 ```
@@ -29,6 +31,7 @@ dotnet build
 dotnet test                              # xUnit v3 on Microsoft.Testing.Platform (global.json)
 dotnet format --verify-no-changes
 dotnet list package --vulnerable --include-transitive
+dotnet run --project src/TilesetMonk.App -- [project.tmonk | picture] [--font-size=N]
 dotnet tool restore                      # once: ReSharper command-line tools
 dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNING --output=inspect.xml   # build first; do not commit inspect.xml
 ```
@@ -50,6 +53,11 @@ dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNIN
 - **Tile pictures**: dark opaque pixels are set; light or transparent pixels are clear (`tile-example4.png` uses transparency, the others white).
 - **Project files** (`.tmonk`, JSON): tiles as `#.#` rows, palette as `#rrggbb`, cells as one string per row of `tile:fg:bg`. The source picture is stored relative to the project file, with the conversion settings (not a fixed palette), so a conversion can be rerun. Tilesets can be saved alone (`.tiles`).
 - **Export**: SVG uses one user unit per tile pixel, one `<g>` per used tile and `<use>` with a fill per cell (`href`, SVG 2). Styles: `Square` (touching pixels), `Gap` and `Rounded` (stones on grout, the mosaic look).
+- **App screen** (`ScreenLayout`): status bar, document view or tile editor, a 26-column panel (tiles, palette, brush, hints), message line, command line. Tile rows in the panel are two apart, because glyphs fill their cells and would merge. Drawing redraws everything after each batch of input; glyphs and palette are published with the same `Present()` as the cells.
+- **App colors**: the canvas palette holds the document's colors at 0-239 and the interface's at 240-255 (`UiColors`), so the app caps documents at 240 colors (`Session.MaxColors`); the core allows 256.
+- **Undo** keeps up to 100 document snapshots (`TileDocument.Clone`); a paint stroke or tile-editor stroke is one step, taken at its first real change.
+- **App types are public** (`Session`, `CommandLine`, `ScreenLayout`, `CanvasMapping`, `CellLine`) only so `TilesetMonk.App.Tests` reaches them without `InternalsVisibleTo`, as in the AsciiCanvas editor sample.
+- **Known app limits**: no prompt for unsaved changes on close; tiles cannot be deleted or reordered; the zoom is the font size at start (`--font-size`); cells are about 0.55 wide to 1 high, so 3 x 5 tiles look slightly tall on screen (exports are exact).
 - **Speed** (Release, 160 x 54 cells, 32 colors, 8 tiles): about 0.1 s to convert a 2544 x 1437 picture.
 
 ## Publishing safety

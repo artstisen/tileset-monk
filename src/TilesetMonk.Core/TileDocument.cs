@@ -115,6 +115,10 @@ public sealed class TileDocument
         }
     }
 
+    /// <summary>Returns an independent copy (tileset and palette are immutable and shared), for undo.</summary>
+    /// <returns>The copy.</returns>
+    public TileDocument Clone() => new(Tileset, Palette, Columns, Rows, (TileCell[])_cells.Clone());
+
     private static void CheckCell(TileCell cell, Tileset tileset, Palette palette, string parameter)
     {
         if (cell.Tile < 0 || cell.Tile >= tileset.Count)

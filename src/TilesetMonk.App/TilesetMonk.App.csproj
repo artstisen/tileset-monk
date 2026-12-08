@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>TilesetMonk.App</RootNamespace>
+    <AssemblyName>TilesetMonk</AssemblyName>
+    <ApplicationIcon>..\..\..\_ASCII-CANVAS\src\AsciiCanvas.Avalonia\Assets\Icons\AsciiCanvas.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TilesetMonk.Core\TilesetMonk.Core.csproj" />
+    <!-- AsciiCanvas is not published as a package yet, so it is built from the sibling folder. -->
+    <ProjectReference Include="..\..\..\_ASCII-CANVAS\src\AsciiCanvas.Avalonia\AsciiCanvas.Avalonia.csproj" />
+  </ItemGroup>
+
+</Project>

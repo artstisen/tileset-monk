@@ -1,0 +1,53 @@
+using AsciiCanvas;
+
+namespace TilesetMonk.App;
+
+/// <summary>
+/// The app's own colors. The canvas palette holds the document's colors at 0 to <see cref="Session.MaxColors"/> - 1 and these
+/// at the top, so the interface keeps its colors whatever picture is open.
+/// </summary>
+internal static class UiColors
+{
+    public const int First = Session.MaxColors;
+
+    public static readonly uint[] Values =
+    [
+        0x1A1A1E, // panel background
+        0xC8C8C8, // text
+        0xF0C050, // accent
+        0x707078, // dim text
+        0x2C4A78, // bar background
+        0xFFFFFF, // white
+        0x000000, // black
+        0xE05050, // error
+        0x34343C, // outside the document
+        0x3A3A42, // editor clear pixel
+        0xE8E8E8, // editor set pixel
+    ];
+
+    public static CellColor Panel => Color(0);
+
+    public static CellColor Text => Color(1);
+
+    public static CellColor Accent => Color(2);
+
+    public static CellColor Dim => Color(3);
+
+    public static CellColor Bar => Color(4);
+
+    public static CellColor White => Color(5);
+
+    public static CellColor Black => Color(6);
+
+    public static CellColor Error => Color(7);
+
+    public static CellColor Void => Color(8);
+
+    public static CellColor PixelClear => Color(9);
+
+    public static CellColor PixelSet => Color(10);
+
+    public static CellStyle Normal => new(Text, Panel);
+
+    private static CellColor Color(int offset) => CellColor.FromIndex((byte)(First + offset));
+}
