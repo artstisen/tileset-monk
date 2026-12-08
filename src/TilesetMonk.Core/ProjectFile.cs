@@ -138,8 +138,7 @@ public static class ProjectFile
 
     private static void Write<T>(string path, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
     {
-        using var file = File.Create(path);
-        JsonSerializer.Serialize(file, value, type);
+        SafeFile.Write(path, stream => JsonSerializer.Serialize(stream, value, type));
     }
 
     private static T Read<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)

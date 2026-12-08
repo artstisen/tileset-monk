@@ -78,7 +78,7 @@ public static class TileConverter
     /// (the lowest index on a tie).
     /// </summary>
     /// <param name="samples">The cell's samples as 0xRRGGBB, row by row, one per tile pixel.</param>
-    /// <param name="tileset">The tiles to choose from; their pixel count must match <paramref name="samples"/>.</param>
+    /// <param name="tileset">The tiles to choose from; the pixel count of a tile must match <paramref name="samples"/>.</param>
     /// <param name="palette">The colors to choose from.</param>
     /// <returns>The best cell.</returns>
     public static TileCell FitCell(ReadOnlySpan<uint> samples, Tileset tileset, Palette palette)

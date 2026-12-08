@@ -91,8 +91,7 @@ public static class ImageFile
     {
         using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100)
             ?? throw new InvalidOperationException("Skia could not encode the picture as PNG.");
-        using var file = File.Create(path);
-        data.SaveTo(file);
+        SafeFile.Write(path, data.SaveTo);
     }
 
     private static int Blend(int color, int background, int alpha) => ((color * alpha) + (background * (255 - alpha)) + 127) / 255;

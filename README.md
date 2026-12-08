@@ -8,7 +8,7 @@ Runs on Windows and Linux (.NET 10), drawn on [AsciiCanvas](../_ASCII-CANVAS), w
 dotnet run --project src/TilesetMonk.App -- test-data/mosaic.png
 ```
 
-## Using it
+## Use the app
 
 Type commands in the line at the bottom (F1 shows them all):
 

@@ -1,6 +1,8 @@
+@AGENTS.md
+
 # Tileset Monk
 
-> Project memory for Claude Code.
+> Project memory for Claude Code. The rules on texts, files and publishing are in `AGENTS.md` (above); where they differ from the kit rules, `AGENTS.md` comes first.
 > Shared .NET rules are loaded automatically from `.claude/rules/csharp-coding-kit/` (CSharp Coding Kit, version in `.claude/csharp-coding-kit/kit.json`). Don't edit them; put project-specific decisions here.
 
 ## Project context
@@ -40,11 +42,12 @@ dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNIN
 
 - Build settings copy AsciiCanvas: `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `AnalysisLevel` latest-recommended, the same `.editorconfig`. Fix the code instead of lowering a severity.
 - **SkiaSharp** decodes and encodes pictures and draws PNG exports. Its version matches what Avalonia uses in AsciiCanvas (one native library in the app); bump both together. `SkiaSharp.NativeAssets.Linux` is referenced for Linux. ImageSharp is not used (license).
-- **Colors are 0xRRGGBB `uint`s**, compared with `ColorMath.Distance` (squared RGB weighted 2:4:3). Averaging is done in sRGB, not linear light; good enough for now.
+- **Colors are 0xRRGGBB `uint`s**, compared with `ColorMath.Distance` (squared RGB weighted 2:4:3). Averaging is done in sRGB, not linear light, which is good enough for a proof of concept.
 - **Documents are indexed**: a `TileCell` holds a tile index and two palette indexes, as an AsciiCanvas cell does, so the app can map one to the other directly. Palettes hold at most 256 colors, tilesets at most 256 tiles.
 - **Model types are immutable** (`TileMask`, `Tile`, `Tileset`, `Palette`; edits return copies); `TileDocument` is mutable and not thread-safe.
 - **Bad files throw, they do not return results**: loaders throw `InvalidDataException` (bad content) or the usual I/O exceptions, and the app catches them where a command runs. This deviates from the kit's Result pattern on purpose: the only expected failures are file reads, and a message is all the user needs.
 - Files are culture-independent (`CultureInfo.InvariantCulture`, ordinal sorting).
+- **Files are written with `SafeFile.Write`** (temporary file, flush, then replace in one step); see [Files](AGENTS.md#files).
 
 ## Domain notes
 
@@ -53,16 +56,16 @@ dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNIN
 - **Tile pictures**: dark opaque pixels are set; light or transparent pixels are clear (`tile-example4.png` uses transparency, the others white).
 - **Project files** (`.tmonk`, JSON): tiles as `#.#` rows, palette as `#rrggbb`, cells as one string per row of `tile:fg:bg`. The source picture is stored relative to the project file, with the conversion settings (not a fixed palette), so a conversion can be rerun. Tilesets can be saved alone (`.tiles`).
 - **Export**: SVG uses one user unit per tile pixel, one `<g>` per used tile and `<use>` with a fill per cell (`href`, SVG 2). Styles: `Square` (touching pixels), `Gap` and `Rounded` (stones on grout, the mosaic look).
-- **App screen** (`ScreenLayout`): status bar, document view or tile editor, a 26-column panel (tiles, palette, brush, hints), message line, command line. Tile rows in the panel are two apart, because glyphs fill their cells and would merge. Drawing redraws everything after each batch of input; glyphs and palette are published with the same `Present()` as the cells.
+- **App screen** (`ScreenLayout`): status bar, document view or tile editor, a 26-column panel (tiles, palette, brush, hints), message line, command line. Tile rows in the panel are two apart, because glyphs fill the cells and would merge. Drawing redraws everything after each batch of input; glyphs and palette are published with the same `Present()` as the cells.
 - **App colors**: the canvas palette holds the document's colors at 0-239 and the interface's at 240-255 (`UiColors`), so the app caps documents at 240 colors (`Session.MaxColors`); the core allows 256.
-- **Undo** keeps up to 100 document snapshots (`TileDocument.Clone`); a paint stroke or tile-editor stroke is one step, taken at its first real change.
+- **Undo** keeps up to 100 document snapshots (`TileDocument.Clone`); a paint stroke or tile-editor stroke is one step, taken at the first real change of the stroke.
 - **App types are public** (`Session`, `CommandLine`, `ScreenLayout`, `CanvasMapping`, `CellLine`) only so `TilesetMonk.App.Tests` reaches them without `InternalsVisibleTo`, as in the AsciiCanvas editor sample.
 - **Known app limits**: no prompt for unsaved changes on close; tiles cannot be deleted or reordered; the zoom is the font size at start (`--font-size`); cells are about 0.55 wide to 1 high, so 3 x 5 tiles look slightly tall on screen (exports are exact).
 - **Speed** (Release, 160 x 54 cells, 32 colors, 8 tiles): about 0.1 s to convert a 2544 x 1437 picture.
 
 ## Publishing safety
 
-Not on GitHub yet. Commits use `46990511+artstisen@users.noreply.github.com` (set in this clone's git config); check `git config user.email` before committing. Never write a private address into files or messages.
+See [Publishing](AGENTS.md#publishing) in `AGENTS.md`. Not on GitHub yet; commits use the GitHub no-reply address (set in this clone's git config).
 
 ## Reference files (read on demand, not loaded at start)
 

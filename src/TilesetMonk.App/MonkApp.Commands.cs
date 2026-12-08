@@ -147,7 +147,7 @@ internal sealed partial class MonkApp
                 }
 
                 session.SetColor(colorIndex, rgb);
-                Say($"Color {colorIndex} is now {ColorMath.ToHex(rgb)}.");
+                Say($"Color {colorIndex} set to {ColorMath.ToHex(rgb)}.");
                 break;
             case "undo":
                 Say(session.Undo() ? "Undone." : "Nothing to undo.");
@@ -233,7 +233,7 @@ internal sealed partial class MonkApp
     {
         if (_session.SourceImage is null)
         {
-            Say($"{what}; it is used when you open a picture.");
+            Say($"{what}. The setting is used for the next picture opened.");
             return;
         }
 

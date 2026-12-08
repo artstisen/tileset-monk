@@ -15,8 +15,11 @@ public static class SvgExporter
     /// <param name="options">How to draw the pixels; null for the defaults.</param>
     public static void Save(TileDocument document, string path, ExportOptions? options = null)
     {
-        using var writer = new StreamWriter(path);
-        Write(document, writer, options);
+        SafeFile.Write(path, stream =>
+        {
+            using var writer = new StreamWriter(stream, leaveOpen: true);
+            Write(document, writer, options);
+        });
     }
 
     /// <summary>Writes the SVG.</summary>
