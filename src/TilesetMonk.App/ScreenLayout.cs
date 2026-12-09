@@ -73,6 +73,12 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int OutlinePlusColumn => PanelLeft + 16;
 
+    /// <summary>The outline color button: a swatch 3 wide, one empty cell after the + button. A click opens the color editor.</summary>
+    public int OutlineColorColumn => OutlinePlusColumn + 4;
+
+    public bool IsOutlineColor(int column, int row) =>
+        row == OutlineControlRow && column >= OutlineColorColumn && column < OutlineColorColumn + 3;
+
     /// <summary>The Grid heading, with the size now and any size it will get from Resample.</summary>
     public int GridHeadingRow => OutlineControlRow + 2;
 

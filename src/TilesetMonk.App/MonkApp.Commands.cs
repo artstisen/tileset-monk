@@ -37,7 +37,8 @@ internal sealed partial class MonkApp
         "  empty <color> [<old color>] give every empty cell (no tile shape shown) a color: a palette number",
         "                              or #rrggbb; with an old color, only the empty cells in that color",
         "  outline on|off              a line inside the edge of every tile's shape",
-        "  outline color <#rrggbb>     the color of the outline",
+        "  outline color [#rrggbb]     the color of the outline; without a color, open the color editor",
+        "                              (also the color button by Outline in the panel)",
         "  outline width <n>           thickness as a part of a tile pixel, up to 0.5 (0.15 is thin)",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
         "  zoom in|out|reset|<size>    bigger or smaller cells (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0)",
@@ -339,7 +340,13 @@ internal sealed partial class MonkApp
 
     private void Outline(string[] args)
     {
-        const string usage = "outline on|off, outline color <#rrggbb>, outline width <n>";
+        const string usage = "outline on|off, outline color [#rrggbb], outline width <n>";
+        if (args is [var only] && only.Equals("color", StringComparison.OrdinalIgnoreCase))
+        {
+            OpenColorEditor(null);
+            return;
+        }
+
         var outline = _session.Document.Outline;
         outline = Arg(args, 0, usage).ToLowerInvariant() switch
         {

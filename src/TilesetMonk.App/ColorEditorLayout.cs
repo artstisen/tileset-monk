@@ -3,29 +3,53 @@ using AsciiCanvas;
 namespace TilesetMonk.App;
 
 /// <summary>
-/// Where the color editor's parts are: a box at the top-left of the view, over the picture, with the old and new color, a grid of
-/// variations (hue across, lightness down) and a row of saturation steps. Pure math, so drawing and clicks agree.
+/// Where the color editor's parts are: a box at the top-left of the view, over the picture, with the old and new color, the
+/// document's palette (laid out as in the panel), a grid of variations (hue across, lightness down) and a row of saturation steps.
+/// Pure math, so drawing and clicks agree.
 /// </summary>
-public readonly record struct ColorEditorLayout(int Left, int Top)
+public readonly record struct ColorEditorLayout(int Left, int Top, int PaletteCount)
 {
     public const int SwatchWidth = 4;
     public const int SwatchHeight = 2;
     public const int Side = (2 * ColorEditor.Reach) + 1;
 
     /// <summary>The box, frame included.</summary>
-    public CellRect Box => new(Left - 2, Top - 1, (Side * SwatchWidth) + 4, 31);
+    public CellRect Box => new(Left - 2, Top - 1, (Side * SwatchWidth) + 4, HintsTop - Top + 4);
 
     public CellRect Old => new(Left, Top + 3, 10, 3);
 
     public CellRect New => new(Left + 12, Top + 3, 10, 3);
 
-    public int GridTop => Top + 8;
+    /// <summary>The first row of palette swatches (2 cells wide, <see cref="ScreenLayout.SwatchesPerRow"/> a row), under a label.</summary>
+    public int PaletteTop => Top + 8;
+
+    public int PaletteRows => (PaletteCount + ScreenLayout.SwatchesPerRow - 1) / ScreenLayout.SwatchesPerRow;
+
+    public int GridTop => PaletteTop + PaletteRows + 2;
 
     public int SaturationTop => GridTop + (Side * SwatchHeight) + 2;
 
     public int HintsTop => SaturationTop + SwatchHeight + 1;
 
-    public static ColorEditorLayout For(CellRect view) => new(view.X + 3, view.Y + 1);
+    public static ColorEditorLayout For(CellRect view, int paletteCount) => new(view.X + 3, view.Y + 1, paletteCount);
+
+    /// <summary>The first of a palette swatch's two cells.</summary>
+    public (int Column, int Row) PaletteSwatch(int color) =>
+        (Left + ((color % ScreenLayout.SwatchesPerRow) * 2), PaletteTop + (color / ScreenLayout.SwatchesPerRow));
+
+    /// <summary>The palette color whose swatch is at a cell, or null.</summary>
+    public int? PaletteAt(int column, int row)
+    {
+        var x = column - Left;
+        var y = row - PaletteTop;
+        if (x < 0 || y < 0 || x >= ScreenLayout.SwatchesPerRow * 2 || y >= PaletteRows)
+        {
+            return null;
+        }
+
+        var color = (y * ScreenLayout.SwatchesPerRow) + (x / 2);
+        return color < PaletteCount ? color : null;
+    }
 
     /// <summary>The cells of a grid swatch: hue steps across (-3 left), lightness steps down (3 at the top).</summary>
     public CellRect GridSwatch(int hueSteps, int lightnessSteps) =>

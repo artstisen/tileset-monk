@@ -142,4 +142,14 @@ public sealed class ScreenLayoutTests
         Assert.True(_layout.SwapColorsColumn >= _layout.PanelLeft + "Palette (240, sampled)".Length);
         Assert.Equal(_layout.Panel.Right, _layout.SwapColorsColumn + 3);
     }
+
+    [Fact]
+    public void OutlineColor_ButtonSitsOneCellAfterPlusAndInsidePanel()
+    {
+        Assert.Equal(_layout.OutlinePlusColumn + 4, _layout.OutlineColorColumn);
+        Assert.True(_layout.IsOutlineColor(_layout.OutlineColorColumn + 2, _layout.OutlineControlRow));
+        Assert.False(_layout.IsOutlineColor(_layout.OutlinePlusColumn + 3, _layout.OutlineControlRow));
+        Assert.False(_layout.IsOutlineColor(_layout.OutlineColorColumn, _layout.OutlineHeadingRow));
+        Assert.True(_layout.OutlineColorColumn + 3 <= _layout.Panel.Right);
+    }
 }

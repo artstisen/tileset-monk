@@ -32,9 +32,13 @@ internal sealed partial class MonkApp
         var editor = _colorEditor;
         canvas.Palette = editor is null
             ? CanvasMapping.PaletteFor(document.Palette, document.Outline.Color)
-            : CanvasMapping.PaletteFor(document.Palette.With(editor.Index, editor.Current), document.Outline.Color, editor.Colors());
+            : editor.Index is { } index
+                ? CanvasMapping.PaletteFor(document.Palette.With(index, editor.Current), document.Outline.Color, editor.Colors())
+                : CanvasMapping.PaletteFor(document.Palette, editor.Current, editor.Colors());
 
-        canvas.GlyphOutline = document.Outline.Visible ? new GlyphOutline(CanvasMapping.OutlineColor, document.Outline.Width) : null;
+        // While the outline color is edited, the outline is shown in it, also when the outline is off.
+        var showOutline = document.Outline.Visible || editor is { Index: null };
+        canvas.GlyphOutline = showOutline ? new GlyphOutline(CanvasMapping.OutlineColor, document.Outline.Width) : null;
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
         var layout = Layout;
         ClampView();
@@ -150,20 +154,29 @@ internal sealed partial class MonkApp
 
     private void DrawColorEditor(ScreenLayout layout, ColorEditor editor)
     {
-        var place = ColorEditorLayout.For(layout.View);
+        var palette = _session.Document.Palette;
+        var place = ColorEditorLayout.For(layout.View, palette.Count);
         var text = UiColors.Normal;
         var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
         var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
-        var first = _session.Document.Palette.Count;
+        var first = palette.Count;
         CellColor Slot(int slot) => CellColor.FromIndex((byte)(first + slot));
 
         using var clip = canvas.PushClip(layout.View);
         canvas.Box(place.Box, BoxStyle.SingleLine, new CellStyle(UiColors.Accent, UiColors.Panel), fill: true);
-        canvas.Write(place.Left, place.Top, string.Create(CultureInfo.InvariantCulture, $"Color {editor.Index}"), heading);
+        var title = editor.Index is { } index ? string.Create(CultureInfo.InvariantCulture, $"Color {index}") : "Outline color";
+        canvas.Write(place.Left, place.Top, title, heading);
         canvas.Write(place.Left, place.Top + 2, $"Old {ColorMath.ToHex(editor.Original)}", dim);
         canvas.Write(place.New.X, place.Top + 2, $"New {ColorMath.ToHex(editor.Current)}", text);
         canvas.Fill(place.Old, ' ', new CellStyle(UiColors.Text, Slot(0)));
         canvas.Fill(place.New, ' ', new CellStyle(UiColors.Text, Slot(1)));
+        canvas.Write(place.Left, place.PaletteTop - 1, "Palette: start from a color", dim);
+        for (var i = 0; i < palette.Count; i++)
+        {
+            var (column, row) = place.PaletteSwatch(i);
+            canvas.Write(column, row, "  ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)i)));
+        }
+
         canvas.Write(place.Left, place.GridTop - 1, "Hue left/right, lighter up", dim);
         for (var light = ColorEditor.Reach; light >= -ColorEditor.Reach; light--)
         {
@@ -285,6 +298,7 @@ internal sealed partial class MonkApp
             string.Create(CultureInfo.InvariantCulture, $"{outline.Width:0.00}"),
             outline.Visible ? text : dim);
         canvas.Write(layout.OutlinePlusColumn, layout.OutlineControlRow, " + ", button);
+        canvas.Write(layout.OutlineColorColumn, layout.OutlineControlRow, "   ", new CellStyle(UiColors.Text, CanvasMapping.OutlineColor));
 
         var gridColumns = _gridColumns ?? document.Columns;
         var gridText = gridColumns == document.Columns

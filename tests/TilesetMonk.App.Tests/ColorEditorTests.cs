@@ -41,4 +41,16 @@ public sealed class ColorEditorTests
         Assert.Equal(editor.Variation(2, -1, 0), colors[ColorEditorLayout.GridSlot(2, -1)]);
         Assert.Equal(editor.Variation(0, 0, 3), colors[ColorEditorLayout.SaturationSlot(3)]);
     }
+
+    [Fact]
+    public void Pick_PaletteColor_BecomesCenterOfVariations()
+    {
+        var editor = new ColorEditor(null, 0x101010);
+
+        editor.Pick(0x266636);
+
+        Assert.Equal(0x266636u, editor.Current);
+        Assert.Equal(0x101010u, editor.Original);
+        Assert.Equal(0x266636u, editor.Colors()[ColorEditorLayout.GridSlot(0, 0)]);
+    }
 }

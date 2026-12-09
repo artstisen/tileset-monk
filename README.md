@@ -30,7 +30,7 @@ Type commands in the line at the bottom (F1 shows them all):
 | `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +. The three totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
 | `tiles reset` | Go back to the built-in tiles |
 | `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
-| `outline on\|off`, `outline color <#rrggbb>`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports; also On/Off and - and + for the width under "Outline" in the panel |
+| `outline on\|off`, `outline color [#rrggbb]`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports; also On/Off, - and + for the width, and a color button that opens the color editor, under "Outline" in the panel |
 | `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset |
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export |
 | `zoom in\|out\|reset\|<size>` | Bigger or smaller cells; also Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0 |
@@ -43,9 +43,11 @@ The tileset in use is saved in a `data` folder next to the program (or in your a
 be written to) and comes back at the next start. So do the last 25 commands typed (`history.txt` there): Up and Down recall
 them.
 
-The color editor shows the color, the color chosen so far, and variations around it: hue to the left and right, lighter and
-darker up and down, and a row from less to more saturated. Click a variation (or use the arrow keys and PageUp/PageDown) to go
-there; the picture shows the new color while you choose. Enter or a click on New uses it, Esc cancels.
+The color editor shows the color, the color chosen so far, the palette, and variations around the chosen color: hue to the
+left and right, lighter and darker up and down, and a row from less to more saturated. Click a palette color to start from it,
+and click a variation (or use the arrow keys and PageUp/PageDown) to go there; the picture shows the new color while you
+choose. Enter or a click on New uses it, Esc cancels. The color button by Outline (or `outline color` without a color) opens
+the editor for the outline color, and using a color there switches the outline on.
 
 Mouse: left paints, right picks a cell's tile and colors, middle drag or the wheel scrolls. In the panel, left-click a tile to
 paint with it and right-click it to edit it; left-click a color for the foreground, right-click for the background.

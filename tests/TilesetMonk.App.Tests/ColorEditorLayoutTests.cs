@@ -4,7 +4,7 @@ namespace TilesetMonk.App.Tests;
 
 public sealed class ColorEditorLayoutTests
 {
-    private static readonly ColorEditorLayout _place = ColorEditorLayout.For(new CellRect(0, 1, 120, 44));
+    private static readonly ColorEditorLayout _place = ColorEditorLayout.For(new CellRect(0, 1, 120, 44), 30);
 
     [Fact]
     public void GridAt_EveryCellOfEverySwatch_FindsItsSteps()
@@ -66,5 +66,34 @@ public sealed class ColorEditorLayoutTests
 
         Assert.Equal(ColorEditor.ColorCount, slots.Distinct().Count());
         Assert.All(slots, s => Assert.InRange(s, 0, ColorEditor.ColorCount - 1));
+    }
+
+    [Fact]
+    public void PaletteAt_EachSwatch_FindsItsColor()
+    {
+        for (var color = 0; color < _place.PaletteCount; color++)
+        {
+            var (column, row) = _place.PaletteSwatch(color);
+
+            Assert.Equal(color, _place.PaletteAt(column, row));
+            Assert.Equal(color, _place.PaletteAt(column + 1, row));
+        }
+    }
+
+    [Fact]
+    public void PaletteAt_AfterLastColorOrOutside_IsNothing()
+    {
+        // 30 colors: the third row holds 6, so the seventh place there is empty.
+        Assert.Equal(3, _place.PaletteRows);
+        Assert.Null(_place.PaletteAt(_place.Left + 12, _place.PaletteTop + 2));
+        Assert.Null(_place.PaletteAt(_place.Left, _place.PaletteTop - 1));
+        Assert.Null(_place.PaletteAt(_place.Left + (ScreenLayout.SwatchesPerRow * 2), _place.PaletteTop));
+    }
+
+    [Fact]
+    public void Palette_SitsBetweenOldAndNewAndGrid()
+    {
+        Assert.True(_place.PaletteTop > _place.New.Bottom);
+        Assert.True(_place.GridTop > _place.PaletteTop + _place.PaletteRows);
     }
 }

@@ -1,10 +1,11 @@
 namespace TilesetMonk.App;
 
 /// <summary>
-/// The color being edited (Ctrl+click on a palette color): the original, the color chosen so far, and the variations around it.
-/// Choosing a variation makes it the new center, so the user walks step by step toward the color wanted.
+/// The color being edited (Ctrl+click on a palette color, or the outline color button): the original, the color chosen so far,
+/// and the variations around it. Choosing a variation makes it the new center, so the user walks step by step toward the color
+/// wanted; choosing a palette color starts again from that color.
 /// </summary>
-public sealed class ColorEditor(int index, uint original)
+public sealed class ColorEditor(int? index, uint original)
 {
     /// <summary>How many steps each way the grid and the saturation row show (3 makes 7 x 7 and 7).</summary>
     public const int Reach = 3;
@@ -12,8 +13,8 @@ public sealed class ColorEditor(int index, uint original)
     /// <summary>The number of extra canvas colors the editor shows: original, current, the grid and the saturation row.</summary>
     public const int ColorCount = 2 + ((2 * Reach) + 1) * ((2 * Reach) + 1) + ((2 * Reach) + 1);
 
-    /// <summary>The palette index being edited.</summary>
-    public int Index { get; } = index;
+    /// <summary>The palette index being edited, or null for the outline color.</summary>
+    public int? Index { get; } = index;
 
     /// <summary>The color before editing.</summary>
     public uint Original { get; } = original & 0xFFFFFF;
@@ -28,6 +29,9 @@ public sealed class ColorEditor(int index, uint original)
     /// <summary>Makes a variation the current color.</summary>
     public void Step(int hueSteps, int lightnessSteps, int saturationSteps) =>
         Current = Variation(hueSteps, lightnessSteps, saturationSteps);
+
+    /// <summary>Makes another color (a palette color) the current one, to work from.</summary>
+    public void Pick(uint color) => Current = color & 0xFFFFFF;
 
     /// <summary>Goes back to the original color.</summary>
     public void Reset() => Current = Original;

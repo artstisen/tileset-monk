@@ -466,9 +466,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         Ask(question, Resample, "Grid not changed.");
     }
 
-    private void OpenColorEditor(int index)
+    // index is a palette index, or null for the outline color.
+    private void OpenColorEditor(int? index)
     {
-        var palette = _session.Document.Palette;
+        var document = _session.Document;
+        var palette = document.Palette;
         if (palette.Count + ColorEditor.ColorCount > Session.MaxColors)
         {
             Say($"The color editor needs {ColorEditor.ColorCount} free colors; the palette has {palette.Count} of {Session.MaxColors}.", error: true);
@@ -477,21 +479,31 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         _editingTile = null;
         _showHelp = false;
-        _colorEditor = new ColorEditor(index, palette[index]);
-        Say("Click a variation to select it; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
+        _colorEditor = new ColorEditor(index, index is { } i ? palette[i] : document.Outline.Color);
+        Say("Click a variation or a palette color to select it; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
     }
 
     private void UseEditedColor(ColorEditor editor)
     {
         _colorEditor = null;
+        var outline = _session.Document.Outline;
         if (editor.Current == editor.Original)
         {
             Say("Color not changed.");
             return;
         }
 
-        _session.SetColor(editor.Index, editor.Current);
-        Say($"Color {editor.Index} set to {ColorMath.ToHex(editor.Current)} (was {ColorMath.ToHex(editor.Original)}). Ctrl+Z undoes it.");
+        var color = ColorMath.ToHex(editor.Current);
+        if (editor.Index is { } index)
+        {
+            _session.SetColor(index, editor.Current);
+            Say($"Color {index} set to {color} (was {ColorMath.ToHex(editor.Original)}). Ctrl+Z undoes it.");
+            return;
+        }
+
+        // Choosing an outline color switches the outline on, as a width click does: the color is chosen to be seen.
+        _session.SetOutline(outline with { Visible = true, Color = editor.Current });
+        Say($"Outline color set to {color} (was {ColorMath.ToHex(editor.Original)}). Ctrl+Z undoes it.");
     }
 
     // A click in the color editor's box: a swatch makes that color the current one; other clicks in the box do nothing.
@@ -502,13 +514,18 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return false;
         }
 
-        var place = ColorEditorLayout.For(layout.View);
+        var palette = _session.Document.Palette;
+        var place = ColorEditorLayout.For(layout.View, palette.Count);
         if (!place.Box.Contains(mouse.Column, mouse.Row))
         {
             return false;
         }
 
-        if (place.GridAt(mouse.Column, mouse.Row) is var (hue, light))
+        if (place.PaletteAt(mouse.Column, mouse.Row) is { } paletteColor)
+        {
+            editor.Pick(palette[paletteColor]);
+        }
+        else if (place.GridAt(mouse.Column, mouse.Row) is var (hue, light))
         {
             editor.Step(hue, light, 0);
         }
@@ -613,6 +630,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         if (layout.IsGridResample(mouse.Column, mouse.Row))
         {
             AskResample();
+            return;
+        }
+
+        if (layout.IsOutlineColor(mouse.Column, mouse.Row))
+        {
+            OpenColorEditor(null);
             return;
         }
 
