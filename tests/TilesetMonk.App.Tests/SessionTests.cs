@@ -318,4 +318,28 @@ public sealed class SessionTests
         Assert.False(session.Document.Outline.Visible);
         Assert.False(session.Undo());
     }
+
+    [Fact]
+    public void UsePaletteFrom_TwoColorsBecomeOne_GivesShapeDifferentForeground()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "two colors.png");
+            var image = new RgbImage(2, 1, 0x101010);
+            image[1, 0] = 0xF0F0F0;
+            ImageFile.SavePng(image, picture);
+            var session = new Session();
+            session.ResizeDocument(1, 1);
+            session.Document[0, 0] = new TileCell(7, 0, 3);   // checker in #101010 on #3c3c3c: both map to the new #101010
+
+            session.UsePaletteFrom(picture);
+
+            Assert.Equal(new TileCell(7, 1, 0), session.Document[0, 0]);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

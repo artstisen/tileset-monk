@@ -10,6 +10,10 @@ dotnet run --project src/TilesetMonk.App -- test-data/mosaic.png
 
 ## Use the app
 
+A tile with a shape always gets two colors that look different, so the shape stays visible. Flat areas of a picture get an
+empty tile if the tileset has one; without one, they show a tile's shape in two neighbouring colors.
+
+
 Type commands in the line at the bottom (F1 shows them all):
 
 | Command | What it does |

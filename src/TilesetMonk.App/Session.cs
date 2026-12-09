@@ -320,8 +320,11 @@ public sealed class Session
             throw new InvalidDataException($"That palette has {palette.Count} colors; the app shows at most {MaxColors}.");
         }
 
+        // Two colors can map to the same new one; a tile with a shape then gets a different foreground, so the shape stays visible.
         var nearest = Document.Palette.Colors.Select(palette.Nearest).ToArray();
-        var cells = Document.Cells.ToArray().Select(c => c with { Foreground = nearest[c.Foreground], Background = nearest[c.Background] });
+        var tiles = Document.Tileset;
+        var cells = Document.Cells.ToArray().Select(c =>
+            (c with { Foreground = nearest[c.Foreground], Background = nearest[c.Background] }).WithVisibleShape(tiles[c.Tile].Mask, palette));
         Replace(new TileDocument(Document.Tileset, palette, Document.Columns, Document.Rows, [.. cells]) { Outline = Document.Outline });
 
         KeepPalette = true;

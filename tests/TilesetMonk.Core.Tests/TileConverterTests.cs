@@ -75,4 +75,34 @@ public sealed class TileConverterTests
         Assert.InRange(document.Palette.Count, 2, 24);
         Assert.True(document.Cells.ToArray().Select(c => c.Tile).Distinct().Count() > 4, "Expected a mix of tiles.");
     }
+
+    [Fact]
+    public void Convert_FlatAreaWithoutEmptyTile_ShowsShapesInTwoColors()
+    {
+        // Half the picture dark, half light, so the palette has two colors; every example tile has a shape.
+        var picture = new RgbImage(60, 50, 0x202020);
+        for (var y = 0; y < 50; y++)
+        {
+            for (var x = 30; x < 60; x++)
+            {
+                picture[x, y] = 0xE0E0E0;
+            }
+        }
+
+        var document = TileConverter.Convert(picture, TestData.ExampleTiles(), new ConversionOptions { Columns = 4, PaletteSize = 2 });
+
+        Assert.All(document.Cells.ToArray(), cell => Assert.NotEqual(document.Palette[cell.Foreground], document.Palette[cell.Background]));
+    }
+
+    [Fact]
+    public void Convert_FlatAreaWithEmptyTile_UsesEmptyTile()
+    {
+        var picture = new RgbImage(60, 50, 0x202020);
+        picture[59, 49] = 0xE0E0E0;
+        var tiles = TestData.ExampleTiles().Add(new Tile("empty", TileMask.Parse("...", "...", "...", "...", "...")));
+
+        var document = TileConverter.Convert(picture, tiles, new ConversionOptions { Columns = 4, PaletteSize = 2 });
+
+        Assert.Equal(8, document[0, 0].Tile);
+    }
 }

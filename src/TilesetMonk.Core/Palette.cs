@@ -61,6 +61,36 @@ public sealed class Palette
         return new Palette(_colors.Select(change));
     }
 
+    /// <summary>
+    /// A foreground for a tile whose two colors would be the same, so its shape can be seen: the first color after
+    /// <paramref name="background"/> that looks different, or else the nearest one before it that does. A palette whose colors
+    /// all look the same gives <paramref name="background"/> back.
+    /// </summary>
+    /// <param name="background">The index of the background color.</param>
+    /// <returns>The index of the foreground color to use.</returns>
+    public byte Contrasting(byte background)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(background, Count);
+        var color = _colors[background];
+        for (var i = background + 1; i < _colors.Length; i++)
+        {
+            if (_colors[i] != color)
+            {
+                return (byte)i;
+            }
+        }
+
+        for (var i = background - 1; i >= 0; i--)
+        {
+            if (_colors[i] != color)
+            {
+                return (byte)i;
+            }
+        }
+
+        return background;
+    }
+
     internal byte Nearest(int r, int g, int b)
     {
         var best = 0;

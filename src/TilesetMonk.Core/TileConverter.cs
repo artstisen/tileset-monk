@@ -3,7 +3,8 @@ namespace TilesetMonk;
 /// <summary>
 /// Turns a picture into a <see cref="TileDocument"/>. The picture is scaled so each cell covers tile-width x tile-height samples
 /// (3 x 5 by default), a palette is picked from the samples, and each cell gets the tile and the two palette colors that
-/// reproduce its samples best (the smallest total <see cref="ColorMath.Distance(uint, uint)"/>).
+/// reproduce its samples best (the smallest total <see cref="ColorMath.Distance(uint, uint)"/>). A tile with a shape never gets
+/// two colors that look the same (<see cref="TileCell.WithVisibleShape"/>).
 /// </summary>
 public static class TileConverter
 {
@@ -124,6 +125,13 @@ public static class TileConverter
             // An empty or full tile has one color; both indexes get it, so a later recolor of either looks the same.
             var background = off > 0 ? Nearest(palette, offR, offG, offB, off) : Nearest(palette, onR, onG, onB, on);
             var foreground = on > 0 ? Nearest(palette, onR, onG, onB, on) : background;
+
+            // A tile with a shape in one color would look empty, so it gets a different foreground. The error below is counted with
+            // that color, so a tile whose shape would stand out wrongly loses to a better one (an empty tile in a flat area).
+            if (on > 0 && off > 0 && palette[foreground] == palette[background])
+            {
+                foreground = palette.Contrasting(background);
+            }
 
             long error = 0;
             var fg = palette[foreground];
