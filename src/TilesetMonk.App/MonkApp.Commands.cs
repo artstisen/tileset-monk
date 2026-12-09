@@ -11,7 +11,8 @@ internal sealed partial class MonkApp
         "  convert                     convert the picture again",
         "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing)",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
-        "  colors from <file>          take the palette of another picture or project, and keep it",
+        "  colors from <file>          take the palette of another picture or project, and keep it; tiles stay,",
+        "                              each cell gets the nearest new colors",
         "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
         "                              points of lightness (saturation -20, hue 10, lightness 5);",
         "                              or click Sat, Hue or Light in the panel, then - and +",
@@ -106,7 +107,7 @@ internal sealed partial class MonkApp
                 Draw();
                 var taken = session.UsePaletteFrom(from);
                 DocumentReplaced();
-                Say($"{taken} colors taken from {Path.GetFileName(from)} and kept. {Describe()}");
+                Say($"{taken} colors taken from {Path.GetFileName(from)} and kept; the tiles are as they were. Ctrl+Z undoes it.");
                 break;
             case "colors":
                 session.PaletteSize = Number(Arg(args, 0, "colors <n>|from <picture>"), 1, Session.MaxColors);

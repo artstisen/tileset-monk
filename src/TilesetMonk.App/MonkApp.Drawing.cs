@@ -253,15 +253,6 @@ internal sealed partial class MonkApp
 
         canvas.Write(x0 + 10, layout.BrushRow, brush.Mode.ToString().ToLowerInvariant(), text);
         canvas.Write(x0, layout.BrushRow + 1, brushText, dim);
-        var outline = document.Outline;
-        canvas.Write(
-            x0,
-            layout.OutlineRow,
-            outline.Visible
-                ? string.Create(CultureInfo.InvariantCulture, $"Outline {ColorMath.ToHex(outline.Color)} {outline.Width:0.##}")
-                : "Outline off",
-            outline.Visible ? text : dim);
-
         canvas.Write(x0, layout.AdjustHeadingRow, "Adjust palette", heading);
         foreach (var (kind, label) in (ReadOnlySpan<(AdjustKind, string)>)[(AdjustKind.Saturation, "Sat"), (AdjustKind.Hue, "Hue"), (AdjustKind.Lightness, "Light")])
         {
@@ -275,6 +266,18 @@ internal sealed partial class MonkApp
         canvas.Write(layout.AdjustPlusColumn, layout.AdjustButtonRow, "  +  ", button);
         canvas.Write(layout.PanelLeft, layout.AdjustResetRow, " Reset ", _adjuster.IsAdjusted ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
         canvas.Write(layout.PanelLeft + 8, layout.AdjustResetRow, _adjuster.Summary(), _adjuster.IsAdjusted ? text : dim);
+
+        var outline = document.Outline;
+        canvas.Write(x0, layout.OutlineHeadingRow, "Outline", heading);
+        canvas.Write(x0 + 8, layout.OutlineHeadingRow, ColorMath.ToHex(outline.Color), dim);
+        canvas.Write(x0, layout.OutlineControlRow, outline.Visible ? " On  " : " Off ", outline.Visible ? new CellStyle(UiColors.Black, UiColors.Accent) : button);
+        canvas.Write(layout.OutlineMinusColumn, layout.OutlineControlRow, " - ", button);
+        canvas.Write(
+            layout.OutlineMinusColumn + 4,
+            layout.OutlineControlRow,
+            string.Create(CultureInfo.InvariantCulture, $"{outline.Width:0.00}"),
+            outline.Visible ? text : dim);
+        canvas.Write(layout.OutlinePlusColumn, layout.OutlineControlRow, " + ", button);
 
         for (var i = 0; i < _hints.Length; i++)
         {

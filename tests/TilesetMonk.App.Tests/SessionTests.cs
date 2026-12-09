@@ -275,4 +275,47 @@ public sealed class SessionTests
         Assert.Throws<ArgumentException>(() => session.UseTileset(new Tileset([new Tile("one", TileMask.Parse("#"))])));
         Assert.False(session.Undo());
     }
+
+    [Fact]
+    public void UsePaletteFrom_DocumentFromPicture_KeepsTilesAndChangesOnlyColors()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            var image = new RgbImage(30, 50, 0x203040);
+            ImageFile.SavePng(image, picture);
+            var other = Path.Combine(folder, "other.png");
+            var colors = new RgbImage(2, 1, 0x101010);
+            colors[1, 0] = 0xF0F0F0;
+            ImageFile.SavePng(colors, other);
+            var session = new Session { Columns = 2 };
+            session.OpenPicture(picture);
+            session.Document[0, 0] = new TileCell(7, 0, 0);   // a tile placed by hand
+            var tiles = session.Document.Cells.ToArray().Select(c => c.Tile).ToArray();
+
+            session.UsePaletteFrom(other);
+
+            Assert.Equal(tiles, session.Document.Cells.ToArray().Select(c => c.Tile));
+            Assert.Equal([0x101010u, 0xF0F0F0u], session.Document.Palette.Colors);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SetOutline_RowWithoutCheckpoints_IsOneUndoStep()
+    {
+        var session = new Session();
+
+        session.SetOutline(TileOutline.Hidden with { Visible = true, Width = 0.2 });
+        session.SetOutline(TileOutline.Hidden with { Visible = true, Width = 0.25 }, checkpoint: false);
+        session.SetOutline(TileOutline.Hidden with { Visible = true, Width = 0.3 }, checkpoint: false);
+        session.Undo();
+
+        Assert.False(session.Document.Outline.Visible);
+        Assert.False(session.Undo());
+    }
 }

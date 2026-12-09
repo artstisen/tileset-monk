@@ -231,7 +231,7 @@ public sealed class Session
     }
 
     /// <summary>Changes the outline of the tiles (one undo step).</summary>
-    public void SetOutline(TileOutline outline)
+    public void SetOutline(TileOutline outline, bool checkpoint = true)
     {
         ArgumentNullException.ThrowIfNull(outline);
         if (outline == Document.Outline)
@@ -239,7 +239,12 @@ public sealed class Session
             return;
         }
 
-        Checkpoint();
+        if (checkpoint)
+        {
+            Checkpoint();
+        }
+
+        IsDirty = true;
         Document.Outline = outline;
         AppearanceChanged?.Invoke();
     }
@@ -299,8 +304,8 @@ public sealed class Session
 
     /// <summary>
     /// Takes the palette from another picture (the colors that represent it best, as many as <see cref="PaletteSize"/>) or project
-    /// (its palette as it is), and keeps it. With a source picture, the picture is converted again with that palette; without one,
-    /// each cell's colors become the nearest colors of the new palette.
+    /// (its palette as it is), and keeps it. Only the colors change: every cell keeps its tile, and its two colors become the
+    /// nearest colors of the new palette, so tiles placed or edited by hand stay as they are. One undo step.
     /// </summary>
     /// <param name="path">A picture or a <c>.tmonk</c> project.</param>
     /// <returns>The number of colors taken.</returns>
@@ -315,17 +320,9 @@ public sealed class Session
             throw new InvalidDataException($"That palette has {palette.Count} colors; the app shows at most {MaxColors}.");
         }
 
-        if (SourceImage is not null)
-        {
-            Replace(Convert(ImageFile.Load(SourceImage), palette: palette));
-        }
-        else
-        {
-            var old = Document.Palette;
-            var nearest = old.Colors.Select(palette.Nearest).ToArray();
-            var cells = Document.Cells.ToArray().Select(c => c with { Foreground = nearest[c.Foreground], Background = nearest[c.Background] });
-            Replace(new TileDocument(Document.Tileset, palette, Document.Columns, Document.Rows, [.. cells]) { Outline = Document.Outline });
-        }
+        var nearest = Document.Palette.Colors.Select(palette.Nearest).ToArray();
+        var cells = Document.Cells.ToArray().Select(c => c with { Foreground = nearest[c.Foreground], Background = nearest[c.Background] });
+        Replace(new TileDocument(Document.Tileset, palette, Document.Columns, Document.Rows, [.. cells]) { Outline = Document.Outline });
 
         KeepPalette = true;
         return palette.Count;
@@ -408,7 +405,7 @@ public sealed class Session
         };
     }
 
-    private TileDocument Convert(RgbImage image, Tileset? tileset = null, Palette? palette = null) =>
+    private TileDocument Convert(RgbImage image, Tileset? tileset = null) =>
         TileConverter.Convert(
             image,
             tileset ?? Document.Tileset,
@@ -417,7 +414,7 @@ public sealed class Session
                 Columns = Columns,
                 Rows = Rows,
                 PaletteSize = Math.Min(PaletteSize, MaxColors),
-                Palette = palette ?? (KeepPalette ? Document.Palette : null),
+                Palette = KeepPalette ? Document.Palette : null,
             });
 
     private void Replace(TileDocument document)

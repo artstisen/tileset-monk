@@ -85,11 +85,29 @@ public sealed class ScreenLayoutTests
     [Fact]
     public void AdjustRows_SitBetweenOutlineAndHints()
     {
-        Assert.True(_layout.AdjustHeadingRow > _layout.OutlineRow);
+        Assert.True(_layout.AdjustHeadingRow > _layout.BrushRow + 1);
         Assert.True(_layout.AdjustResetRow > _layout.AdjustButtonRow);
         Assert.True(_layout.HintsTop > _layout.AdjustResetRow);
         Assert.True(_layout.IsAdjustReset(_layout.PanelLeft + 3, _layout.AdjustResetRow));
         Assert.False(_layout.IsAdjustReset(_layout.PanelLeft + 3, _layout.AdjustButtonRow));
         Assert.True(_layout.AdjustPlusColumn + 5 <= _layout.Panel.Right);
+    }
+
+    [Fact]
+    public void OutlineControls_ToggleAndWidthButtons_AreFound()
+    {
+        Assert.True(_layout.IsOutlineToggle(_layout.PanelLeft + 2, _layout.OutlineControlRow));
+        Assert.Equal(-1, _layout.OutlineButtonAt(_layout.OutlineMinusColumn + 1, _layout.OutlineControlRow));
+        Assert.Equal(1, _layout.OutlineButtonAt(_layout.OutlinePlusColumn + 1, _layout.OutlineControlRow));
+        Assert.Null(_layout.OutlineButtonAt(_layout.OutlineMinusColumn + 4, _layout.OutlineControlRow));
+        Assert.False(_layout.IsOutlineToggle(_layout.PanelLeft + 2, _layout.OutlineHeadingRow));
+    }
+
+    [Fact]
+    public void OutlineSection_SitsBetweenAdjustAndHints()
+    {
+        Assert.True(_layout.OutlineHeadingRow > _layout.AdjustResetRow);
+        Assert.True(_layout.HintsTop > _layout.OutlineControlRow);
+        Assert.True(_layout.OutlinePlusColumn + 3 <= _layout.Panel.Right);
     }
 }

@@ -40,9 +40,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int BrushRow => SwatchesTop + RowsFor(ColorCount, SwatchesPerRow) + 1;
 
-    public int OutlineRow => BrushRow + 2;
-
-    public int AdjustHeadingRow => OutlineRow + 2;
+    public int AdjustHeadingRow => BrushRow + 3;
 
     /// <summary>The row with Sat, Hue and Light, which choose what the buttons below change.</summary>
     public int AdjustKindRow => AdjustHeadingRow + 1;
@@ -53,7 +51,25 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The row with the Reset button and the three totals, one row below the buttons so they stand apart.</summary>
     public int AdjustResetRow => AdjustButtonRow + 2;
 
-    public int HintsTop => AdjustResetRow + 2;
+    public int OutlineHeadingRow => AdjustResetRow + 2;
+
+    /// <summary>The row with the On/Off button (5 wide), the - and + buttons for the width (3 wide) and the width between them.</summary>
+    public int OutlineControlRow => OutlineHeadingRow + 1;
+
+    public int OutlineMinusColumn => PanelLeft + 7;
+
+    public int OutlinePlusColumn => PanelLeft + 16;
+
+    public int HintsTop => OutlineControlRow + 2;
+
+    public bool IsOutlineToggle(int column, int row) => row == OutlineControlRow && column >= PanelLeft && column < PanelLeft + 5;
+
+    /// <summary>-1 for the width's - button, 1 for its + button, or null.</summary>
+    public int? OutlineButtonAt(int column, int row) =>
+        row != OutlineControlRow ? null
+        : column >= OutlineMinusColumn && column < OutlineMinusColumn + 3 ? -1
+        : column >= OutlinePlusColumn && column < OutlinePlusColumn + 3 ? 1
+        : null;
 
     /// <summary>The Reset button: 7 wide at the start of <see cref="AdjustResetRow"/>.</summary>
     public bool IsAdjustReset(int column, int row) => row == AdjustResetRow && column >= PanelLeft && column < PanelLeft + 7;

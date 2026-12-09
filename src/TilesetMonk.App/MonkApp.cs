@@ -1,3 +1,4 @@
+using System.Globalization;
 using AsciiCanvas;
 
 namespace TilesetMonk.App;
@@ -17,6 +18,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private int? _editingTile;
     private ColorEditor? _colorEditor;
     private readonly PaletteAdjuster _adjuster = new();
+    private bool _outlineRow;
     private string? _tilesetFile;
     private Tileset? _savedTileset;
     private bool _showHelp;
@@ -122,10 +124,16 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private bool Handle(InputEvent input)
     {
         // A row of clicks on the palette buttons is one undo step; anything else the user does ends the row (the totals stay).
-        if (input is KeyEvent or TextEvent or PasteEvent
-            || (input is MouseEvent { Action: MouseAction.Press } press && Layout.AdjustButtonAt(press.Column, press.Row) is null))
+        // The same goes for the outline's width buttons.
+        var pressed = input is MouseEvent { Action: MouseAction.Press } mouseDown ? mouseDown : null;
+        if (input is KeyEvent or TextEvent or PasteEvent || (pressed is not null && Layout.AdjustButtonAt(pressed.Column, pressed.Row) is null))
         {
             _adjuster.EndRow();
+        }
+
+        if (input is KeyEvent or TextEvent or PasteEvent || (pressed is not null && Layout.OutlineButtonAt(pressed.Column, pressed.Row) is null))
+        {
+            _outlineRow = false;
         }
 
         switch (input)
@@ -431,6 +439,25 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             _adjuster.Step(_session, direction);
             Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe(_adjuster.Kind)}; Reset goes back to the original.");
+            return;
+        }
+
+        if (layout.IsOutlineToggle(mouse.Column, mouse.Row))
+        {
+            var outline = _session.Document.Outline with { Visible = !_session.Document.Outline.Visible };
+            _session.SetOutline(outline);
+            Say(outline.Visible ? "Outline on." : "Outline off.");
+            return;
+        }
+
+        if (layout.OutlineButtonAt(mouse.Column, mouse.Row) is { } widthStep)
+        {
+            // Steps of 0.05 from 0.05 to 0.5; a row of clicks is one undo step, and changing the width switches the outline on.
+            var current = _session.Document.Outline;
+            var width = Math.Clamp(Math.Round((current.Width + (widthStep * 0.05)) * 20) / 20, 0.05, TileOutline.MaxWidth);
+            _session.SetOutline(current with { Visible = true, Width = width }, checkpoint: !_outlineRow);
+            _outlineRow = true;
+            Say(string.Create(CultureInfo.InvariantCulture, $"Outline width {width:0.00} of a tile pixel."));
             return;
         }
 
