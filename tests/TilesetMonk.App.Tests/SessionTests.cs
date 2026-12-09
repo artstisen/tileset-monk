@@ -379,4 +379,36 @@ public sealed class SessionTests
 
         Assert.Equal(new TileCell(0, 4, 2), session.Document[0, 0]);
     }
+
+    [Fact]
+    public void SetColor_FittedPalette_KeepsItAsEditedNotSampled()
+    {
+        var session = new Session();
+
+        session.SetColor(1, 0x445566);
+
+        Assert.True(session.KeepPalette);
+        Assert.False(session.SampledPalette);
+    }
+
+    [Fact]
+    public void UsePaletteFrom_Picture_MarksPaletteSampled()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "colors.png");
+            ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
+            var session = new Session();
+
+            session.UsePaletteFrom(picture);
+            session.SetColor(0, 0x112233);
+
+            Assert.True(session.SampledPalette);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

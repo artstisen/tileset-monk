@@ -337,7 +337,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _editingTile = null;
         _showHelp = false;
         _colorEditor = new ColorEditor(index, palette[index]);
-        Say("Click a variation to go there; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
+        Say("Click a variation to select it; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
     }
 
     private void UseEditedColor(ColorEditor editor)

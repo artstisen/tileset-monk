@@ -23,4 +23,7 @@ public sealed record ConversionOptions
     /// use the document's palette as <see cref="Palette"/> rather than pick a new one. Saved with a project.
     /// </summary>
     public bool KeepPalette { get; init; }
+
+    /// <summary>True when the kept palette was sampled from another picture or project ("colors from"); saved with a project.</summary>
+    public bool SampledPalette { get; init; }
 }

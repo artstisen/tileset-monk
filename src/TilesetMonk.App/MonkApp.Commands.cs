@@ -113,6 +113,7 @@ internal sealed partial class MonkApp
             case "colors":
                 session.PaletteSize = Number(Arg(args, 0, "colors <n>|from <picture>"), 1, Session.MaxColors);
                 session.KeepPalette = false;
+                session.SampledPalette = false;
                 ConvertIfPicture($"Palette size {session.PaletteSize}");
                 break;
             case "adjust" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):

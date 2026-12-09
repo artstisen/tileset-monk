@@ -53,7 +53,7 @@ public static class ProjectFile
             document.Rows,
             rows,
             project.SourceImage is null ? null : Path.GetRelativePath(folder, project.SourceImage).Replace('\\', '/'),
-            project.Conversion is null ? null : new ConversionDto(project.Conversion.Columns, project.Conversion.Rows, project.Conversion.PaletteSize, project.Conversion.KeepPalette),
+            project.Conversion is null ? null : new ConversionDto(project.Conversion.Columns, project.Conversion.Rows, project.Conversion.PaletteSize, project.Conversion.KeepPalette, project.Conversion.SampledPalette),
             new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
@@ -93,7 +93,7 @@ public static class ProjectFile
         var source = dto.SourceImage is null ? null : Path.GetFullPath(Path.Combine(folder, dto.SourceImage));
         var conversion = dto.Conversion is null
             ? null
-            : new ConversionOptions { Columns = dto.Conversion.Columns, Rows = dto.Conversion.Rows, PaletteSize = dto.Conversion.PaletteSize, KeepPalette = dto.Conversion.KeepPalette };
+            : new ConversionOptions { Columns = dto.Conversion.Columns, Rows = dto.Conversion.Rows, PaletteSize = dto.Conversion.PaletteSize, KeepPalette = dto.Conversion.KeepPalette, SampledPalette = dto.Conversion.SampledPalette };
         return new TileProject(document, source, conversion);
     }
 

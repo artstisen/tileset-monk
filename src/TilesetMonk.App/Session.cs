@@ -38,6 +38,12 @@ public sealed class Session(Random? random = null)
     /// </summary>
     public bool KeepPalette { get; set; }
 
+    /// <summary>
+    /// True when the kept palette was sampled from another picture or project (<see cref="UsePaletteFrom"/>), also when colors were
+    /// changed afterwards; false when it is a fitted palette changed by hand. The panel shows "sampled" or "edited".
+    /// </summary>
+    public bool SampledPalette { get; set; }
+
     public bool IsDirty { get; private set; }
 
     /// <summary>
@@ -156,6 +162,7 @@ public sealed class Session(Random? random = null)
             Rows = conversion.Rows;
             PaletteSize = Math.Min(conversion.PaletteSize, MaxColors);
             KeepPalette = conversion.KeepPalette;
+            SampledPalette = conversion.SampledPalette;
         }
 
         IsDirty = false;
@@ -169,7 +176,7 @@ public sealed class Session(Random? random = null)
             throw new InvalidOperationException("The project has no file name yet; use 'save <file.tmonk>'.");
         }
 
-        var conversion = new ConversionOptions { Columns = Columns, Rows = Rows, PaletteSize = PaletteSize, KeepPalette = KeepPalette };
+        var conversion = new ConversionOptions { Columns = Columns, Rows = Rows, PaletteSize = PaletteSize, KeepPalette = KeepPalette, SampledPalette = SampledPalette };
         ProjectFile.Save(new TileProject(Document, SourceImage, conversion), target);
         ProjectPath = target;
         IsDirty = false;
@@ -344,6 +351,7 @@ public sealed class Session(Random? random = null)
         Replace(new TileDocument(Document.Tileset, palette, Document.Columns, Document.Rows, [.. cells]) { Outline = Document.Outline });
 
         KeepPalette = true;
+        SampledPalette = true;
         return palette.Count;
     }
 

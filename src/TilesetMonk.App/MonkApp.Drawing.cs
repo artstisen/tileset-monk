@@ -186,7 +186,7 @@ internal sealed partial class MonkApp
             canvas.Fill(place.SaturationSwatch(saturation), ' ', new CellStyle(UiColors.Text, color));
         }
 
-        canvas.Write(place.Left, place.HintsTop, "Click: go there. Old: reset", dim);
+        canvas.Write(place.Left, place.HintsTop, "Click: select. Old: reset", dim);
         canvas.Write(place.Left, place.HintsTop + 1, "Enter/New: use. Esc: cancel", dim);
     }
 
@@ -238,7 +238,7 @@ internal sealed partial class MonkApp
             _session.RandomTiles ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.White, UiColors.Bar));
         canvas.Write(x0 + 9, layout.RandomRow, _session.RandomTiles ? "on: no empty" : "off", _session.RandomTiles ? text : dim);
 
-        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count}{(_session.KeepPalette ? ", kept" : string.Empty)})"), heading);
+        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count}{(_session.KeepPalette ? _session.SampledPalette ? ", sampled" : ", edited" : string.Empty)})"), heading);
         for (var i = 0; i < document.Palette.Count; i++)
         {
             var (column, row) = layout.SwatchCell(i);
