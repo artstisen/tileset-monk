@@ -442,6 +442,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
+        if (layout.IsRandomToggle(mouse.Column, mouse.Row))
+        {
+            Execute(_session.RandomTiles ? "random off" : "random on");
+            return;
+        }
+
         if (layout.IsOutlineToggle(mouse.Column, mouse.Row))
         {
             var outline = _session.Document.Outline with { Visible = !_session.Document.Outline.Visible };

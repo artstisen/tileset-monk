@@ -23,6 +23,7 @@ Type commands in the line at the bottom (F1 shows them all):
 | `grid <columns> [rows\|auto]`, `colors <n>` | Grid size and palette size; the picture is converted again |
 | `edit [n]`, `newtile [name]` | Edit a tile's pixels (or right-click a tile in the panel) |
 | `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
+| `random on\|off` | Paint a random tile in each cell, never an empty one, to fill an area; also the Random button under the tiles |
 | `color <n> [#rrggbb]` | Change a palette color everywhere it is used; without a color, or with Ctrl+click on a color in the panel, open the color editor |
 | `colors from <file>` | Take the palette of another picture or project, and keep it: the tiles stay as they are, and each cell gets the nearest new colors (`colors <n>` goes back to fitting a palette to the picture) |
 | `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +. The three totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |

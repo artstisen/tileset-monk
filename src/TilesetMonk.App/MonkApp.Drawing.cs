@@ -231,6 +231,12 @@ internal sealed partial class MonkApp
         }
 
         canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {document.Tileset[brush.Tile].Name}", dim);
+        canvas.Write(
+            x0,
+            layout.RandomRow,
+            " Random ",
+            _session.RandomTiles ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.White, UiColors.Bar));
+        canvas.Write(x0 + 9, layout.RandomRow, _session.RandomTiles ? "on: no empty" : "off", _session.RandomTiles ? text : dim);
 
         canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count}{(_session.KeepPalette ? ", kept" : string.Empty)})"), heading);
         for (var i = 0; i < document.Palette.Count; i++)

@@ -2,9 +2,11 @@ namespace TilesetMonk.App;
 
 /// <summary>
 /// The open work: the document, where it came from, the conversion settings, the brush and the undo history.
-/// Everything here is independent of the screen, so it can be tested without a window.
+/// Everything here is independent of the screen, so it can be tested without a window. It starts with the built-in tiles and
+/// palette.
 /// </summary>
-public sealed class Session
+/// <param name="random">Picks the tiles of <see cref="RandomTiles"/>; tests pass one with a fixed seed. Null for a shared one.</param>
+public sealed class Session(Random? random = null)
 {
     /// <summary>The most colors a document can have in the app; the canvas palette's top entries are the interface's.</summary>
     public const int MaxColors = 240;
@@ -13,16 +15,11 @@ public sealed class Session
 
     private readonly List<TileDocument> _undo = [];
     private readonly List<TileDocument> _redo = [];
+    private readonly Random _random = random ?? Random.Shared;
 
-    public Session()
-    {
-        Document = new TileDocument(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
-        Brush = new Brush(1, 1, 0, BrushMode.All);
-    }
+    public TileDocument Document { get; private set; } = new(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
 
-    public TileDocument Document { get; private set; }
-
-    public Brush Brush { get; set; }
+    public Brush Brush { get; set; } = new(1, 1, 0, BrushMode.All);
 
     public string? ProjectPath { get; private set; }
 
@@ -42,6 +39,12 @@ public sealed class Session
     public bool KeepPalette { get; set; }
 
     public bool IsDirty { get; private set; }
+
+    /// <summary>
+    /// True to paint each cell with a random tile from the tiles that have set pixels (empty tiles are skipped), to fill an area.
+    /// The brush colors and mode apply as usual; with <see cref="BrushMode.Colors"/> no tile is painted, so it has no effect.
+    /// </summary>
+    public bool RandomTiles { get; set; }
 
     /// <summary>Raised when the tileset or palette object changes, so the screen can update glyphs and colors.</summary>
     public event Action? AppearanceChanged;
@@ -75,7 +78,7 @@ public sealed class Session
         }
 
         var cell = Document[column, row];
-        var painted = Brush.Apply(cell);
+        var painted = BrushForCell().Apply(cell);
         if (painted == cell)
         {
             return false;
@@ -89,6 +92,19 @@ public sealed class Session
         Document[column, row] = painted;
         IsDirty = true;
         return true;
+    }
+
+    // The brush, with a random tile that is not empty when RandomTiles is on (and the tileset has such tiles).
+    private Brush BrushForCell()
+    {
+        if (!RandomTiles || Brush.Mode == BrushMode.Colors)
+        {
+            return Brush;
+        }
+
+        var tileset = Document.Tileset;
+        var shapes = Enumerable.Range(0, tileset.Count).Where(i => tileset[i].Mask.SetCount > 0).ToArray();
+        return shapes.Length == 0 ? Brush : Brush with { Tile = shapes[_random.Next(shapes.Length)] };
     }
 
     /// <summary>Takes tile and colors from a cell into the brush.</summary>

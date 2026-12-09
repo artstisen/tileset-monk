@@ -28,6 +28,7 @@ internal sealed partial class MonkApp
         "  newtile [name]              add an empty tile and edit it",
         "Brush and colors",
         "  tile <n>, fg <n>, bg <n>    choose the brush (or click the panel: left fg, right bg)",
+        "  random on|off               paint random tiles (not empty ones) to fill an area; also Random in the panel",
         "  brush all|tile|colors       what painting changes",
         "  color <n> [#rrggbb]         change a palette color; without a color, open the color editor",
         "                              (also Ctrl+click a color in the panel)",
@@ -200,6 +201,17 @@ internal sealed partial class MonkApp
                 break;
             case "empty":
                 RecolorEmpty(args);
+                break;
+            case "random":
+                _session.RandomTiles = Arg(args, 0, "random on|off").ToLowerInvariant() switch
+                {
+                    "on" => true,
+                    "off" => false,
+                    var other => throw new FormatException($"Unknown setting '{other}'; use random on or random off."),
+                };
+                Say(_session.RandomTiles
+                    ? "Random tiles on: painting puts a random tile in each cell, never an empty one."
+                    : "Random tiles off: painting uses the brush tile.");
                 break;
             case "outline":
                 Outline(args);

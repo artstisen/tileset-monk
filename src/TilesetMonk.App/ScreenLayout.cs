@@ -34,7 +34,12 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     // Tile rows are two apart: glyphs fill their cells, so rows right below each other would merge into one picture.
     public int TileInfoRow => TilesTop + (RowsFor(TileCount, TilesPerRow) * 2) - 1;
 
-    public int PaletteHeaderRow => TileInfoRow + 2;
+    /// <summary>The row with the Random button (8 wide), right under the tiles.</summary>
+    public int RandomRow => TileInfoRow + 1;
+
+    public int PaletteHeaderRow => RandomRow + 2;
+
+    public bool IsRandomToggle(int column, int row) => row == RandomRow && column >= PanelLeft && column < PanelLeft + 8;
 
     public int SwatchesTop => PaletteHeaderRow + 1;
 

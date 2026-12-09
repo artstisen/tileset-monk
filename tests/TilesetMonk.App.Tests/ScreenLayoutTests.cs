@@ -110,4 +110,14 @@ public sealed class ScreenLayoutTests
         Assert.True(_layout.HintsTop > _layout.OutlineControlRow);
         Assert.True(_layout.OutlinePlusColumn + 3 <= _layout.Panel.Right);
     }
+
+    [Fact]
+    public void RandomToggle_SitsUnderTilesAndAbovePalette()
+    {
+        Assert.True(_layout.RandomRow > _layout.TileInfoRow);
+        Assert.True(_layout.PaletteHeaderRow > _layout.RandomRow);
+        Assert.True(_layout.IsRandomToggle(_layout.PanelLeft + 4, _layout.RandomRow));
+        Assert.False(_layout.IsRandomToggle(_layout.PanelLeft + 9, _layout.RandomRow));
+        Assert.Null(_layout.TileAt(_layout.PanelLeft + 4, _layout.RandomRow));
+    }
 }

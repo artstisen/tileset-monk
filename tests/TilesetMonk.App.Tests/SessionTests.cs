@@ -342,4 +342,41 @@ public sealed class SessionTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void Paint_RandomTiles_FillsWithMixedTilesNeverEmpty()
+    {
+        var session = new Session(new Random(7)) { Brush = new Brush(1, 4, 2, BrushMode.All), RandomTiles = true };
+
+        for (var x = 0; x < 40; x++)
+        {
+            session.Paint(x, 0, checkpoint: false);
+        }
+
+        var cells = Enumerable.Range(0, 40).Select(x => session.Document[x, 0]).ToArray();
+        Assert.All(cells, c => Assert.True(session.Document.Tileset[c.Tile].Mask.SetCount > 0));
+        Assert.All(cells, c => Assert.Equal((4, 2), (c.Foreground, c.Background)));
+        Assert.True(cells.Select(c => c.Tile).Distinct().Count() > 5);
+    }
+
+    [Fact]
+    public void Paint_RandomTilesWithColorsMode_ChangesOnlyColors()
+    {
+        var session = new Session(new Random(7)) { Brush = new Brush(1, 4, 2, BrushMode.Colors), RandomTiles = true };
+
+        session.Paint(0, 0, checkpoint: false);
+
+        Assert.Equal(new TileCell(0, 4, 2), session.Document[0, 0]);
+    }
+
+    [Fact]
+    public void Paint_RandomTilesWithOnlyEmptyTiles_UsesBrushTile()
+    {
+        var session = new Session(new Random(7)) { Brush = new Brush(0, 4, 2, BrushMode.All), RandomTiles = true };
+        session.UseTileset(new Tileset([new Tile("empty", TileMask.Parse("...", "...", "...", "...", "..."))]));
+
+        session.Paint(0, 0, checkpoint: false);
+
+        Assert.Equal(new TileCell(0, 4, 2), session.Document[0, 0]);
+    }
 }
