@@ -121,12 +121,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     /// <returns>False when the app should end.</returns>
     private bool Handle(InputEvent input)
     {
-        // A row of clicks on the palette buttons is one change; anything else the user does ends it.
+        // A row of clicks on the palette buttons is one undo step; anything else the user does ends the row (the totals stay).
         if (input is KeyEvent or TextEvent or PasteEvent
-            || (input is MouseEvent { Action: MouseAction.Press } press && Layout.AdjustButtonAt(press.Column, press.Row) is null
-                && Layout.AdjustKindAt(press.Column, press.Row) is null))
+            || (input is MouseEvent { Action: MouseAction.Press } press && Layout.AdjustButtonAt(press.Column, press.Row) is null))
         {
-            _adjuster.End();
+            _adjuster.EndRow();
         }
 
         switch (input)
@@ -431,7 +430,13 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         if (layout.AdjustButtonAt(mouse.Column, mouse.Row) is { } direction)
         {
             _adjuster.Step(_session, direction);
-            Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe()} (one undo step).");
+            Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe(_adjuster.Kind)}; Reset goes back to the original.");
+            return;
+        }
+
+        if (layout.IsAdjustReset(mouse.Column, mouse.Row))
+        {
+            Say(_adjuster.Reset(_session) ? "Palette back to the original colors." : "The palette is not adjusted.");
             return;
         }
 

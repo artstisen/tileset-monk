@@ -21,7 +21,7 @@ Type commands in the line at the bottom (F1 shows them all):
 | `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
 | `color <n> [#rrggbb]` | Change a palette color everywhere it is used; without a color, or with Ctrl+click on a color in the panel, open the color editor |
 | `colors from <file>` | Take the palette of another picture or project, and keep it (`colors <n>` goes back to fitting a palette to the picture) |
-| `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +: a row of clicks is one undo step |
+| `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +. The three totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
 | `tiles reset` | Go back to the built-in tiles |
 | `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
 | `outline on\|off`, `outline color <#rrggbb>`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports |

@@ -20,6 +20,7 @@ internal sealed partial class MonkApp
     private void Draw()
     {
         var document = _session.Document;
+        _adjuster.Refresh(_session);
         if (_appearanceChanged)
         {
             CanvasMapping.ApplyTileset(canvas, document.Tileset);
@@ -270,8 +271,10 @@ internal sealed partial class MonkApp
 
         var button = new CellStyle(UiColors.White, UiColors.Bar);
         canvas.Write(layout.AdjustMinusColumn, layout.AdjustButtonRow, "  -  ", button);
-        canvas.Write(layout.AdjustMinusColumn + 6, layout.AdjustButtonRow, _adjuster.Describe(), text);
+        canvas.Write(layout.AdjustMinusColumn + 6, layout.AdjustButtonRow, _adjuster.Describe(_adjuster.Kind), text);
         canvas.Write(layout.AdjustPlusColumn, layout.AdjustButtonRow, "  +  ", button);
+        canvas.Write(layout.PanelLeft, layout.AdjustResetRow, " Reset ", _adjuster.IsAdjusted ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
+        canvas.Write(layout.PanelLeft + 8, layout.AdjustResetRow, _adjuster.Summary(), _adjuster.IsAdjusted ? text : dim);
 
         for (var i = 0; i < _hints.Length; i++)
         {

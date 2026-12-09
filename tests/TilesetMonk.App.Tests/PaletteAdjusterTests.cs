@@ -14,7 +14,7 @@ public sealed class PaletteAdjusterTests
         adjuster.Step(session, 1);
         adjuster.Step(session, 1);
 
-        Assert.Equal(0, adjuster.Total);
+        Assert.Equal(0, adjuster.Saturation);
         Assert.Equal(before, session.Document.Palette.Colors);
     }
 
@@ -35,18 +35,98 @@ public sealed class PaletteAdjusterTests
     }
 
     [Fact]
-    public void End_ThenStep_StartsNewUndoStep()
+    public void Totals_AfterOtherKindAndEndOfRow_StayAndApplyTogether()
+    {
+        var session = new Session();
+        var original = session.Document.Palette;
+        var adjuster = new PaletteAdjuster();
+
+        adjuster.Step(session, -1);
+        adjuster.Step(session, -1);
+        adjuster.EndRow();
+        adjuster.Choose(AdjustKind.Hue);
+        adjuster.Step(session, 1);
+        adjuster.Refresh(session);
+
+        Assert.Equal(-10, adjuster.Saturation);
+        Assert.Equal(4, adjuster.Hue);
+        Assert.Equal(original.Map(c => ColorMath.Adjust(c, 0, -10, 4)).Colors, session.Document.Palette.Colors);
+    }
+
+    [Fact]
+    public void Reset_AfterChanges_GivesOriginalBackAsOneUndoStep()
+    {
+        var session = new Session();
+        var original = session.Document.Palette;
+        var adjuster = new PaletteAdjuster();
+        adjuster.Step(session, -1);
+        adjuster.Choose(AdjustKind.Lightness);
+        adjuster.Step(session, 1);
+        var adjusted = session.Document.Palette.Colors.ToArray();
+
+        var reset = adjuster.Reset(session);
+        var afterReset = session.Document.Palette;
+        session.Undo();
+        adjuster.Refresh(session);
+
+        Assert.True(reset);
+        Assert.Same(original, afterReset);
+        Assert.Equal(adjusted, session.Document.Palette.Colors);
+        Assert.Equal(-5, adjuster.Saturation);
+        Assert.Equal(2, adjuster.Lightness);
+    }
+
+    [Fact]
+    public void Reset_NothingAdjusted_DoesNothing()
+    {
+        var session = new Session();
+
+        Assert.False(new PaletteAdjuster().Reset(session));
+        Assert.False(session.Undo());
+    }
+
+    [Fact]
+    public void Refresh_AfterUndo_GivesEarlierTotalsBack()
     {
         var session = new Session();
         var adjuster = new PaletteAdjuster();
-        adjuster.Step(session, -1);
-        var afterFirstRow = session.Document.Palette.Colors.ToArray();
+        adjuster.Add(session, AdjustKind.Saturation, -20);
+        adjuster.Add(session, AdjustKind.Hue, 10);
 
-        adjuster.End();
-        adjuster.Step(session, -1);
         session.Undo();
+        adjuster.Refresh(session);
 
-        Assert.Equal(afterFirstRow, session.Document.Palette.Colors);
+        Assert.Equal(-20, adjuster.Saturation);
+        Assert.Equal(0, adjuster.Hue);
+    }
+
+    [Fact]
+    public void Refresh_PaletteChangedOtherwise_MakesItTheNewOriginal()
+    {
+        var session = new Session();
+        var adjuster = new PaletteAdjuster();
+        adjuster.Add(session, AdjustKind.Saturation, -20);
+
+        session.SetColor(2, 0x123456);
+        adjuster.Refresh(session);
+
+        Assert.False(adjuster.IsAdjusted);
+        Assert.False(adjuster.Reset(session));
+        Assert.Equal(0x123456u, session.Document.Palette[2]);
+    }
+
+    [Fact]
+    public void Add_Twice_IsTwoUndoSteps()
+    {
+        var session = new Session();
+        var adjuster = new PaletteAdjuster();
+
+        adjuster.Add(session, AdjustKind.Saturation, -20);
+        adjuster.Add(session, AdjustKind.Saturation, -20);
+        session.Undo();
+        adjuster.Refresh(session);
+
+        Assert.Equal(-20, adjuster.Saturation);
     }
 
     [Theory]
@@ -60,17 +140,17 @@ public sealed class PaletteAdjusterTests
 
         adjuster.Step(new Session(), direction);
 
-        Assert.Equal(expected, adjuster.Describe());
+        Assert.Equal(expected, adjuster.Describe(kind));
     }
 
     [Fact]
-    public void Choose_OtherKind_EndsRow()
+    public void Summary_AllTotals_ShowsThemInShort()
     {
+        var session = new Session();
         var adjuster = new PaletteAdjuster();
-        adjuster.Step(new Session(), 1);
+        adjuster.Add(session, AdjustKind.Saturation, -15);
+        adjuster.Add(session, AdjustKind.Hue, 8);
 
-        adjuster.Choose(AdjustKind.Hue);
-
-        Assert.Equal(0, adjuster.Total);
+        Assert.Equal("S-15 H+8 L0", adjuster.Summary());
     }
 }

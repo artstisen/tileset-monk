@@ -360,6 +360,20 @@ public sealed class Session
         AppearanceChanged?.Invoke();
     }
 
+    /// <summary>Sets the palette to <paramref name="palette"/> as it is (the palette buttons' reset to the original).</summary>
+    public void UsePalette(Palette palette, bool checkpoint)
+    {
+        ArgumentNullException.ThrowIfNull(palette);
+        if (checkpoint)
+        {
+            Checkpoint();
+        }
+
+        Document.Palette = palette;
+        IsDirty = true;
+        AppearanceChanged?.Invoke();
+    }
+
     public void SetColor(int index, uint color)
     {
         Checkpoint();

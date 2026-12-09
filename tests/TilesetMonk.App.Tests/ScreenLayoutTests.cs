@@ -86,7 +86,10 @@ public sealed class ScreenLayoutTests
     public void AdjustRows_SitBetweenOutlineAndHints()
     {
         Assert.True(_layout.AdjustHeadingRow > _layout.OutlineRow);
-        Assert.True(_layout.HintsTop > _layout.AdjustButtonRow);
+        Assert.True(_layout.AdjustResetRow > _layout.AdjustButtonRow);
+        Assert.True(_layout.HintsTop > _layout.AdjustResetRow);
+        Assert.True(_layout.IsAdjustReset(_layout.PanelLeft + 3, _layout.AdjustResetRow));
+        Assert.False(_layout.IsAdjustReset(_layout.PanelLeft + 3, _layout.AdjustButtonRow));
         Assert.True(_layout.AdjustPlusColumn + 5 <= _layout.Panel.Right);
     }
 }

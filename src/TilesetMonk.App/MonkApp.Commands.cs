@@ -15,6 +15,7 @@ internal sealed partial class MonkApp
         "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
         "                              points of lightness (saturation -20, hue 10, lightness 5);",
         "                              or click Sat, Hue or Light in the panel, then - and +",
+        "  adjust reset                back to the colors before those changes (or Reset in the panel)",
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
         "Tiles",
@@ -111,6 +112,9 @@ internal sealed partial class MonkApp
                 session.PaletteSize = Number(Arg(args, 0, "colors <n>|from <picture>"), 1, Session.MaxColors);
                 session.KeepPalette = false;
                 ConvertIfPicture($"Palette size {session.PaletteSize}");
+                break;
+            case "adjust" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):
+                Say(_adjuster.Reset(session) ? "Palette back to the original colors." : "The palette is not adjusted.");
                 break;
             case "saturation" or "hue" or "lightness":
                 AdjustPalette(command, args);
@@ -270,21 +274,15 @@ internal sealed partial class MonkApp
             throw new FormatException($"Usage: {usage}");
         }
 
-        switch (what)
+        // Typed changes add to the same totals as the panel's buttons, so the panel shows them and Reset undoes them too.
+        var kind = what switch
         {
-            case "saturation":
-                _session.AdjustPalette(0, amount, 0);
-                break;
-            case "hue":
-                _session.AdjustPalette(0, 0, amount);
-                break;
-            default:
-                _session.AdjustPalette(amount, 0, 0);
-                break;
-        }
-
-        var unit = what == "hue" ? " degrees" : what == "saturation" ? "%" : " points";
-        Say(string.Create(CultureInfo.InvariantCulture, $"Palette {what} {amount:+0.##;-0.##}{unit}. Ctrl+Z undoes it."));
+            "saturation" => AdjustKind.Saturation,
+            "hue" => AdjustKind.Hue,
+            _ => AdjustKind.Lightness,
+        };
+        _adjuster.Add(_session, kind, amount);
+        Say($"Palette {what} now {_adjuster.Describe(kind)} against the original ({_adjuster.Summary()}). 'adjust reset' goes back.");
     }
 
     private void Zoom(string how)

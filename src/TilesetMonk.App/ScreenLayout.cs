@@ -50,7 +50,13 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The row with the - and + buttons and the total between them.</summary>
     public int AdjustButtonRow => AdjustKindRow + 1;
 
-    public int HintsTop => AdjustButtonRow + 2;
+    /// <summary>The row with the Reset button and the three totals.</summary>
+    public int AdjustResetRow => AdjustButtonRow + 1;
+
+    public int HintsTop => AdjustResetRow + 2;
+
+    /// <summary>The Reset button: 7 wide at the start of <see cref="AdjustResetRow"/>.</summary>
+    public bool IsAdjustReset(int column, int row) => row == AdjustResetRow && column >= PanelLeft && column < PanelLeft + 7;
 
     /// <summary>The first column and width of each kind's label in <see cref="AdjustKindRow"/>.</summary>
     public (int Column, int Width) AdjustKindCell(AdjustKind kind) => kind switch
