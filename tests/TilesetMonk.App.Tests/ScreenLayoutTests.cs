@@ -120,4 +120,16 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsRandomToggle(_layout.PanelLeft + 9, _layout.RandomRow));
         Assert.Null(_layout.TileAt(_layout.PanelLeft + 4, _layout.RandomRow));
     }
+
+    [Fact]
+    public void GridControls_ButtonsAndResample_AreFound()
+    {
+        Assert.Equal(-1, _layout.GridButtonAt(_layout.PanelLeft + 1, _layout.GridControlRow));
+        Assert.Equal(1, _layout.GridButtonAt(_layout.GridPlusColumn + 1, _layout.GridControlRow));
+        Assert.Null(_layout.GridButtonAt(_layout.PanelLeft + 5, _layout.GridControlRow));
+        Assert.True(_layout.IsGridResample(_layout.GridResampleColumn + 5, _layout.GridControlRow));
+        Assert.False(_layout.IsGridResample(_layout.GridResampleColumn + 5, _layout.GridHeadingRow));
+        Assert.True(_layout.GridResampleColumn + 10 <= _layout.Panel.Right);
+        Assert.True(_layout.HintsTop > _layout.GridControlRow);
+    }
 }

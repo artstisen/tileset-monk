@@ -285,6 +285,21 @@ internal sealed partial class MonkApp
             outline.Visible ? text : dim);
         canvas.Write(layout.OutlinePlusColumn, layout.OutlineControlRow, " + ", button);
 
+        var gridColumns = _gridColumns ?? document.Columns;
+        var gridText = gridColumns == document.Columns
+            ? string.Create(CultureInfo.InvariantCulture, $"{document.Columns}x{document.Rows}")
+            : string.Create(CultureInfo.InvariantCulture, $"{document.Columns}x{document.Rows} > {gridColumns}x{_session.RowsForColumns(gridColumns)}");
+        canvas.Write(x0, layout.GridHeadingRow, "Grid", heading);
+        canvas.Write(x0 + 5, layout.GridHeadingRow, gridText, gridColumns == document.Columns ? dim : text);
+        canvas.Write(x0, layout.GridControlRow, " - ", button);
+        canvas.Write(x0 + 4, layout.GridControlRow, gridColumns.ToString(CultureInfo.InvariantCulture), text);
+        canvas.Write(layout.GridPlusColumn, layout.GridControlRow, " + ", button);
+        canvas.Write(
+            layout.GridResampleColumn,
+            layout.GridControlRow,
+            " Resample ",
+            gridColumns == document.Columns ? new CellStyle(UiColors.Dim, UiColors.Bar) : button);
+
         for (var i = 0; i < _hints.Length; i++)
         {
             canvas.Write(x0, layout.HintsTop + i, _hints[i], dim);
@@ -295,6 +310,15 @@ internal sealed partial class MonkApp
     {
         var row = layout.CommandRow;
         var prompt = new CellStyle(UiColors.Accent, UiColors.Panel);
+        if (_confirm is not null)
+        {
+            // The question is on the message line; the command line waits for the answer.
+            var end = canvas.Write(0, row, "Yes or no? (y/n) ", new CellStyle(UiColors.Black, UiColors.Accent));
+            canvas.SetCursor(end, row);
+            canvas.CursorVisible = true;
+            return;
+        }
+
         canvas.Write(0, row, "> ", prompt);
 
         // Long lines scroll so the caret stays visible.

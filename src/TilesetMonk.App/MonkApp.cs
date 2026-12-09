@@ -19,6 +19,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private ColorEditor? _colorEditor;
     private readonly PaletteAdjuster _adjuster = new();
     private bool _outlineRow;
+    private int? _gridColumns;
+    private Confirmation? _confirm;
+    private string? _answerText;
     private string? _tilesetFile;
     private Tileset? _savedTileset;
     private bool _showHelp;
@@ -32,6 +35,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private bool _strokeValue;
     private (int Column, int Row, int ViewX, int ViewY) _panStart;
     private (int X, int Y) _lastPaint;
+
+    // A yes/no question (shown on the message line when asked), such as before Resample; nothing else happens until it is answered.
+    private sealed record Confirmation(Action OnYes, string OnNo);
 
     private enum Stroke
     {
@@ -79,6 +85,41 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
+    // While a question waits: y or Enter says yes, n or Esc says no, a click anywhere says no. Typed text and other keys are
+    // ignored, so a stray key cannot answer it.
+    private void Answer(Confirmation question, InputEvent input)
+    {
+        bool? yes = input switch
+        {
+            KeyEvent { Key: Key.Y or Key.Enter } => true,
+            KeyEvent { Key: Key.N or Key.Escape } => false,
+            MouseEvent { Action: MouseAction.Press } => false,
+            _ => null,
+        };
+
+        if (yes is null)
+        {
+            return;
+        }
+
+        _confirm = null;
+        _answerText = input is KeyEvent { Key: Key.Y } ? "y" : input is KeyEvent { Key: Key.N } ? "n" : null;
+        if (yes.Value)
+        {
+            RunSafely(question.OnYes);
+        }
+        else
+        {
+            Say(question.OnNo);
+        }
+    }
+
+    private void Ask(string question, Action onYes, string onNo)
+    {
+        _confirm = new Confirmation(onYes, onNo);
+        Say(question);
+    }
+
     // The tileset in use comes back at the next start: it is read from the data folder here and saved when it changes.
     private void LoadSavedTileset()
     {
@@ -123,6 +164,22 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     /// <returns>False when the app should end.</returns>
     private bool Handle(InputEvent input)
     {
+        if (_confirm is { } question)
+        {
+            Answer(question, input);
+            return true;
+        }
+
+        // A letter key arrives as a key press and then as typed text; the text of the y or n that answered is not typed.
+        if (_answerText is { } answer)
+        {
+            _answerText = null;
+            if (input is TextEvent typed && typed.Text.Equals(answer, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
         // A row of clicks on the palette buttons is one undo step; anything else the user does ends the row (the totals stay).
         // The same goes for the outline's width buttons.
         var pressed = input is MouseEvent { Action: MouseAction.Press } mouseDown ? mouseDown : null;
@@ -325,6 +382,32 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
+    private void AskResample()
+    {
+        var document = _session.Document;
+        var columns = _gridColumns ?? document.Columns;
+        if (columns == document.Columns)
+        {
+            Say("Choose another size with - and + first, then Resample.");
+            return;
+        }
+
+        var rows = _session.RowsForColumns(columns);
+        var question = _session.SourceImage is not null
+            ? $"Resample to {columns} x {rows}? The picture is converted again, losing any custom changes. y/n"
+            : $"Scale the drawing to {columns} x {rows}? Cells are repeated or left out to fit. y/n";
+        Ask(
+            question,
+            () =>
+            {
+                _session.Resample(columns);
+                _gridColumns = null;
+                DocumentReplaced();
+                Say($"Grid {_session.Document.Columns} x {_session.Document.Rows}. Ctrl+Z brings the earlier grid back.");
+            },
+            "Grid not changed.");
+    }
+
     private void OpenColorEditor(int index)
     {
         var palette = _session.Document.Palette;
@@ -445,6 +528,27 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         if (layout.IsRandomToggle(mouse.Column, mouse.Row))
         {
             Execute(_session.RandomTiles ? "random off" : "random on");
+            return;
+        }
+
+        if (layout.GridButtonAt(mouse.Column, mouse.Row) is { } gridStep)
+        {
+            // About 10% a click, at least one column; Shift halves or doubles.
+            var current = _gridColumns ?? _session.Document.Columns;
+            var shift = (mouse.Modifiers & KeyModifiers.Shift) != 0;
+            var next = gridStep > 0
+                ? shift ? current * 2 : Math.Max(current + 1, (int)Math.Round(current * 1.1))
+                : shift ? current / 2 : Math.Min(current - 1, (int)Math.Round(current / 1.1));
+            _gridColumns = Math.Clamp(next, 1, TileDocument.MaxSize);
+            Say(string.Create(
+                CultureInfo.InvariantCulture,
+                $"Grid {_gridColumns} x {_session.RowsForColumns(_gridColumns.Value)} after Resample (Shift+click halves or doubles)."));
+            return;
+        }
+
+        if (layout.IsGridResample(mouse.Column, mouse.Row))
+        {
+            AskResample();
             return;
         }
 

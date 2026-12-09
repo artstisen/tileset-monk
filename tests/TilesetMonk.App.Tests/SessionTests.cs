@@ -411,4 +411,60 @@ public sealed class SessionTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void Resample_Picture_ConvertsAtNewSizeWithRowsFromPicture()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "wide.png");
+            ImageFile.SavePng(new RgbImage(300, 100, 0x405060), picture);
+            var session = new Session { Columns = 10 };
+            session.OpenPicture(picture);
+
+            var predicted = session.RowsForColumns(20);
+            session.Resample(20);
+
+            Assert.Equal(20, session.Document.Columns);
+            Assert.Equal(predicted, session.Document.Rows);
+            Assert.Equal(TileConverter.RowsFor(300, 100, 20, session.Document.Tileset), session.Document.Rows);
+            Assert.True(session.Undo());
+            Assert.Equal(10, session.Document.Columns);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Resample_DrawingTwiceAsWide_RepeatsEachCell()
+    {
+        var session = new Session();
+        session.ResizeDocument(2, 1);
+        session.Document[0, 0] = new TileCell(3, 1, 0);
+        session.Document[1, 0] = new TileCell(5, 2, 0);
+
+        session.Resample(4);
+
+        Assert.Equal(4, session.Document.Columns);
+        Assert.Equal(2, session.Document.Rows);
+        Assert.Equal(new TileCell(3, 1, 0), session.Document[1, 1]);
+        Assert.Equal(new TileCell(5, 2, 0), session.Document[2, 0]);
+        Assert.Equal(new TileCell(5, 2, 0), session.Document[3, 1]);
+    }
+
+    [Fact]
+    public void Resample_DrawingHalfAsWide_KeepsEveryOtherCell()
+    {
+        var session = new Session();
+        session.ResizeDocument(4, 2);
+        session.Document[2, 0] = new TileCell(6, 1, 0);
+
+        session.Resample(2);
+
+        Assert.Equal((2, 1), (session.Document.Columns, session.Document.Rows));
+        Assert.Equal(new TileCell(6, 1, 0), session.Document[1, 0]);
+    }
 }

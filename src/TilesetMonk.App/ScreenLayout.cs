@@ -65,7 +65,27 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int OutlinePlusColumn => PanelLeft + 16;
 
-    public int HintsTop => OutlineControlRow + 2;
+    /// <summary>The Grid heading, with the size now and any size it will get from Resample.</summary>
+    public int GridHeadingRow => OutlineControlRow + 2;
+
+    /// <summary>The row with - (3 wide), the column count, + (3 wide) and Resample (10 wide).</summary>
+    public int GridControlRow => GridHeadingRow + 1;
+
+    public int GridPlusColumn => PanelLeft + 9;
+
+    public int GridResampleColumn => PanelLeft + 13;
+
+    public int HintsTop => GridControlRow + 2;
+
+    /// <summary>-1 for the grid's - button, 1 for its + button, or null.</summary>
+    public int? GridButtonAt(int column, int row) =>
+        row != GridControlRow ? null
+        : column >= PanelLeft && column < PanelLeft + 3 ? -1
+        : column >= GridPlusColumn && column < GridPlusColumn + 3 ? 1
+        : null;
+
+    public bool IsGridResample(int column, int row) =>
+        row == GridControlRow && column >= GridResampleColumn && column < GridResampleColumn + 10;
 
     public bool IsOutlineToggle(int column, int row) => row == OutlineControlRow && column >= PanelLeft && column < PanelLeft + 5;
 

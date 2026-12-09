@@ -17,6 +17,9 @@ public sealed class Session(Random? random = null)
     private readonly List<TileDocument> _redo = [];
     private readonly Random _random = random ?? Random.Shared;
 
+    // The size of the source picture, from the last conversion; unknown for a project until it is converted again.
+    private (int Width, int Height)? _sourceSize;
+
     public TileDocument Document { get; private set; } = new(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
 
     public Brush Brush { get; set; } = new(1, 1, 0, BrushMode.All);
@@ -154,6 +157,7 @@ public sealed class Session(Random? random = null)
         }
 
         Replace(project.Document);
+        _sourceSize = null;
         ProjectPath = full;
         SourceImage = project.SourceImage;
         if (project.Conversion is { } conversion)
@@ -406,6 +410,63 @@ public sealed class Session(Random? random = null)
         AppearanceChanged?.Invoke();
     }
 
+    /// <summary>
+    /// The rows a grid of <paramref name="columns"/> gets: from the picture's proportions when the picture's size is known and the
+    /// rows follow it, otherwise in proportion to the document's grid now.
+    /// </summary>
+    public int RowsForColumns(int columns)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        if (SourceImage is not null && Rows is null && _sourceSize is var (width, height))
+        {
+            return TileConverter.RowsFor(width, height, columns, Document.Tileset);
+        }
+
+        var rows = (int)Math.Round((double)Document.Rows * columns / Document.Columns, MidpointRounding.AwayFromZero);
+        return Math.Clamp(rows, 1, TileDocument.MaxSize);
+    }
+
+    /// <summary>
+    /// Gives the grid <paramref name="columns"/> columns (rows from <see cref="RowsForColumns"/>), as one undo step. With a source
+    /// picture, the picture is converted again, which replaces cells changed by hand; without one, the cells are scaled
+    /// (<see cref="ScaleDocument"/>).
+    /// </summary>
+    public void Resample(int columns)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(columns, TileDocument.MaxSize);
+        var rows = RowsForColumns(columns);
+        if (SourceImage is null)
+        {
+            ScaleDocument(columns, rows);
+            return;
+        }
+
+        var explicitRows = Rows is not null;
+        Columns = columns;
+        Rows = explicitRows ? rows : null;
+        Reconvert();
+    }
+
+    /// <summary>
+    /// Gives a drawing a new grid size by scaling the cells: each new cell takes the old cell at the same place, so cells repeat
+    /// when the grid grows and some are left out when it shrinks. One undo step.
+    /// </summary>
+    public void ScaleDocument(int columns, int rows)
+    {
+        var old = Document;
+        var scaled = new TileDocument(old.Tileset, old.Palette, columns, rows) { Outline = old.Outline };
+        for (var y = 0; y < rows; y++)
+        {
+            for (var x = 0; x < columns; x++)
+            {
+                scaled[x, y] = old[x * old.Columns / columns, y * old.Rows / rows];
+            }
+        }
+
+        Replace(scaled);
+    }
+
     /// <summary>Gives a document without a source picture a new size, keeping the cells at the top-left; new cells are tile 0.</summary>
     public void ResizeDocument(int columns, int rows)
     {
@@ -432,8 +493,10 @@ public sealed class Session(Random? random = null)
         };
     }
 
-    private TileDocument Convert(RgbImage image, Tileset? tileset = null) =>
-        TileConverter.Convert(
+    private TileDocument Convert(RgbImage image, Tileset? tileset = null)
+    {
+        _sourceSize = (image.Width, image.Height);
+        return TileConverter.Convert(
             image,
             tileset ?? Document.Tileset,
             new ConversionOptions
@@ -443,6 +506,7 @@ public sealed class Session(Random? random = null)
                 PaletteSize = Math.Min(PaletteSize, MaxColors),
                 Palette = KeepPalette ? Document.Palette : null,
             });
+    }
 
     private void Replace(TileDocument document)
     {

@@ -9,7 +9,8 @@ internal sealed partial class MonkApp
         "Pictures and projects",
         "  open <file>                 a project (.tmonk) or a picture to convert",
         "  convert                     convert the picture again",
-        "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing)",
+        "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing); or Grid in the panel:",
+        "                              - and + choose a size (Shift: half or double), Resample asks y/n",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
         "  colors from <file>          take the palette of another picture or project, and keep it; tiles stay,",
         "                              each cell gets the nearest new colors",
@@ -63,6 +64,20 @@ internal sealed partial class MonkApp
         {
             Say(ex.Message, error: true);
             return true;
+        }
+    }
+
+    // Runs what a yes to a question does, with the same handling of failures as a typed command.
+    private void RunSafely(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+            or ArgumentException or InvalidOperationException or FormatException)
+        {
+            Say(ex.Message, error: true);
         }
     }
 
@@ -406,6 +421,11 @@ internal sealed partial class MonkApp
 
     private void DocumentReplaced()
     {
+        if (_gridColumns == _session.Document.Columns)
+        {
+            _gridColumns = null;
+        }
+
         if (_colorEditor?.Index >= _session.Document.Palette.Count)
         {
             _colorEditor = null;
