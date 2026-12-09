@@ -6,9 +6,9 @@
 allowed_email="46990511+artstisen@users.noreply.github.com"
 
 # Paths that must never be committed (letter case alike): build output, conversion output (out/), local settings, keys and
-# secrets, reports, debug symbols, and the pictures of others kept for local tests only (the screenshot in test-data).
+# secrets, reports, debug symbols, and the pictures of others kept for local tests only (the screenshot and mosaic2 in test-data).
 # The rules of the coding kit in .claude/ are committed on purpose; the local settings there are not.
-forbidden_paths='^out/|(^|/)(bin|obj|\.vs|\.vscode|\.idea|TestResults|artifacts)/|(^|/)\.claude/settings\.local\.json$|(^|/)\.env(\..*)?$|\.(user|suo|pfx|p12|snk|key|pem|pdb|nupkg|snupkg|log)$|(^|/)(inspect|rider-report)\.xml$|^test-data/sk.*rmbillede'
+forbidden_paths='^out/|(^|/)(bin|obj|\.vs|\.vscode|\.idea|TestResults|artifacts)/|(^|/)\.claude/settings\.local\.json$|(^|/)\.env(\..*)?$|\.(user|suo|pfx|p12|snk|key|pem|pdb|nupkg|snupkg|log)$|(^|/)(inspect|rider-report)\.xml$|^test-data/sk.*rmbillede|^test-data/mosaic2\.png$'
 
 # (bytes, not characters: a line with a byte that is no character is searched too)
 export LC_ALL=C

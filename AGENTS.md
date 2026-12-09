@@ -57,7 +57,7 @@ private goes up.
       name allowed is the author's in a license or copyright line)
     - the commits: `git log --format="%h %an <%ae> | %cn <%ce>" origin/main..`: every address must be the GitHub address
   - **Only files of the project**: no files of the computer it was made on (scratch files, scripts and tryouts of a session,
-    logs, `out/`, `inspect.xml`, `.claude/settings.local.json`), and no pictures of others: the screenshot in `test-data` stays
-    local (`.gitignore`). Files that must never come along go in `.gitignore` and in the hook's list in the same change
+    logs, `out/`, `inspect.xml`, `.claude/settings.local.json`), and no pictures of others: the screenshot and `mosaic2.png` in
+    `test-data` stay local (`.gitignore`). Files that must never come along go in `.gitignore` and in the hook's list in the same change
 - **A commit with a wrong email** is fixed before pushing by rewriting it (`git filter-branch --env-filter` setting
   `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL`, on the unpushed range only). Once pushed, rewriting needs a force push: ask first

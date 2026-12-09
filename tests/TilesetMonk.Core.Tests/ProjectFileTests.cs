@@ -68,4 +68,15 @@ public sealed class ProjectFileTests : IDisposable
 
         Assert.Equal(document.Outline, ProjectFile.Load(path).Document.Outline);
     }
+
+    [Fact]
+    public void SaveThenLoad_KeepPalette_KeepsIt()
+    {
+        var path = Path.Combine(_folder, "kept.tmonk");
+        var conversion = new ConversionOptions { Columns = 8, PaletteSize = 4, KeepPalette = true };
+
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);
+
+        Assert.True(ProjectFile.Load(path).Conversion!.KeepPalette);
+    }
 }

@@ -17,4 +17,10 @@ public sealed record ConversionOptions
 
     /// <summary>A palette to use as it is, instead of picking one from the picture; for matching several pictures to one palette.</summary>
     public Palette? Palette { get; init; }
+
+    /// <summary>
+    /// True when the document's palette was chosen by hand (taken from another picture, or colors changed): converting again should
+    /// use the document's palette as <see cref="Palette"/> rather than pick a new one. Saved with a project.
+    /// </summary>
+    public bool KeepPalette { get; init; }
 }

@@ -40,6 +40,93 @@ public static class ColorMath
         return false;
     }
 
+    /// <summary>The color in OKLCH (perceptual lightness, chroma and hue).</summary>
+    /// <param name="color">The color as 0xRRGGBB.</param>
+    /// <returns>The same color in OKLCH.</returns>
+    public static Oklch ToOklch(uint color)
+    {
+        var r = ToLinear((color >> 16) & 0xFF);
+        var g = ToLinear((color >> 8) & 0xFF);
+        var b = ToLinear(color & 0xFF);
+        var l = Math.Cbrt((0.4122214708 * r) + (0.5363325363 * g) + (0.0514459929 * b));
+        var m = Math.Cbrt((0.2119034982 * r) + (0.6806995451 * g) + (0.1073969566 * b));
+        var s = Math.Cbrt((0.0883024619 * r) + (0.2817188376 * g) + (0.6299787005 * b));
+        var lightness = (0.2104542553 * l) + (0.7936177850 * m) - (0.0040720468 * s);
+        var a = (1.9779984951 * l) - (2.4285922050 * m) + (0.4505937099 * s);
+        var bb = (0.0259040371 * l) + (0.7827717662 * m) - (0.8086757660 * s);
+        var hue = Math.Atan2(bb, a) * 180 / Math.PI;
+        return new Oklch(lightness, Math.Sqrt((a * a) + (bb * bb)), hue < 0 ? hue + 360 : hue);
+    }
+
+    /// <summary>
+    /// The color for an OKLCH value. A value outside what a screen can show keeps its lightness and hue and loses chroma until it
+    /// fits, so a too saturated color becomes the most saturated one there is, not a different hue.
+    /// </summary>
+    /// <param name="color">The color in OKLCH; lightness is kept within 0 to 1 and chroma at 0 or more.</param>
+    /// <returns>The color as 0xRRGGBB.</returns>
+    public static uint FromOklch(Oklch color)
+    {
+        var lightness = Math.Clamp(color.L, 0, 1);
+        var chroma = Math.Max(0, color.C);
+        if (!TryLinear(lightness, chroma, color.H, out var rgb))
+        {
+            double low = 0, high = chroma;
+            for (var i = 0; i < 24; i++)
+            {
+                var middle = (low + high) / 2;
+                if (TryLinear(lightness, middle, color.H, out _))
+                {
+                    low = middle;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            TryLinear(lightness, low, color.H, out rgb);
+        }
+
+        return (uint)((ToSrgb(rgb.R) << 16) | (ToSrgb(rgb.G) << 8) | ToSrgb(rgb.B));
+    }
+
+    /// <summary>
+    /// Changes a color in OKLCH: <paramref name="lightness"/> is added to the lightness (0 to 1, so 0.05 is a small step),
+    /// <paramref name="saturation"/> changes the chroma by a percentage (-100 makes gray, 20 is a fifth more), and
+    /// <paramref name="hue"/> turns the hue by degrees. Grays stay gray when only the saturation changes.
+    /// </summary>
+    /// <param name="color">The color as 0xRRGGBB.</param>
+    /// <param name="lightness">The change of lightness.</param>
+    /// <param name="saturation">The change of chroma, in percent.</param>
+    /// <param name="hue">The change of hue, in degrees.</param>
+    /// <returns>The changed color.</returns>
+    public static uint Adjust(uint color, double lightness = 0, double saturation = 0, double hue = 0)
+    {
+        var c = ToOklch(color);
+        return FromOklch(new Oklch(c.L + lightness, c.C * Math.Max(0, 1 + (saturation / 100)), c.H + hue));
+    }
+
+    /// <summary>
+    /// A variation of a color, a number of steps away in hue (8 degrees a step), lightness (0.035 a step) and saturation (about a
+    /// sixth of the chroma a step, and at least a little, so a gray can get some color). 0, 0, 0 is the color itself.
+    /// </summary>
+    /// <param name="color">The color as 0xRRGGBB.</param>
+    /// <param name="hueSteps">Steps of hue; positive turns toward the next hue on the color wheel.</param>
+    /// <param name="lightnessSteps">Steps of lightness; positive is lighter.</param>
+    /// <param name="saturationSteps">Steps of saturation; positive is more saturated.</param>
+    /// <returns>The variation.</returns>
+    public static uint Vary(uint color, int hueSteps, int lightnessSteps, int saturationSteps)
+    {
+        if (hueSteps == 0 && lightnessSteps == 0 && saturationSteps == 0)
+        {
+            return color & 0xFFFFFF;
+        }
+
+        var c = ToOklch(color);
+        var chroma = Math.Max(0, c.C + (saturationSteps * Math.Max(0.012, c.C * 0.18)));
+        return FromOklch(new Oklch(c.L + (lightnessSteps * 0.035), chroma, c.H + (hueSteps * 8)));
+    }
+
     internal static int Distance(int r, int g, int b, uint other)
     {
         var dr = r - (int)((other >> 16) & 0xFF);
@@ -53,6 +140,35 @@ public static class ColorMath
 
     internal static int Luminance(uint color) =>
         ((int)((color >> 16) & 0xFF) * 299) + ((int)((color >> 8) & 0xFF) * 587) + ((int)(color & 0xFF) * 114);
+
+    private static double ToLinear(uint channel)
+    {
+        var c = channel / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+    }
+
+    private static int ToSrgb(double linear)
+    {
+        var c = linear <= 0.0031308 ? 12.92 * linear : (1.055 * Math.Pow(linear, 1 / 2.4)) - 0.055;
+        return Channel(c * 255);
+    }
+
+    // OKLCH to linear sRGB; false when the color lies outside sRGB (a channel below 0 or above 1, with a little slack for rounding).
+    private static bool TryLinear(double lightness, double chroma, double hue, out (double R, double G, double B) rgb)
+    {
+        var radians = hue * Math.PI / 180;
+        var a = chroma * Math.Cos(radians);
+        var b = chroma * Math.Sin(radians);
+        var l = Math.Pow(lightness + (0.3963377774 * a) + (0.2158037573 * b), 3);
+        var m = Math.Pow(lightness - (0.1055613458 * a) - (0.0638541728 * b), 3);
+        var s = Math.Pow(lightness - (0.0894841775 * a) - (1.2914855480 * b), 3);
+        rgb = (
+            (4.0767416621 * l) - (3.3077115913 * m) + (0.2309699292 * s),
+            (-1.2684380046 * l) + (2.6097574011 * m) - (0.3413193965 * s),
+            (-0.0041960863 * l) - (0.7034186147 * m) + (1.7076147010 * s));
+        const double slack = 1e-4;
+        return rgb.R is >= -slack and <= 1 + slack && rgb.G is >= -slack and <= 1 + slack && rgb.B is >= -slack and <= 1 + slack;
+    }
 
     private static int Channel(double value) => (int)Math.Clamp(Math.Round(value), 0, 255);
 }

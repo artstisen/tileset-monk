@@ -25,14 +25,15 @@ public static class CanvasMapping
     }
 
     /// <summary>
-    /// The canvas palette: the document's colors first, unused entries black, the interface colors at the top, and the outline
-    /// color in the slot after them.
+    /// The canvas palette: the document's colors first, then any <paramref name="extra"/> colors (the color editor's), unused
+    /// entries black, the interface colors at the top, and the outline color in the slot after them.
     /// </summary>
-    public static ColorPalette PaletteFor(Palette palette, uint outlineColor)
+    public static ColorPalette PaletteFor(Palette palette, uint outlineColor, ReadOnlySpan<uint> extra = default)
     {
-        if (palette.Count > Session.MaxColors)
+        if (palette.Count + extra.Length > Session.MaxColors)
         {
-            throw new ArgumentException($"The app shows at most {Session.MaxColors} colors; the palette has {palette.Count}.", nameof(palette));
+            throw new ArgumentException(
+                $"The app shows at most {Session.MaxColors} colors; {palette.Count} and {extra.Length} more do not fit.", nameof(palette));
         }
 
         var colors = new uint[256];
@@ -40,6 +41,8 @@ public static class CanvasMapping
         {
             colors[i] = palette[i];
         }
+
+        extra.CopyTo(colors.AsSpan(palette.Count));
 
         UiColors.Values.CopyTo(colors.AsSpan(UiColors.First));
         colors[UiColors.First + UiColors.OutlineOffset] = outlineColor;

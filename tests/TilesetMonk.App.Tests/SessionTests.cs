@@ -186,4 +186,58 @@ public sealed class SessionTests
         Assert.Equal(count, session.Document.Palette.Count);
         Assert.Equal(new TileCell(1, 2, 3), session.Document[0, 0]);
     }
+
+    [Fact]
+    public void AdjustPalette_Saturation_ChangesEveryColorKeepsPaletteAndUndoes()
+    {
+        var session = new Session();
+        var before = session.Document.Palette.Colors.ToArray();
+
+        session.AdjustPalette(0, -100, 0);
+        var gray = session.Document.Palette.Colors.ToArray();
+        var kept = session.KeepPalette;
+        session.Undo();
+
+        Assert.All(gray, c => Assert.InRange(ColorMath.ToOklch(c).C, 0, 0.002));
+        Assert.True(kept);
+        Assert.Equal(before, session.Document.Palette.Colors);
+    }
+
+    [Fact]
+    public void UsePaletteFrom_PictureWithoutSource_MovesCellsToNearestNewColors()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "two colors.png");
+            var image = new RgbImage(4, 1, 0x101010);
+            image[2, 0] = 0xF0F0F0;
+            image[3, 0] = 0xF0F0F0;
+            ImageFile.SavePng(image, picture);
+            var session = new Session();
+            session.ResizeDocument(2, 1);
+            session.Document[0, 0] = new TileCell(1, 1, 0);   // light on black
+
+            var taken = session.UsePaletteFrom(picture);
+
+            Assert.Equal(2, taken);
+            Assert.Equal([0x101010u, 0xF0F0F0u], session.Document.Palette.Colors);
+            Assert.Equal(new TileCell(1, 1, 0), session.Document[0, 0]);
+            Assert.True(session.KeepPalette);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SetColor_Any_KeepsPalette()
+    {
+        var session = new Session();
+
+        session.SetColor(3, 0x112233);
+
+        Assert.True(session.KeepPalette);
+    }
 }

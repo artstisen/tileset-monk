@@ -15,6 +15,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private int _viewX;
     private int _viewY;
     private int? _editingTile;
+    private ColorEditor? _colorEditor;
     private bool _showHelp;
     private bool _appearanceChanged = true;
     private (int Column, int Row)? _hover;
@@ -129,6 +130,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return true;
         }
 
+        if (_colorEditor is { } editor && _commandLine.Text.Length == 0 && HandleColorEditorKey(editor, key.Key))
+        {
+            return true;
+        }
+
         switch (key.Key)
         {
             case Key.Enter:
@@ -232,8 +238,100 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
+    private bool HandleColorEditorKey(ColorEditor editor, Key key)
+    {
+        switch (key)
+        {
+            case Key.Enter:
+                UseEditedColor(editor);
+                return true;
+            case Key.Escape:
+                _colorEditor = null;
+                Say("Color not changed.");
+                return true;
+            case Key.Left or Key.Right:
+                editor.Step(key == Key.Right ? 1 : -1, 0, 0);
+                return true;
+            case Key.Up or Key.Down:
+                editor.Step(0, key == Key.Up ? 1 : -1, 0);
+                return true;
+            case Key.PageUp or Key.PageDown:
+                editor.Step(0, 0, key == Key.PageUp ? 1 : -1);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void OpenColorEditor(int index)
+    {
+        var palette = _session.Document.Palette;
+        if (palette.Count + ColorEditor.ColorCount > Session.MaxColors)
+        {
+            Say($"The color editor needs {ColorEditor.ColorCount} free colors; the palette has {palette.Count} of {Session.MaxColors}.", error: true);
+            return;
+        }
+
+        _editingTile = null;
+        _showHelp = false;
+        _colorEditor = new ColorEditor(index, palette[index]);
+        Say("Click a variation to go there; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
+    }
+
+    private void UseEditedColor(ColorEditor editor)
+    {
+        _colorEditor = null;
+        if (editor.Current == editor.Original)
+        {
+            Say("Color not changed.");
+            return;
+        }
+
+        _session.SetColor(editor.Index, editor.Current);
+        Say($"Color {editor.Index} set to {ColorMath.ToHex(editor.Current)} (was {ColorMath.ToHex(editor.Original)}). Ctrl+Z undoes it.");
+    }
+
+    // A click in the color editor's box: a swatch makes that color the current one; other clicks in the box do nothing.
+    private bool PressInColorEditor(MouseEvent mouse, ScreenLayout layout)
+    {
+        if (_colorEditor is not { } editor)
+        {
+            return false;
+        }
+
+        var place = ColorEditorLayout.For(layout.View);
+        if (!place.Box.Contains(mouse.Column, mouse.Row))
+        {
+            return false;
+        }
+
+        if (place.GridAt(mouse.Column, mouse.Row) is var (hue, light))
+        {
+            editor.Step(hue, light, 0);
+        }
+        else if (place.SaturationAt(mouse.Column, mouse.Row) is { } saturation)
+        {
+            editor.Step(0, 0, saturation);
+        }
+        else if (place.Old.Contains(mouse.Column, mouse.Row))
+        {
+            editor.Reset();
+        }
+        else if (place.New.Contains(mouse.Column, mouse.Row))
+        {
+            UseEditedColor(editor);
+        }
+
+        return true;
+    }
+
     private void PressInView(MouseEvent mouse, ScreenLayout layout, int docX, int docY)
     {
+        if (PressInColorEditor(mouse, layout))
+        {
+            return;
+        }
+
         if (_editingTile is { } tile)
         {
             var grid = layout.Editor(_session.Document.Tileset.Width, _session.Document.Tileset.Height);
@@ -277,11 +375,16 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 _editingTile = tile;
             }
         }
-        else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } color)
+        else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } color
+            && (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+        {
+            OpenColorEditor(color);
+        }
+        else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } brushColor)
         {
             _session.Brush = mouse.Button == MouseButton.Right
-                ? _session.Brush with { Background = (byte)color }
-                : _session.Brush with { Foreground = (byte)color };
+                ? _session.Brush with { Background = (byte)brushColor }
+                : _session.Brush with { Foreground = (byte)brushColor };
         }
     }
 

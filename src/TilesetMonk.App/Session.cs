@@ -35,6 +35,12 @@ public sealed class Session
 
     public int PaletteSize { get; set; } = 32;
 
+    /// <summary>
+    /// True when the palette was chosen by hand (taken from another picture, or colors changed): converting, also a new picture,
+    /// then uses the document's palette instead of picking one. <c>colors &lt;n&gt;</c> sets it back to false.
+    /// </summary>
+    public bool KeepPalette { get; set; }
+
     public bool IsDirty { get; private set; }
 
     /// <summary>Raised when the tileset or palette object changes, so the screen can update glyphs and colors.</summary>
@@ -133,6 +139,7 @@ public sealed class Session
             Columns = conversion.Columns;
             Rows = conversion.Rows;
             PaletteSize = Math.Min(conversion.PaletteSize, MaxColors);
+            KeepPalette = conversion.KeepPalette;
         }
 
         IsDirty = false;
@@ -146,7 +153,7 @@ public sealed class Session
             throw new InvalidOperationException("The project has no file name yet; use 'save <file.tmonk>'.");
         }
 
-        var conversion = new ConversionOptions { Columns = Columns, Rows = Rows, PaletteSize = PaletteSize };
+        var conversion = new ConversionOptions { Columns = Columns, Rows = Rows, PaletteSize = PaletteSize, KeepPalette = KeepPalette };
         ProjectFile.Save(new TileProject(Document, SourceImage, conversion), target);
         ProjectPath = target;
         IsDirty = false;
@@ -266,9 +273,59 @@ public sealed class Session
         return matches.Count;
     }
 
+    /// <summary>
+    /// Takes the palette from another picture (the colors that represent it best, as many as <see cref="PaletteSize"/>) or project
+    /// (its palette as it is), and keeps it. With a source picture, the picture is converted again with that palette; without one,
+    /// each cell's colors become the nearest colors of the new palette.
+    /// </summary>
+    /// <param name="path">A picture or a <c>.tmonk</c> project.</param>
+    /// <returns>The number of colors taken.</returns>
+    public int UsePaletteFrom(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var palette = Path.GetExtension(full).Equals(".tmonk", StringComparison.OrdinalIgnoreCase)
+            ? ProjectFile.Load(full).Document.Palette
+            : PaletteFitter.Fit(ImageFile.Load(full).Pixels, Math.Min(PaletteSize, MaxColors));
+        if (palette.Count > MaxColors)
+        {
+            throw new InvalidDataException($"That palette has {palette.Count} colors; the app shows at most {MaxColors}.");
+        }
+
+        if (SourceImage is not null)
+        {
+            Replace(Convert(ImageFile.Load(SourceImage), palette: palette));
+        }
+        else
+        {
+            var old = Document.Palette;
+            var nearest = old.Colors.Select(palette.Nearest).ToArray();
+            var cells = Document.Cells.ToArray().Select(c => c with { Foreground = nearest[c.Foreground], Background = nearest[c.Background] });
+            Replace(new TileDocument(Document.Tileset, palette, Document.Columns, Document.Rows, [.. cells]) { Outline = Document.Outline });
+        }
+
+        KeepPalette = true;
+        return palette.Count;
+    }
+
+    /// <summary>
+    /// Changes every color of the palette at once, in OKLCH (see <see cref="ColorMath.Adjust"/>), as one undo step, and keeps the
+    /// palette. The interface colors and the outline color are not part of it.
+    /// </summary>
+    /// <param name="lightness">The change of lightness in percent points (10 is a clear step).</param>
+    /// <param name="saturation">The change of saturation in percent (-20 is a fifth less, -100 gray).</param>
+    /// <param name="hue">The turn of the hue in degrees.</param>
+    public void AdjustPalette(double lightness, double saturation, double hue)
+    {
+        Checkpoint();
+        Document.Palette = Document.Palette.Map(c => ColorMath.Adjust(c, lightness / 100, saturation, hue));
+        KeepPalette = true;
+        AppearanceChanged?.Invoke();
+    }
+
     public void SetColor(int index, uint color)
     {
         Checkpoint();
+        KeepPalette = true;
         Document.Palette = Document.Palette.With(index, color);
         AppearanceChanged?.Invoke();
     }
@@ -299,11 +356,17 @@ public sealed class Session
         };
     }
 
-    private TileDocument Convert(RgbImage image, Tileset? tileset = null) =>
+    private TileDocument Convert(RgbImage image, Tileset? tileset = null, Palette? palette = null) =>
         TileConverter.Convert(
             image,
             tileset ?? Document.Tileset,
-            new ConversionOptions { Columns = Columns, Rows = Rows, PaletteSize = Math.Min(PaletteSize, MaxColors) });
+            new ConversionOptions
+            {
+                Columns = Columns,
+                Rows = Rows,
+                PaletteSize = Math.Min(PaletteSize, MaxColors),
+                Palette = palette ?? (KeepPalette ? Document.Palette : null),
+            });
 
     private void Replace(TileDocument document)
     {

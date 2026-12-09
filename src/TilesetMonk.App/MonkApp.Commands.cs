@@ -11,6 +11,9 @@ internal sealed partial class MonkApp
         "  convert                     convert the picture again",
         "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing)",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
+        "  colors from <file>          take the palette of another picture or project, and keep it",
+        "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
+        "                              points of lightness (saturation -20, hue 10, lightness 5)",
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
         "Tiles",
@@ -21,7 +24,8 @@ internal sealed partial class MonkApp
         "Brush and colors",
         "  tile <n>, fg <n>, bg <n>    choose the brush (or click the panel: left fg, right bg)",
         "  brush all|tile|colors       what painting changes",
-        "  color <n> <#rrggbb>         change a palette color",
+        "  color <n> [#rrggbb]         change a palette color; without a color, open the color editor",
+        "                              (also Ctrl+click a color in the panel)",
         "  empty <color> [<old color>] give every empty cell (no tile shape shown) a color: a palette number",
         "                              or #rrggbb; with an old color, only the empty cells in that color",
         "  outline on|off              a line inside the edge of every tile's shape",
@@ -92,9 +96,21 @@ internal sealed partial class MonkApp
             case "grid":
                 Grid(args);
                 break;
+            case "colors" when args.Length > 0 && args[0].Equals("from", StringComparison.OrdinalIgnoreCase):
+                var from = PathArgument(parsed, 1, null, "colors from <picture|project.tmonk>");
+                Say($"Taking the colors of {Path.GetFileName(from)}...");
+                Draw();
+                var taken = session.UsePaletteFrom(from);
+                DocumentReplaced();
+                Say($"{taken} colors taken from {Path.GetFileName(from)} and kept. {Describe()}");
+                break;
             case "colors":
-                session.PaletteSize = Number(Arg(args, 0, "colors <n>"), 1, Session.MaxColors);
+                session.PaletteSize = Number(Arg(args, 0, "colors <n>|from <picture>"), 1, Session.MaxColors);
+                session.KeepPalette = false;
                 ConvertIfPicture($"Palette size {session.PaletteSize}");
+                break;
+            case "saturation" or "hue" or "lightness":
+                AdjustPalette(command, args);
                 break;
             case "save":
                 session.SaveProject(parsed.Count > 0 ? PathArgument(parsed, 0, null, "save [file.tmonk]") : null);
@@ -154,7 +170,13 @@ internal sealed partial class MonkApp
                 };
                 break;
             case "color":
-                var colorIndex = Number(Arg(args, 0, "color <n> <#rrggbb>"), 0, session.Document.Palette.Count - 1);
+                var colorIndex = Number(Arg(args, 0, "color <n> [#rrggbb]"), 0, session.Document.Palette.Count - 1);
+                if (args.Length == 1)
+                {
+                    OpenColorEditor(colorIndex);
+                    break;
+                }
+
                 if (!ColorMath.TryParseHex(Arg(args, 1, "color <n> <#rrggbb>"), out var rgb))
                 {
                     throw new FormatException($"'{args[1]}' is not a #rrggbb color.");
@@ -230,6 +252,31 @@ internal sealed partial class MonkApp
 
         var palette = _session.Document.Palette;
         return palette[Number(text, 0, palette.Count - 1)];
+    }
+
+    private void AdjustPalette(string what, string[] args)
+    {
+        var usage = $"{what} <change>, such as {what} -20";
+        if (!ParsedCommand.TryParseDecimal(Arg(args, 0, usage), out var amount) || Math.Abs(amount) > 360)
+        {
+            throw new FormatException($"Usage: {usage}");
+        }
+
+        switch (what)
+        {
+            case "saturation":
+                _session.AdjustPalette(0, amount, 0);
+                break;
+            case "hue":
+                _session.AdjustPalette(0, 0, amount);
+                break;
+            default:
+                _session.AdjustPalette(amount, 0, 0);
+                break;
+        }
+
+        var unit = what == "hue" ? " degrees" : what == "saturation" ? "%" : " points";
+        Say(string.Create(CultureInfo.InvariantCulture, $"Palette {what} {amount:+0.##;-0.##}{unit}. Ctrl+Z undoes it."));
     }
 
     private void Zoom(string how)
@@ -339,6 +386,11 @@ internal sealed partial class MonkApp
 
     private void DocumentReplaced()
     {
+        if (_colorEditor?.Index >= _session.Document.Palette.Count)
+        {
+            _colorEditor = null;
+        }
+
         if (_editingTile >= _session.Document.Tileset.Count)
         {
             _editingTile = null;

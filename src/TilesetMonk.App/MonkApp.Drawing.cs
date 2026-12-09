@@ -23,9 +23,15 @@ internal sealed partial class MonkApp
         if (_appearanceChanged)
         {
             CanvasMapping.ApplyTileset(canvas, document.Tileset);
-            canvas.Palette = CanvasMapping.PaletteFor(document.Palette, document.Outline.Color);
             _appearanceChanged = false;
         }
+
+        // While a color is edited, the picture shows the color chosen so far, and the editor's swatches use the slots after the
+        // document's colors. Building the palette each frame is cheap (256 entries).
+        var editor = _colorEditor;
+        canvas.Palette = editor is null
+            ? CanvasMapping.PaletteFor(document.Palette, document.Outline.Color)
+            : CanvasMapping.PaletteFor(document.Palette.With(editor.Index, editor.Current), document.Outline.Color, editor.Colors());
 
         canvas.GlyphOutline = document.Outline.Visible ? new GlyphOutline(CanvasMapping.OutlineColor, document.Outline.Width) : null;
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
@@ -44,6 +50,10 @@ internal sealed partial class MonkApp
         else
         {
             DrawDocument(layout);
+            if (editor is not null)
+            {
+                DrawColorEditor(layout, editor);
+            }
         }
 
         canvas.VLine(layout.SeparatorColumn, layout.View.Y, layout.View.Height, BoxStyle.SingleLine, new CellStyle(UiColors.Dim, UiColors.Panel));
@@ -137,6 +147,52 @@ internal sealed partial class MonkApp
         canvas.Write(left, grid.Top + 9, "Esc or 'done' to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
     }
 
+    private void DrawColorEditor(ScreenLayout layout, ColorEditor editor)
+    {
+        var place = ColorEditorLayout.For(layout.View);
+        var text = UiColors.Normal;
+        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
+        var first = _session.Document.Palette.Count;
+        CellColor Slot(int slot) => CellColor.FromIndex((byte)(first + slot));
+
+        using var clip = canvas.PushClip(layout.View);
+        canvas.Box(place.Box, BoxStyle.SingleLine, new CellStyle(UiColors.Accent, UiColors.Panel), fill: true);
+        canvas.Write(place.Left, place.Top, string.Create(CultureInfo.InvariantCulture, $"Color {editor.Index}"), heading);
+        canvas.Write(place.Left, place.Top + 2, $"Old {ColorMath.ToHex(editor.Original)}", dim);
+        canvas.Write(place.New.X, place.Top + 2, $"New {ColorMath.ToHex(editor.Current)}", text);
+        canvas.Fill(place.Old, ' ', new CellStyle(UiColors.Text, Slot(0)));
+        canvas.Fill(place.New, ' ', new CellStyle(UiColors.Text, Slot(1)));
+        canvas.Write(place.Left, place.GridTop - 1, "Hue left/right, lighter up", dim);
+        for (var light = ColorEditor.Reach; light >= -ColorEditor.Reach; light--)
+        {
+            for (var hue = -ColorEditor.Reach; hue <= ColorEditor.Reach; hue++)
+            {
+                var swatch = place.GridSwatch(hue, light);
+                var color = Slot(ColorEditorLayout.GridSlot(hue, light));
+                canvas.Fill(swatch, ' ', new CellStyle(UiColors.Text, color));
+                if (hue == 0 && light == 0)
+                {
+                    canvas.Write(swatch.X + 1, swatch.Y, "<>", new CellStyle(InkFor(editor.Current), color));
+                }
+            }
+        }
+
+        canvas.Write(place.Left, place.SaturationTop - 1, "Less saturated ... more", dim);
+        for (var saturation = -ColorEditor.Reach; saturation <= ColorEditor.Reach; saturation++)
+        {
+            var color = Slot(ColorEditorLayout.SaturationSlot(saturation));
+            canvas.Fill(place.SaturationSwatch(saturation), ' ', new CellStyle(UiColors.Text, color));
+        }
+
+        canvas.Write(place.Left, place.HintsTop, "Click: go there. Old: reset", dim);
+        canvas.Write(place.Left, place.HintsTop + 1, "Enter/New: use. Esc: cancel", dim);
+    }
+
+    // Black or white, whichever stands out on the color.
+    private static CellColor InkFor(uint color) =>
+        ColorMath.Distance(color, 0) > ColorMath.Distance(color, 0xFFFFFF) ? UiColors.Black : UiColors.White;
+
     private void DrawHelp(ScreenLayout layout)
     {
         var view = layout.View;
@@ -175,7 +231,7 @@ internal sealed partial class MonkApp
 
         canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {document.Tileset[brush.Tile].Name}", dim);
 
-        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count})"), heading);
+        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count}{(_session.KeepPalette ? ", kept" : string.Empty)})"), heading);
         for (var i = 0; i < document.Palette.Count; i++)
         {
             var (column, row) = layout.SwatchCell(i);

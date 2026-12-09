@@ -52,6 +52,15 @@ public sealed class Palette
         return new Palette(colors);
     }
 
+    /// <summary>Returns a palette with every color changed by <paramref name="change"/>, in the same order (cells keep their colors' places).</summary>
+    /// <param name="change">Gives the new color for each color, as 0xRRGGBB.</param>
+    /// <returns>The new palette.</returns>
+    public Palette Map(Func<uint, uint> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return new Palette(_colors.Select(change));
+    }
+
     internal byte Nearest(int r, int g, int b)
     {
         var best = 0;
