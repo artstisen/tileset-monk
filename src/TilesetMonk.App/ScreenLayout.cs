@@ -50,8 +50,8 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The row with the - and + buttons and the total between them.</summary>
     public int AdjustButtonRow => AdjustKindRow + 1;
 
-    /// <summary>The row with the Reset button and the three totals.</summary>
-    public int AdjustResetRow => AdjustButtonRow + 1;
+    /// <summary>The row with the Reset button and the three totals, one row below the buttons so they stand apart.</summary>
+    public int AdjustResetRow => AdjustButtonRow + 2;
 
     public int HintsTop => AdjustResetRow + 2;
 
