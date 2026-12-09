@@ -240,4 +240,39 @@ public sealed class SessionTests
 
         Assert.True(session.KeepPalette);
     }
+
+    [Fact]
+    public void ResetTiles_AfterOtherTiles_GivesBuiltInTilesBack()
+    {
+        var session = new Session();
+        session.UseTileset(new Tileset([new Tile("one", TileMask.Parse("###", "###", "###", "###", "###"))]));
+
+        session.ResetTiles();
+
+        Assert.Equal(16, session.Document.Tileset.Count);
+        Assert.Equal("empty", session.Document.Tileset[0].Name);
+    }
+
+    [Fact]
+    public void StartWith_Tileset_UsesItWithoutUndoStep()
+    {
+        var session = new Session();
+        var tiles = new Tileset([new Tile("dot", TileMask.Parse("...", ".#.", "...", "...", "..."))]);
+
+        session.StartWith(tiles);
+
+        Assert.Same(tiles, session.Document.Tileset);
+        Assert.False(session.Undo());
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void UseTileset_TooFewTilesForCells_ThrowsAndAddsNoUndoStep()
+    {
+        var session = new Session();
+        session.Document[0, 0] = new TileCell(5, 0, 0);
+
+        Assert.Throws<ArgumentException>(() => session.UseTileset(new Tileset([new Tile("one", TileMask.Parse("#"))])));
+        Assert.False(session.Undo());
+    }
 }

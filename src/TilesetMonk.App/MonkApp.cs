@@ -16,6 +16,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private int _viewY;
     private int? _editingTile;
     private ColorEditor? _colorEditor;
+    private readonly PaletteAdjuster _adjuster = new();
+    private string? _tilesetFile;
+    private Tileset? _savedTileset;
     private bool _showHelp;
     private bool _appearanceChanged = true;
     private (int Column, int Row)? _hover;
@@ -44,11 +47,13 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _session.AppearanceChanged += () => _appearanceChanged = true;
         canvas.CursorShape = CursorShape.Bar;
         _startFontSize = canvas.FontSize;
+        LoadSavedTileset();
         if (startFile is not null)
         {
             Execute($"open \"{startFile}\"");
         }
 
+        SaveTilesetIfChanged();
         Draw();
         while (true)
         {
@@ -67,13 +72,63 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 return;
             }
 
+            SaveTilesetIfChanged();
             Draw();
+        }
+    }
+
+    // The tileset in use comes back at the next start: it is read from the data folder here and saved when it changes.
+    private void LoadSavedTileset()
+    {
+        try
+        {
+            _tilesetFile = Path.Combine(DataFolder.Resolve(), DataFolder.TilesetFile);
+            if (File.Exists(_tilesetFile))
+            {
+                _session.StartWith(ProjectFile.LoadTileset(_tilesetFile));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Say($"The saved tileset could not be read ({ex.Message}); using the built-in tiles.", error: true);
+        }
+
+        _savedTileset = _session.Document.Tileset;
+    }
+
+    // Saved when the tileset object changes (tilesets are immutable, so a new object is a change), but not in the middle of a
+    // tile-editor stroke. The write is safe (SafeFile), so a crash never leaves a half file. If saving fails, it stops trying.
+    private void SaveTilesetIfChanged()
+    {
+        var tileset = _session.Document.Tileset;
+        if (_tilesetFile is null || _stroke != Stroke.None || (ReferenceEquals(tileset, _savedTileset) && File.Exists(_tilesetFile)))
+        {
+            return;
+        }
+
+        try
+        {
+            ProjectFile.SaveTileset(tileset, _tilesetFile);
+            _savedTileset = tileset;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"The tileset could not be saved to the data folder ({ex.Message}).", error: true);
+            _tilesetFile = null;
         }
     }
 
     /// <returns>False when the app should end.</returns>
     private bool Handle(InputEvent input)
     {
+        // A row of clicks on the palette buttons is one change; anything else the user does ends it.
+        if (input is KeyEvent or TextEvent or PasteEvent
+            || (input is MouseEvent { Action: MouseAction.Press } press && Layout.AdjustButtonAt(press.Column, press.Row) is null
+                && Layout.AdjustKindAt(press.Column, press.Row) is null))
+        {
+            _adjuster.End();
+        }
+
         switch (input)
         {
             case KeyEvent key:
@@ -367,6 +422,19 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void PressInPanel(MouseEvent mouse, ScreenLayout layout)
     {
+        if (layout.AdjustKindAt(mouse.Column, mouse.Row) is { } kind)
+        {
+            _adjuster.Choose(kind);
+            return;
+        }
+
+        if (layout.AdjustButtonAt(mouse.Column, mouse.Row) is { } direction)
+        {
+            _adjuster.Step(_session, direction);
+            Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe()} (one undo step).");
+            return;
+        }
+
         if (layout.TileAt(mouse.Column, mouse.Row) is { } tile)
         {
             _session.Brush = _session.Brush with { Tile = tile };

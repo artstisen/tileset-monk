@@ -60,4 +60,33 @@ public sealed class ScreenLayoutTests
         Assert.Equal((2, 4), grid.PixelAt(grid.Right - 1, grid.Bottom - 1));
         Assert.Null(grid.PixelAt(grid.Right, grid.Top));
     }
+
+    [Fact]
+    public void AdjustKindAt_Labels_FindTheirKind()
+    {
+        foreach (var kind in new[] { AdjustKind.Saturation, AdjustKind.Hue, AdjustKind.Lightness })
+        {
+            var (column, width) = _layout.AdjustKindCell(kind);
+
+            Assert.Equal(kind, _layout.AdjustKindAt(column, _layout.AdjustKindRow));
+            Assert.Equal(kind, _layout.AdjustKindAt(column + width - 1, _layout.AdjustKindRow));
+        }
+    }
+
+    [Fact]
+    public void AdjustButtonAt_Buttons_GiveDirection()
+    {
+        Assert.Equal(-1, _layout.AdjustButtonAt(_layout.AdjustMinusColumn + 2, _layout.AdjustButtonRow));
+        Assert.Equal(1, _layout.AdjustButtonAt(_layout.AdjustPlusColumn + 2, _layout.AdjustButtonRow));
+        Assert.Null(_layout.AdjustButtonAt(_layout.AdjustMinusColumn + 7, _layout.AdjustButtonRow));
+        Assert.Null(_layout.AdjustButtonAt(_layout.AdjustMinusColumn, _layout.AdjustKindRow));
+    }
+
+    [Fact]
+    public void AdjustRows_SitBetweenOutlineAndHints()
+    {
+        Assert.True(_layout.AdjustHeadingRow > _layout.OutlineRow);
+        Assert.True(_layout.HintsTop > _layout.AdjustButtonRow);
+        Assert.True(_layout.AdjustPlusColumn + 5 <= _layout.Panel.Right);
+    }
 }

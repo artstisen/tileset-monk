@@ -13,11 +13,14 @@ internal sealed partial class MonkApp
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
         "  colors from <file>          take the palette of another picture or project, and keep it",
         "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
-        "                              points of lightness (saturation -20, hue 10, lightness 5)",
+        "                              points of lightness (saturation -20, hue 10, lightness 5);",
+        "                              or click Sat, Hue or Light in the panel, then - and +",
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
         "Tiles",
         "  tiles <folder|file.tiles> [pattern]   load a tileset (pattern default *.png)",
+        "  tiles reset                 go back to the built-in tiles",
+        "  The tileset in use is saved in the data folder next to the program, and comes back at the next start.",
         "  savetiles <file.tiles>      save the tileset",
         "  edit [n]                    edit a tile (right-click a tile); Esc or 'done' to finish",
         "  newtile [name]              add an empty tile and edit it",
@@ -118,6 +121,11 @@ internal sealed partial class MonkApp
                 break;
             case "export":
                 Export(parsed);
+                break;
+            case "tiles" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):
+                session.ResetTiles();
+                DocumentReplaced();
+                Say($"Built-in tiles back ({session.Document.Tileset.Count}); they are the saved tileset now. {Describe()}");
                 break;
             case "tiles":
                 // A last word with * or ? is the pattern; everything before it is the folder or file, spaces included.

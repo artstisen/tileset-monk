@@ -163,9 +163,31 @@ public sealed class Session
     /// Loads a tileset from a <c>.tiles</c> file or a folder of tile pictures. With a source picture, the picture is converted again;
     /// without one, the cells keep their tile numbers.
     /// </summary>
-    public void LoadTiles(string path, string pattern)
+    public void LoadTiles(string path, string pattern) =>
+        UseTileset(Directory.Exists(path) ? TileImages.ReadFolder(path, pattern) : ProjectFile.LoadTileset(path));
+
+    /// <summary>Goes back to the built-in tiles (see <see cref="UseTileset"/>).</summary>
+    public void ResetTiles() => UseTileset(BuiltInTiles.Create());
+
+    /// <summary>
+    /// Starts with a tileset (the one saved from the last run), before anything is done: no undo step, and the document is not
+    /// changed for saving.
+    /// </summary>
+    public void StartWith(Tileset tileset)
     {
-        var tileset = Directory.Exists(path) ? TileImages.ReadFolder(path, pattern) : ProjectFile.LoadTileset(path);
+        ArgumentNullException.ThrowIfNull(tileset);
+        Document = new TileDocument(tileset, Document.Palette, Document.Columns, Document.Rows);
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Uses another tileset. With a source picture, the picture is converted again; without one, the cells keep their tile
+    /// numbers (which the new tileset must have).
+    /// </summary>
+    public void UseTileset(Tileset tileset)
+    {
+        ArgumentNullException.ThrowIfNull(tileset);
         if (SourceImage is not null)
         {
             var image = ImageFile.Load(SourceImage);
@@ -173,6 +195,8 @@ public sealed class Session
             return;
         }
 
+        // Checked on a copy first, so a tileset with too few tiles leaves no empty undo step.
+        _ = new TileDocument(tileset, Document.Palette, Document.Columns, Document.Rows, Document.Cells);
         Checkpoint();
         Document.Tileset = tileset;
         ClampBrush();
@@ -314,11 +338,25 @@ public sealed class Session
     /// <param name="lightness">The change of lightness in percent points (10 is a clear step).</param>
     /// <param name="saturation">The change of saturation in percent (-20 is a fifth less, -100 gray).</param>
     /// <param name="hue">The turn of the hue in degrees.</param>
-    public void AdjustPalette(double lightness, double saturation, double hue)
+    public void AdjustPalette(double lightness, double saturation, double hue) =>
+        AdjustPaletteFrom(Document.Palette, lightness, saturation, hue, checkpoint: true);
+
+    /// <summary>
+    /// Sets the palette to <paramref name="from"/> changed by the given amounts. A row of clicks on the sidebar's buttons passes
+    /// the palette from before the first click and the total so far, so the colors are computed once from it (no rounding builds
+    /// up, and going back to 0 gives the colors back exactly), and only the first click is an undo step.
+    /// </summary>
+    public void AdjustPaletteFrom(Palette from, double lightness, double saturation, double hue, bool checkpoint)
     {
-        Checkpoint();
-        Document.Palette = Document.Palette.Map(c => ColorMath.Adjust(c, lightness / 100, saturation, hue));
+        ArgumentNullException.ThrowIfNull(from);
+        if (checkpoint)
+        {
+            Checkpoint();
+        }
+
+        Document.Palette = from.Map(c => ColorMath.Adjust(c, lightness / 100, saturation, hue));
         KeepPalette = true;
+        IsDirty = true;
         AppearanceChanged?.Invoke();
     }
 

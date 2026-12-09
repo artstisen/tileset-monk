@@ -261,6 +261,18 @@ internal sealed partial class MonkApp
                 : "Outline off",
             outline.Visible ? text : dim);
 
+        canvas.Write(x0, layout.AdjustHeadingRow, "Adjust palette", heading);
+        foreach (var (kind, label) in (ReadOnlySpan<(AdjustKind, string)>)[(AdjustKind.Saturation, "Sat"), (AdjustKind.Hue, "Hue"), (AdjustKind.Lightness, "Light")])
+        {
+            var (column, _) = layout.AdjustKindCell(kind);
+            canvas.Write(column, layout.AdjustKindRow, label, kind == _adjuster.Kind ? new CellStyle(UiColors.Black, UiColors.Accent) : text);
+        }
+
+        var button = new CellStyle(UiColors.White, UiColors.Bar);
+        canvas.Write(layout.AdjustMinusColumn, layout.AdjustButtonRow, "  -  ", button);
+        canvas.Write(layout.AdjustMinusColumn + 6, layout.AdjustButtonRow, _adjuster.Describe(), text);
+        canvas.Write(layout.AdjustPlusColumn, layout.AdjustButtonRow, "  +  ", button);
+
         for (var i = 0; i < _hints.Length; i++)
         {
             canvas.Write(x0, layout.HintsTop + i, _hints[i], dim);

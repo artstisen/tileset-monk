@@ -42,7 +42,54 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int OutlineRow => BrushRow + 2;
 
-    public int HintsTop => OutlineRow + 2;
+    public int AdjustHeadingRow => OutlineRow + 2;
+
+    /// <summary>The row with Sat, Hue and Light, which choose what the buttons below change.</summary>
+    public int AdjustKindRow => AdjustHeadingRow + 1;
+
+    /// <summary>The row with the - and + buttons and the total between them.</summary>
+    public int AdjustButtonRow => AdjustKindRow + 1;
+
+    public int HintsTop => AdjustButtonRow + 2;
+
+    /// <summary>The first column and width of each kind's label in <see cref="AdjustKindRow"/>.</summary>
+    public (int Column, int Width) AdjustKindCell(AdjustKind kind) => kind switch
+    {
+        AdjustKind.Saturation => (PanelLeft, 3),
+        AdjustKind.Hue => (PanelLeft + 5, 3),
+        _ => (PanelLeft + 10, 5),
+    };
+
+    /// <summary>The first column of the - button (5 wide) and of the + button.</summary>
+    public int AdjustMinusColumn => PanelLeft;
+
+    public int AdjustPlusColumn => PanelLeft + 14;
+
+    public AdjustKind? AdjustKindAt(int column, int row)
+    {
+        if (row != AdjustKindRow)
+        {
+            return null;
+        }
+
+        foreach (var kind in (ReadOnlySpan<AdjustKind>)[AdjustKind.Saturation, AdjustKind.Hue, AdjustKind.Lightness])
+        {
+            var (start, width) = AdjustKindCell(kind);
+            if (column >= start && column < start + width)
+            {
+                return kind;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>-1 for the - button, 1 for the + button, or null.</summary>
+    public int? AdjustButtonAt(int column, int row) =>
+        row != AdjustButtonRow ? null
+        : column >= AdjustMinusColumn && column < AdjustMinusColumn + 5 ? -1
+        : column >= AdjustPlusColumn && column < AdjustPlusColumn + 5 ? 1
+        : null;
 
     /// <summary>The cell of a tile's glyph in the panel; its brackets are one cell to each side.</summary>
     public (int Column, int Row) TileCell(int tile) => (PanelLeft + ((tile % TilesPerRow) * 3) + 1, TilesTop + ((tile / TilesPerRow) * 2));

@@ -1,0 +1,51 @@
+namespace TilesetMonk.App;
+
+/// <summary>
+/// Where Tileset Monk keeps its own files between runs (the tileset in use): a <c>data</c> folder next to the program, so the data
+/// goes with the program folder. Only when the program folder cannot be written to (a program installed for all users) is it
+/// "TilesetMonk/data" in the user's application data. The folder is made at the first start.
+/// </summary>
+public static class DataFolder
+{
+    /// <summary>The file the tileset in use is saved to, in the data folder.</summary>
+    public const string TilesetFile = "tileset.tiles";
+
+    /// <summary>The data folder for this program.</summary>
+    public static string Resolve() => Resolve(
+        AppContext.BaseDirectory,
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TilesetMonk", "data"));
+
+    /// <summary>The <c>data</c> folder in <paramref name="programFolder"/> if it can be written to; otherwise <paramref name="fallback"/>.</summary>
+    /// <exception cref="IOException">Neither folder can be made.</exception>
+    public static string Resolve(string programFolder, string fallback)
+    {
+        var data = Path.Combine(programFolder, "data");
+        if (IsWritable(data))
+        {
+            return data;
+        }
+
+        Directory.CreateDirectory(fallback);
+        return fallback;
+    }
+
+    // Writing a small file that deletes itself is the only sure test: folder permissions alone do not tell (read-only media,
+    // Program Files under UAC, a full disk).
+    private static bool IsWritable(string folder)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var probe = Path.Combine(folder, $".write-test-{Guid.NewGuid():N}");
+            using (new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose))
+            {
+            }
+
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+}
