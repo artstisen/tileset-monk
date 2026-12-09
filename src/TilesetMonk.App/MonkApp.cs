@@ -23,6 +23,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private Confirmation? _confirm;
     private string? _answerText;
     private string? _tilesetFile;
+    private string? _historyFile;
     private Tileset? _savedTileset;
     private bool _showHelp;
     private bool _appearanceChanged = true;
@@ -55,7 +56,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _session.AppearanceChanged += () => _appearanceChanged = true;
         canvas.CursorShape = CursorShape.Bar;
         _startFontSize = canvas.FontSize;
-        LoadSavedTileset();
+        LoadDataFolder();
         if (startFile is not null)
         {
             Execute($"open \"{startFile}\"");
@@ -120,12 +121,25 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         Say(question);
     }
 
-    // The tileset in use comes back at the next start: it is read from the data folder here and saved when it changes.
-    private void LoadSavedTileset()
+    // The tileset in use and the last commands come back at the next start: they are read from the data folder here, and saved
+    // when they change.
+    private void LoadDataFolder()
     {
+        string folder;
         try
         {
-            _tilesetFile = Path.Combine(DataFolder.Resolve(), DataFolder.TilesetFile);
+            folder = DataFolder.Resolve();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"The data folder could not be made ({ex.Message}); using the built-in tiles.", error: true);
+            _savedTileset = _session.Document.Tileset;
+            return;
+        }
+
+        try
+        {
+            _tilesetFile = Path.Combine(folder, DataFolder.TilesetFile);
             if (File.Exists(_tilesetFile))
             {
                 _session.StartWith(ProjectFile.LoadTileset(_tilesetFile));
@@ -137,6 +151,35 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
 
         _savedTileset = _session.Document.Tileset;
+
+        try
+        {
+            _historyFile = Path.Combine(folder, CommandHistory.FileName);
+            _commandLine.Restore(CommandHistory.Read(_historyFile));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"The saved commands could not be read ({ex.Message}).", error: true);
+        }
+    }
+
+    // Saved after each command, so the commands typed are kept whenever the program stops. If saving fails, it stops trying.
+    private void SaveHistory()
+    {
+        if (_historyFile is null)
+        {
+            return;
+        }
+
+        try
+        {
+            CommandHistory.Write(_historyFile, _commandLine.History);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"The commands could not be saved to the data folder ({ex.Message}).", error: true);
+            _historyFile = null;
+        }
     }
 
     // Saved when the tileset object changes (tilesets are immutable, so a new object is a change), but not in the middle of a
@@ -257,7 +300,15 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         switch (key.Key)
         {
             case Key.Enter:
-                return Execute(_commandLine.Submit());
+                {
+                    var line = _commandLine.Submit();
+                    if (line.Length > 0)
+                    {
+                        SaveHistory();
+                    }
+
+                    return Execute(line);
+                }
             case Key.Escape:
                 if (_showHelp)
                 {

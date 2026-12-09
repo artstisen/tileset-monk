@@ -43,7 +43,22 @@ public sealed class CommandLine
 
     public void End() => Caret = Text.Length;
 
+    /// <summary>The submitted lines, oldest first.</summary>
+    public IReadOnlyList<string> History => _history;
+
     public void Clear() => Set(string.Empty);
+
+    /// <summary>Puts lines saved earlier (oldest first) in the history, before any line submitted since.</summary>
+    public void Restore(IEnumerable<string> lines)
+    {
+        _history.InsertRange(0, lines.Where(line => line.Length > 0));
+        if (_history.Count > MaxHistory)
+        {
+            _history.RemoveRange(0, _history.Count - MaxHistory);
+        }
+
+        _historyIndex = _history.Count;
+    }
 
     /// <summary>Shows the previous line from the history.</summary>
     public void Previous()

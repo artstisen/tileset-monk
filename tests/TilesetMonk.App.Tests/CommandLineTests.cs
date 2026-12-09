@@ -45,4 +45,22 @@ public sealed class CommandLineTests
         Assert.Equal("first", oldest);
         Assert.Equal(string.Empty, line.Text);
     }
+
+    [Fact]
+    public void Restore_SavedLines_ComeBeforeNewOnesInHistory()
+    {
+        var line = new CommandLine();
+        line.Insert("new");
+        line.Submit();
+
+        line.Restore(["old 1", "old 2"]);
+        line.Previous();
+        var newest = line.Text;
+        line.Previous();
+        var before = line.Text;
+
+        Assert.Equal(["old 1", "old 2", "new"], line.History);
+        Assert.Equal("new", newest);
+        Assert.Equal("old 2", before);
+    }
 }

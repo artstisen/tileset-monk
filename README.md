@@ -40,7 +40,8 @@ File names may contain spaces without quotes (`open C:\Pictures\my city.png`, `e
 the home folder. Decimal numbers take a point or a comma (`outline width 0.2` or `0,2`).
 
 The tileset in use is saved in a `data` folder next to the program (or in your application data, when the program folder cannot
-be written to) and comes back at the next start.
+be written to) and comes back at the next start. So do the last 25 commands typed (`history.txt` there): Up and Down recall
+them.
 
 The color editor shows the color, the color chosen so far, and variations around it: hue to the left and right, lighter and
 darker up and down, and a row from less to more saturated. Click a variation (or use the arrow keys and PageUp/PageDown) to go
