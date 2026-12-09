@@ -443,20 +443,27 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
+        void Resample()
+        {
+            _session.Resample(columns);
+            _gridColumns = null;
+            DocumentReplaced();
+            Say($"Grid {_session.Document.Columns} x {_session.Document.Rows}. Ctrl+Z brings the earlier grid back.");
+        }
+
+        // Only unsaved changes can be lost: a saved document can be opened again, and a picture just converted is converted
+        // again the same way.
+        if (!_session.HasUnsavedEdits)
+        {
+            RunSafely(Resample);
+            return;
+        }
+
         var rows = _session.RowsForColumns(columns);
         var question = _session.SourceImage is not null
-            ? $"Resample to {columns} x {rows}? The picture is converted again, losing any custom changes. y/n"
-            : $"Scale the drawing to {columns} x {rows}? Cells are repeated or left out to fit. y/n";
-        Ask(
-            question,
-            () =>
-            {
-                _session.Resample(columns);
-                _gridColumns = null;
-                DocumentReplaced();
-                Say($"Grid {_session.Document.Columns} x {_session.Document.Rows}. Ctrl+Z brings the earlier grid back.");
-            },
-            "Grid not changed.");
+            ? $"Resample to {columns} x {rows}? The picture is converted again, losing any unsaved changes. y/n"
+            : $"Scale the drawing to {columns} x {rows}? Cells are repeated or left out to fit, losing any unsaved changes. y/n";
+        Ask(question, Resample, "Grid not changed.");
     }
 
     private void OpenColorEditor(int index)

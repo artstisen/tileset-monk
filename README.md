@@ -20,7 +20,7 @@ Type commands in the line at the bottom (F1 shows them all):
 |---|---|
 | `open <file>` | Open a project (`.tmonk`) or convert a picture |
 | `tiles <folder\|file.tiles> [pattern]` | Load a tileset, such as `tiles test-data tile-example*.png` |
-| `grid <columns> [rows\|auto]`, `colors <n>` | Grid size and palette size; the picture is converted again. In the panel, Grid: - and + choose a size (Shift+click halves or doubles), and Resample asks y/n before converting again, which replaces cells changed by hand (a drawing without a picture is scaled instead) |
+| `grid <columns> [rows\|auto]`, `colors <n>` | Grid size and palette size; the picture is converted again. In the panel, Grid: - and + choose a size (Shift+click halves or doubles), and Resample converts again (a drawing without a picture is scaled instead). When there are unsaved changes, which converting again would lose, Resample asks y/n first |
 | `edit [n]`, `newtile [name]` | Edit a tile's pixels (or right-click a tile in the panel) |
 | `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
 | `swap` | Swap the brush's foreground and background colors; also the `/` button by the palette |

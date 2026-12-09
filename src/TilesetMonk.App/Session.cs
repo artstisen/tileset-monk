@@ -20,6 +20,9 @@ public sealed class Session(Random? random = null)
     // The size of the source picture, from the last conversion; unknown for a project until it is converted again.
     private (int Width, int Height)? _sourceSize;
 
+    // True from a conversion until the next change; see HasUnsavedEdits.
+    private bool _freshConversion;
+
     public TileDocument Document { get; private set; } = new(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
 
     public Brush Brush { get; set; } = new(1, 1, 0, BrushMode.All);
@@ -47,7 +50,25 @@ public sealed class Session(Random? random = null)
     /// </summary>
     public bool SampledPalette { get; set; }
 
-    public bool IsDirty { get; private set; }
+    /// <summary>True when the document has changed since it was opened or saved (the * by the name).</summary>
+    public bool IsDirty
+    {
+        get;
+        private set
+        {
+            field = value;
+            if (value)
+            {
+                _freshConversion = false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// True when the document has unsaved changes that converting again would lose. A picture just converted (opened, or
+    /// converted again) has none until something is changed after it: converting it again gives the same cells back.
+    /// </summary>
+    public bool HasUnsavedEdits => IsDirty && !_freshConversion;
 
     /// <summary>
     /// True to paint each cell with a random tile from the tiles that have set pixels (empty tiles are skipped), to fill an area.
@@ -134,6 +155,7 @@ public sealed class Session(Random? random = null)
         Replace(Convert(image));
         SourceImage = full;
         ProjectPath = null;
+        _freshConversion = true;
     }
 
     /// <summary>Converts the source picture again (after a change of grid, colors or tiles).</summary>
@@ -145,6 +167,7 @@ public sealed class Session(Random? random = null)
         }
 
         Replace(Convert(ImageFile.Load(SourceImage)));
+        _freshConversion = true;
     }
 
     public void OpenProject(string path)

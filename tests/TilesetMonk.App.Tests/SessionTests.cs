@@ -467,4 +467,74 @@ public sealed class SessionTests
         Assert.Equal((2, 1), (session.Document.Columns, session.Document.Rows));
         Assert.Equal(new TileCell(6, 1, 0), session.Document[1, 0]);
     }
+
+    [Fact]
+    public void HasUnsavedEdits_PictureJustConverted_IsFalseUntilPainted()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "flat.png");
+            ImageFile.SavePng(new RgbImage(30, 20, 0x405060), picture);
+            var session = new Session { Columns = 6, Brush = new Brush(3, 1, 0, BrushMode.All) };
+            session.OpenPicture(picture);
+            var afterOpen = session.HasUnsavedEdits;
+            session.Resample(8);
+            var afterResample = session.HasUnsavedEdits;
+
+            session.Paint(0, 0, checkpoint: true);
+
+            Assert.False(afterOpen);
+            Assert.False(afterResample);
+            Assert.True(session.IsDirty);
+            Assert.True(session.HasUnsavedEdits);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void HasUnsavedEdits_EditedThenSaved_IsFalse()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var session = new Session { Brush = new Brush(3, 1, 0, BrushMode.All) };
+            session.Paint(0, 0, checkpoint: true);
+            var beforeSave = session.HasUnsavedEdits;
+
+            session.SaveProject(Path.Combine(folder, "drawing.tmonk"));
+
+            Assert.True(beforeSave);
+            Assert.False(session.HasUnsavedEdits);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void HasUnsavedEdits_UndoAfterConversion_IsTrue()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "flat.png");
+            ImageFile.SavePng(new RgbImage(30, 20, 0x405060), picture);
+            var session = new Session { Columns = 6, Brush = new Brush(3, 1, 0, BrushMode.All) };
+            session.Paint(0, 0, checkpoint: true);
+            session.OpenPicture(picture);
+
+            session.Undo();
+
+            Assert.True(session.HasUnsavedEdits);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }
