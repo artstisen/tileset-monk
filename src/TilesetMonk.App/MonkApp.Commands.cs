@@ -29,6 +29,7 @@ internal sealed partial class MonkApp
         "  newtile [name]              add an empty tile and edit it",
         "Brush and colors",
         "  tile <n>, fg <n>, bg <n>    choose the brush (or click the panel: left fg, right bg)",
+        "  swap                        swap the brush's fg and bg colors (also / by the palette)",
         "  random on|off               paint random tiles (not empty ones) to fill an area; also Random in the panel",
         "  brush all|tile|colors       what painting changes",
         "  color <n> [#rrggbb]         change a palette color; without a color, open the color editor",
@@ -217,6 +218,11 @@ internal sealed partial class MonkApp
                 break;
             case "empty":
                 RecolorEmpty(args);
+                break;
+            case "swap":
+                // Only the brush changes; the palette colors stay where they are.
+                session.Brush = session.Brush with { Foreground = session.Brush.Background, Background = session.Brush.Foreground };
+                Say(string.Create(CultureInfo.InvariantCulture, $"Brush colors swapped: fg {session.Brush.Foreground}, bg {session.Brush.Background}."));
                 break;
             case "random":
                 _session.RandomTiles = Arg(args, 0, "random on|off").ToLowerInvariant() switch

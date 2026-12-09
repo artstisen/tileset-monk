@@ -23,6 +23,7 @@ Type commands in the line at the bottom (F1 shows them all):
 | `grid <columns> [rows\|auto]`, `colors <n>` | Grid size and palette size; the picture is converted again. In the panel, Grid: - and + choose a size (Shift+click halves or doubles), and Resample asks y/n before converting again, which replaces cells changed by hand (a drawing without a picture is scaled instead) |
 | `edit [n]`, `newtile [name]` | Edit a tile's pixels (or right-click a tile in the panel) |
 | `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
+| `swap` | Swap the brush's foreground and background colors; also the `/` button by the palette |
 | `random on\|off` | Paint a random tile in each cell, never an empty one, to fill an area; also the Random button under the tiles |
 | `color <n> [#rrggbb]` | Change a palette color everywhere it is used; without a color, or with Ctrl+click on a color in the panel, open the color editor |
 | `colors from <file>` | Take the palette of another picture or project, and keep it: the tiles stay as they are, and each cell gets the nearest new colors (`colors <n>` goes back to fitting a palette to the picture) |

@@ -39,6 +39,14 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int PaletteHeaderRow => RandomRow + 2;
 
+    /// <summary>
+    /// The "/" button that swaps the brush's foreground and background: 3 wide at the end of the palette heading, after even the
+    /// longest heading ("Palette (240, sampled)").
+    /// </summary>
+    public int SwapColorsColumn => PanelLeft + 22;
+
+    public bool IsSwapColors(int column, int row) => row == PaletteHeaderRow && column >= SwapColorsColumn && column < SwapColorsColumn + 3;
+
     public bool IsRandomToggle(int column, int row) => row == RandomRow && column >= PanelLeft && column < PanelLeft + 8;
 
     public int SwatchesTop => PaletteHeaderRow + 1;

@@ -132,4 +132,14 @@ public sealed class ScreenLayoutTests
         Assert.True(_layout.GridResampleColumn + 10 <= _layout.Panel.Right);
         Assert.True(_layout.HintsTop > _layout.GridControlRow);
     }
+
+    [Fact]
+    public void SwapColors_ButtonSitsAtEndOfPaletteHeading()
+    {
+        Assert.True(_layout.IsSwapColors(_layout.SwapColorsColumn + 1, _layout.PaletteHeaderRow));
+        Assert.False(_layout.IsSwapColors(_layout.SwapColorsColumn - 1, _layout.PaletteHeaderRow));
+        Assert.False(_layout.IsSwapColors(_layout.SwapColorsColumn + 1, _layout.SwatchesTop));
+        Assert.True(_layout.SwapColorsColumn >= _layout.PanelLeft + "Palette (240, sampled)".Length);
+        Assert.Equal(_layout.Panel.Right, _layout.SwapColorsColumn + 3);
+    }
 }

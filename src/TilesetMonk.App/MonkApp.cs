@@ -531,6 +531,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
+        if (layout.IsSwapColors(mouse.Column, mouse.Row))
+        {
+            Execute("swap");
+            return;
+        }
+
         if (layout.GridButtonAt(mouse.Column, mouse.Row) is { } gridStep)
         {
             // About 10% a click, at least one column; Shift halves or doubles.
