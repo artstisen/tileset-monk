@@ -3,8 +3,8 @@ namespace TilesetMonk;
 /// <summary>
 /// A thin line in one color along the inside edge of each tile's shape (its set pixels), for the whole document. Where set pixels
 /// touch, there is no line between them; holes in a shape are outlined too. Each tile is outlined separately, so shapes in
-/// neighbouring cells get a line where they meet. A cell whose two colors are the same gets no outline, because the shape
-/// cannot be seen. Immutable.
+/// neighbouring cells get a line where they meet. A cell whose two colors are the same is outlined too, so the outline shows
+/// the shape there; a tile with no set pixels has no outline. Immutable.
 /// </summary>
 public sealed record TileOutline
 {

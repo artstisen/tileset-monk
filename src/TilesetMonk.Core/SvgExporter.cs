@@ -175,7 +175,7 @@ public static class SvgExporter
     }
 
     // All outlines in one group with the color set once: other tools can change the color of every outline in one place.
-    // A cell in one color shows no shape, so it gets no outline.
+    // A cell in one color is outlined too (the outline then shows the shape); a tile with no set pixels has nothing to outline.
     private static void WriteOutlines(TextWriter writer, TileDocument document, bool stones)
     {
         var color = ColorMath.ToHex(document.Outline.Color);
@@ -185,7 +185,7 @@ public static class SvgExporter
             for (var column = 0; column < document.Columns; column++)
             {
                 var cell = document[column, row];
-                if (document.Tileset[cell.Tile].Mask.SetCount > 0 && document.Palette[cell.Foreground] != document.Palette[cell.Background])
+                if (document.Tileset[cell.Tile].Mask.SetCount > 0)
                 {
                     writer.WriteLine(Invariant(
                         $"""<use href="#t{cell.Tile}o" x="{column * document.Tileset.Width}" y="{row * document.Tileset.Height}"/>"""));

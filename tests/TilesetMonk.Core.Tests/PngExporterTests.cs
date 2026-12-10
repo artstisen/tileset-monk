@@ -53,4 +53,18 @@ public sealed class PngExporterTests
         // Pixel 1,0 is clear: no outline inside it.
         Assert.Equal(0x101010u, image[12, 4]);
     }
+
+    [Fact]
+    public void Render_OutlineOnCellInOneColor_StillOutlinesShape()
+    {
+        var document = TestData.SampleDocument();
+        document[0, 0] = new TileCell(0, 0, 0);
+        document.Outline = new TileOutline { Visible = true, Color = 0x000002, Width = 0.25 };
+
+        var image = PngExporter.Render(document, new ExportOptions { PixelSize = 8 });
+
+        // Tile 0 (checker): set pixel 0,0 gets its edge outlined, though the cell is in one color.
+        Assert.Equal(0x000002u, image[0, 0]);
+        Assert.Equal(0x101010u, image[4, 4]);
+    }
 }

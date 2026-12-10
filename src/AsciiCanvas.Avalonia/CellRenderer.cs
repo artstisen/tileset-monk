@@ -57,7 +57,7 @@ internal sealed class CellRenderer(
             if (TryGetGlyph(rune, out var bitmap))
             {
                 DrawBitmap(bitmap, rect, brush);
-                if (glyphOutline is { } outline && foreground != background)
+                if (glyphOutline is { } outline)
                 {
                     DrawOutline(bitmap, rect, outline);
                 }

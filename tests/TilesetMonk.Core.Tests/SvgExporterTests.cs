@@ -64,7 +64,7 @@ public sealed class SvgExporterTests
     }
 
     [Fact]
-    public void SvgWrite_OutlineOnCellInOneColor_LeavesItOut()
+    public void SvgWrite_OutlineOnCellInOneColor_StillOutlinesIt()
     {
         var document = TestData.SampleDocument();
         document[0, 0] = new TileCell(0, 2, 2);
@@ -72,7 +72,7 @@ public sealed class SvgExporterTests
 
         var svg = ToSvg(document, new ExportOptions());
 
-        Assert.DoesNotContain("""<use href="#t0o" x="0" y="0"/>""", svg, StringComparison.Ordinal);
+        Assert.Contains("""<use href="#t0o" x="0" y="0"/>""", svg, StringComparison.Ordinal);
     }
 
     [Fact]

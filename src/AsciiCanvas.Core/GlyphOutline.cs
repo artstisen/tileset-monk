@@ -3,7 +3,7 @@ namespace AsciiCanvas;
 /// <summary>
 /// A line along the inside edge of the shape of every custom glyph (<see cref="CellCanvas.GlyphOutline"/>): where a set pixel
 /// meets a clear pixel or the edge of the cell. Set pixels that touch have no line between them, and holes are outlined too.
-/// Cells whose foreground and background look the same get no outline, because the shape cannot be seen.
+/// Cells whose foreground and background are the same are outlined too, so the outline shows the shape there.
 /// </summary>
 public readonly record struct GlyphOutline
 {

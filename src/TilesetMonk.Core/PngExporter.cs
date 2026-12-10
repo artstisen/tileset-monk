@@ -203,7 +203,7 @@ public static class PngExporter
             {
                 var cell = document[column, row];
                 var mask = tileset[cell.Tile].Mask;
-                if (mask.SetCount == 0 || document.Palette[cell.Foreground] == document.Palette[cell.Background])
+                if (mask.SetCount == 0)
                 {
                     continue;
                 }
