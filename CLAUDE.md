@@ -8,21 +8,25 @@
 ## Project context
 
 - **What it is:** a proof of concept that turns pictures into tile art. You define a small tileset (12-24 one-bit tiles of 3 x 5 pixels), convert a picture into a grid of tiles with two palette colors each, adjust tiles and colors by hand, and export SVG or PNG.
-- **Type:** class library (`TilesetMonk.Core`), desktop app (`TilesetMonk.App`, built on AsciiCanvas) and tests.
+- **Type:** class library (`TilesetMonk.Core`), desktop app (`TilesetMonk.App`), the AsciiCanvas libraries it is drawn with (`AsciiCanvas.Core`, `AsciiCanvas.Avalonia`) and tests.
 - **Target:** net10.0 / C# 14, Windows and Linux.
-- **Architecture:** `Core` has no UI dependency. The app shows a document on an AsciiCanvas `CellCanvas`: tile i is the custom glyph U+E000 + i (`CellCanvas.SetGlyph`) and the document palette goes into the canvas palette (`CellCanvas.Palette`, 256 entries). AsciiCanvas is referenced as a project from the sibling folder `../_ASCII-CANVAS` (not a package yet), so both folders must sit side by side.
+- **Architecture:** `Core` has no UI dependency. The app shows a document on an AsciiCanvas `CellCanvas`: tile i is the custom glyph U+E000 + i (`CellCanvas.SetGlyph`) and the document palette goes into the canvas palette (`CellCanvas.Palette`, 256 entries). AsciiCanvas is part of this repository, changed for Tileset Monk; changes made here do not go back to the AsciiCanvas repository (see [docs/ASCIICANVAS.md](docs/ASCIICANVAS.md) and [AsciiCanvas](#asciicanvas) below).
 - **Database:** none
 
 ## Solution layout
 
 ```
 src/
+  AsciiCanvas.Core/        cells, canvas, drawing, input events, text terminal (from AsciiCanvas, changed here)
+  AsciiCanvas.Avalonia/    CanvasView control, CanvasApp host, embedded fonts (from AsciiCanvas, changed here)
   TilesetMonk.Core/        tiles, palette fitting, converter, project files, SVG/PNG export
   TilesetMonk.App/         the window: Session (state, undo), MonkApp (input, commands, drawing), ScreenLayout (geometry)
 tests/
+  AsciiCanvas.Core.Tests/  xUnit v3; the canvas core
   TilesetMonk.Core.Tests/  xUnit v3; uses the pictures in test-data/
   TilesetMonk.App.Tests/   command line, session (paint, undo, pick), screen geometry
 test-data/                 example tiles (tile-example1..8.png) and pictures (mosaic.png, a screenshot)
+docs/ASCIICANVAS.md        where the canvas came from and how it differs from AsciiCanvas
 out/                       conversion output from manual runs (git-ignored)
 ```
 
@@ -41,8 +45,8 @@ dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNIN
 
 ## Project conventions and overrides
 
-- Build settings copy AsciiCanvas: `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `AnalysisLevel` latest-recommended, the same `.editorconfig`. Fix the code instead of lowering a severity.
-- **SkiaSharp** decodes and encodes pictures and draws PNG exports. Its version matches what Avalonia uses in AsciiCanvas (one native library in the app); bump both together. `SkiaSharp.NativeAssets.Linux` is referenced for Linux. ImageSharp is not used (license).
+- Build settings for every project, the canvas too: `TreatWarningsAsErrors`, `EnforceCodeStyleInBuild`, `AnalysisLevel` latest-recommended, the same `.editorconfig`. Fix the code instead of lowering a severity.
+- **SkiaSharp** decodes and encodes pictures and draws PNG exports. Its version matches what Avalonia uses (one native library in the app); bump SkiaSharp and Avalonia together in `Directory.Packages.props`. `SkiaSharp.NativeAssets.Linux` is referenced for Linux. ImageSharp is not used (license).
 - **Colors are 0xRRGGBB `uint`s**, compared with `ColorMath.Distance` (squared RGB weighted 2:4:3). Averaging is done in sRGB, not linear light, which is good enough for a proof of concept.
 - **Documents are indexed**: a `TileCell` holds a tile index and two palette indexes, as an AsciiCanvas cell does, so the app can map one to the other directly. Palettes hold at most 256 colors, tilesets at most 256 tiles.
 - **Model types are immutable** (`TileMask`, `Tile`, `Tileset`, `Palette`; edits return copies); `TileDocument` is mutable and not thread-safe.
@@ -89,6 +93,21 @@ The kit is general purpose. For Tileset Monk:
 - **Known app limits**: no prompt for unsaved changes on close; tiles cannot be deleted or reordered; zoom applies to the whole screen, not only the picture; cells are about 0.55 wide to 1 high, so 3 x 5 tiles look slightly tall on screen (exports are exact).
 - **The icon is drawn by `tools/icon.py`** (Python with Pillow, as Beeline's icon): a pixel monk on 32 pixels, with a simpler drawing on 16 for the smallest sizes, on Beeline's dark square in its colors. It writes `src/TilesetMonk.App/Assets/`: `TilesetMonk.ico` (the program file, Windows), `TilesetMonk.png` (embedded; the window icon on every system, given to `CanvasAppOptions.Icon`) and `TilesetMonk.svg`. Change the script and run it again; do not edit the files by hand.
 - **Speed** (Release, 160 x 54 cells, 32 colors, 8 tiles): about 0.1 s to convert a 2544 x 1437 picture.
+
+## AsciiCanvas
+
+The canvas in `src/AsciiCanvas.*` follows the rules of this repository (`AGENTS.md`, the coding kit, the safe-write test). What
+the canvas needs beyond them:
+
+- **Only for Tileset Monk**: change the canvas when Tileset Monk needs it, and note in [docs/ASCIICANVAS.md](docs/ASCIICANVAS.md) how it differs from AsciiCanvas. Keep the namespaces `AsciiCanvas` and `AsciiCanvas.Avalonia`.
+- **`CellCanvas` is thread-safe** (one lock; the back buffer is published by `Present()`); `CellGrid` is not. Drawing without `Present()` is never shown. Custom glyphs, the palette and the glyph outline are published with the frame (`FrameInfo`), so a frame never disagrees with them.
+- **Every `Present()` repaints the whole grid**: the cost depends on the grid size, not on how much changed. Custom glyphs and outlines are drawn as rectangles, cell by cell; plain text is drawn as glyph runs. Measure in Release before and after changing `CellRenderer`, `RenderResources` or `CanvasView.Render`.
+- **Expected failures are not exceptions**: drawing outside the grid is clipped. Exceptions are for bad arguments.
+- **No `Console` in the libraries**; `CancellationToken` parameters are named `cancellationToken`, and library awaits use `ConfigureAwait(false)`. `AsciiCanvas.Core` is `IsAotCompatible`.
+- **Fonts**: Cascadia Mono (default) and JetBrains Mono are embedded and reached through `CanvasFonts` by family name; a wrong name crashes at the first render. Do not change the font files, and keep the OFL texts and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) with them.
+- **The window runs on an STA thread on Windows** (`CanvasApp.Run`), which the clipboard needs; the Avalonia `Application` is made on that thread.
+- **The `Key` enum members are not documented one by one** (CS1591 is suppressed for that enum only): the names are the keys.
+- **ReSharper**: each canvas project has a `*.csproj.DotSettings` that hides the kinds of findings that come from ReSharper seeing only this solution (public API Tileset Monk does not use, record members no one reads here, default values stated on purpose, and closures in the tests). Fix anything else.
 
 ## Publishing safety
 

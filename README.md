@@ -2,7 +2,8 @@
 
 A proof of concept for turning pictures into tile art. Define a small tileset of one-bit tiles (3 x 5 pixels), let the converter
 pick a palette and the best tile and two colors for every cell, touch up the result by hand, and export it as SVG or PNG.
-Runs on Windows and Linux (.NET 10), drawn on [AsciiCanvas](../_ASCII-CANVAS), which must sit in the sibling folder.
+Runs on Windows and Linux (.NET 10). The window is drawn with AsciiCanvas, which is part of this repository, changed for
+Tileset Monk ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md); licenses in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
 ```powershell
 dotnet run --project src/TilesetMonk.App -- test-data/mosaic.png

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>Avalonia control and window host that display an AsciiCanvas cell grid, with two embedded monospaced fonts (Cascadia Mono and JetBrains Mono).</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The fonts (SIL OFL 1.1, see THIRD-PARTY-NOTICES.md) are embedded so every platform renders the same. The icon is the
+         default window icon, shown when a program gives none (Tileset Monk gives its own). -->
+    <AvaloniaResource Include="Assets\Fonts\**" />
+    <AvaloniaResource Include="Assets\Icons\AsciiCanvas.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AsciiCanvas.Core\AsciiCanvas.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+  </ItemGroup>
+
+</Project>
