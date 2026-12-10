@@ -729,4 +729,84 @@ public sealed class SessionTests
         Assert.Equal(2, copied);
         Assert.Equal(2, session.Library.Count);
     }
+
+    [Fact]
+    public void SetTile_InCopyOfTileset_LeavesCellsPaintedFromOriginal()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        session.Paint(0, 0, checkpoint: true);
+        session.CopyTileset();
+        var changed = _dots[0] with { Mask = _dots[0].Mask.With(0, 0, true) };
+
+        session.SetTile(0, changed);
+
+        Assert.Equal(changed, session.Tiles[0]);
+        Assert.Equal(_dots[0], session.Document.Tileset[session.Document[0, 0].Tile]);
+    }
+
+    [Fact]
+    public void Paint_SameTileFromCopy_AddsSeparateTileThatEditsInCopyChange()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        session.Paint(0, 0, checkpoint: true);
+        session.CopyTileset();
+        session.Paint(1, 0, checkpoint: true);
+        var changed = _dots[0] with { Mask = _dots[0].Mask.With(0, 0, true) };
+
+        session.SetTile(0, changed);
+
+        Assert.NotEqual(session.Document[0, 0].Tile, session.Document[1, 0].Tile);
+        Assert.Equal(_dots[0], session.Document.Tileset[session.Document[0, 0].Tile]);
+        Assert.Equal(changed, session.Document.Tileset[session.Document[1, 0].Tile]);
+    }
+
+    [Fact]
+    public void SetTile_InOriginalAfterCopyPainted_LeavesCellsPaintedFromCopy()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        session.CopyTileset();
+        session.Paint(0, 0, checkpoint: true);
+        session.SelectTileset(1);
+        session.Paint(1, 0, checkpoint: true);
+        var changed = _dots[0] with { Mask = _dots[0].Mask.With(0, 0, true) };
+
+        session.SetTile(0, changed);
+
+        Assert.Equal(_dots[0], session.Document.Tileset[session.Document[0, 0].Tile]);
+        Assert.Equal(changed, session.Document.Tileset[session.Document[1, 0].Tile]);
+    }
+
+    [Fact]
+    public void Undo_AfterPaintFromCopy_CopyEditsLeaveOriginalCells()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        session.Paint(0, 0, checkpoint: true);
+        session.CopyTileset();
+        session.Paint(1, 0, checkpoint: true);
+        session.Undo();
+        var changed = _dots[0] with { Mask = _dots[0].Mask.With(0, 0, true) };
+
+        session.SetTile(0, changed);
+
+        Assert.Equal(_dots[0], session.Document.Tileset[session.Document[0, 0].Tile]);
+    }
+
+    [Fact]
+    public void Pick_TilePaintedFromCopy_SelectsTheCopy()
+    {
+        var session = new Session { Brush = new Brush(1, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        session.CopyTileset();
+        session.Paint(0, 0, checkpoint: true);
+        session.SelectTileset(1);
+
+        session.Pick(0, 0);
+
+        Assert.Equal(2, session.Library.Selected);
+        Assert.Equal(1, session.Brush.Tile);
+    }
 }

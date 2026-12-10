@@ -53,4 +53,19 @@ public sealed class TilesetLibraryTests
         Assert.Same(_b, library.Sets[1]);
         Assert.Equal(1, library.Selected);
     }
+
+    [Fact]
+    public void Ids_AddReplaceAndRemove_KeepEachTilesetsId()
+    {
+        var library = new TilesetLibrary([_a]);
+        var first = library.CurrentId;
+
+        var added = library.Add(_a);
+        var replaced = added.ReplaceCurrent(_b);
+        var removed = replaced.Select(0).RemoveCurrent();
+
+        Assert.NotEqual(first, added.CurrentId);
+        Assert.Equal(added.Ids, replaced.Ids);
+        Assert.Equal([added.CurrentId], removed.Ids);
+    }
 }

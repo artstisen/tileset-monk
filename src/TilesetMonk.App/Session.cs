@@ -23,13 +23,18 @@ public sealed class Session(Random? random = null)
     // True from a conversion until the next change; see HasUnsavedEdits.
     private bool _freshConversion;
 
+    // The tileset (library id) that painted each document tile, by tile index; null, or past the end, for a tile no tileset has
+    // claimed yet (from a project file, or the starting tiles). Replaced, never changed in place, so undo steps can share it.
+    private Guid?[] _origins = [];
+
     public TileDocument Document { get; private set; } = new(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
 
     /// <summary>
     /// The tilesets to paint with, and the one selected (<see cref="Tiles"/>). The document keeps the tiles it uses in a tileset
     /// of its own (<see cref="TileDocument.Tileset"/>): painting with a tile it does not have yet adds the tile to it, so cells
-    /// painted from different tilesets keep their shapes. A document tile is the same as a library tile when both have the same
-    /// name and pixels.
+    /// painted from different tilesets keep their shapes. Each document tile belongs to the tileset that painted it: a tile with the
+    /// same name and pixels painted from another tileset (a copy, say) becomes another document tile, so editing a tile in one
+    /// tileset never changes cells painted from another.
     /// </summary>
     public TilesetLibrary Library { get; private set; } = new([BuiltInTiles.Create()]);
 
@@ -96,7 +101,7 @@ public sealed class Session(Random? random = null)
     /// </summary>
     public void Checkpoint(bool markDirty = true)
     {
-        _undo.Add(new Snapshot(Document.Clone(), Library.Sets));
+        _undo.Add(new Snapshot(Document.Clone(), Library, _origins));
         if (_undo.Count > MaxUndo)
         {
             _undo.RemoveAt(0);
@@ -131,7 +136,7 @@ public sealed class Session(Random? random = null)
         {
             // The brush's tile is a tile of the selected tileset; the cell gets the document's copy of it, made if needed.
             var tile = Tiles[brush.Tile];
-            var index = DocumentTileOf(tile);
+            var index = DocumentTileOf(tile, Library.CurrentId);
             if (index < 0)
             {
                 CheckCanAdd(tile);
@@ -159,13 +164,52 @@ public sealed class Session(Random? random = null)
             AppearanceChanged?.Invoke();
         }
 
+        if (brush.Mode != BrushMode.Colors)
+        {
+            Claim(brush.Tile, Library.CurrentId);
+        }
+
         Document[column, row] = painted;
         IsDirty = true;
         return true;
     }
 
-    /// <summary>The index of the document's copy of a tile (same name and pixels), or -1.</summary>
-    public int DocumentTileOf(Tile tile) => IndexIn(Document.Tileset, tile);
+    /// <summary>
+    /// The index of the document's copy of a tile (same name and pixels) that belongs to the tileset with id <paramref name="origin"/>,
+    /// or that no tileset has claimed yet; -1 if there is none.
+    /// </summary>
+    public int DocumentTileOf(Tile tile, Guid origin)
+    {
+        var tiles = Document.Tileset;
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            if (tiles[i] == tile && (OriginOf(i) ?? origin) == origin)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The id of the tileset that a document tile belongs to, or null when no tileset has claimed it yet.</summary>
+    public Guid? OriginOf(int documentTile) => documentTile < _origins.Length ? _origins[documentTile] : null;
+
+    private void Claim(int documentTile, Guid origin)
+    {
+        if (OriginOf(documentTile) == origin)
+        {
+            return;
+        }
+
+        var origins = new Guid?[Math.Max(_origins.Length, documentTile + 1)];
+        _origins.CopyTo(origins, 0);
+        origins[documentTile] = origin;
+        _origins = origins;
+    }
+
+    // Every tile of a document just converted with the tileset of that id belongs to it.
+    private void ClaimAll(Guid origin) => _origins = [.. Enumerable.Repeat<Guid?>(origin, Document.Tileset.Count)];
 
     private static int IndexIn(Tileset tiles, Tile tile)
     {
@@ -223,7 +267,10 @@ public sealed class Session(Random? random = null)
         var cell = Document[column, row];
         Brush = Brush with { Foreground = cell.Foreground, Background = cell.Background };
         var tile = Document.Tileset[cell.Tile];
-        foreach (var set in Enumerable.Range(0, Library.Count).OrderBy(i => i == Library.Selected ? 0 : 1))
+        var origin = OriginOf(cell.Tile);
+
+        // The tileset that painted the tile first, then the selected one, then the others.
+        foreach (var set in Enumerable.Range(0, Library.Count).OrderBy(i => Library.Ids[i] == origin ? 0 : i == Library.Selected ? 1 : 2))
         {
             var index = IndexIn(Library.Sets[set], tile);
             if (index >= 0)
@@ -246,6 +293,7 @@ public sealed class Session(Random? random = null)
         var full = Path.GetFullPath(path);
         var image = ImageFile.Load(full);
         Replace(Convert(image));
+        ClaimAll(Library.CurrentId);
         SourceImage = full;
         ProjectPath = null;
         _freshConversion = true;
@@ -260,6 +308,7 @@ public sealed class Session(Random? random = null)
         }
 
         Replace(Convert(ImageFile.Load(SourceImage)));
+        ClaimAll(Library.CurrentId);
         _freshConversion = true;
     }
 
@@ -273,6 +322,7 @@ public sealed class Session(Random? random = null)
         }
 
         Replace(project.Document);
+        _origins = [];
         _sourceSize = null;
         ProjectPath = full;
         SourceImage = project.SourceImage;
@@ -321,6 +371,7 @@ public sealed class Session(Random? random = null)
         ArgumentNullException.ThrowIfNull(library);
         Library = library;
         Document = new TileDocument(library.Current, Document.Palette, Document.Columns, Document.Rows);
+        _origins = [];
         ClampBrush();
         AppearanceChanged?.Invoke();
     }
@@ -339,6 +390,7 @@ public sealed class Session(Random? random = null)
             Checkpoint();
             Library = library;
             Document = converted;
+            ClaimAll(Library.CurrentId);
             _freshConversion = true;
         }
         else
@@ -387,8 +439,9 @@ public sealed class Session(Random? random = null)
     }
 
     /// <summary>
-    /// Replaces a tile of the selected tileset, and the document's copies of it, so cells painted with it change too. A tile-editor
-    /// stroke remembers the document once (<paramref name="checkpoint"/> on its first change).
+    /// Replaces a tile of the selected tileset, and the document's copy of it that this tileset painted (or that no tileset has
+    /// claimed yet), so cells painted with it change too; cells painted from other tilesets keep their shapes. A tile-editor stroke
+    /// remembers the document once (<paramref name="checkpoint"/> on its first change).
     /// </summary>
     public void SetTile(int index, Tile tile, bool checkpoint = true)
     {
@@ -400,10 +453,11 @@ public sealed class Session(Random? random = null)
         }
 
         Library = Library.ReplaceCurrent(Tiles.Replace(index, tile));
-        var copy = DocumentTileOf(old);
+        var copy = DocumentTileOf(old, Library.CurrentId);
         if (copy >= 0)
         {
             Document.Tileset = Document.Tileset.Replace(copy, tile);
+            Claim(copy, Library.CurrentId);
         }
 
         AppearanceChanged?.Invoke();
@@ -778,10 +832,11 @@ public sealed class Session(Random? random = null)
             return false;
         }
 
-        to.Add(new Snapshot(Document, Library.Sets));
+        to.Add(new Snapshot(Document, Library, _origins));
         var snapshot = from[^1];
         Document = snapshot.Document;
-        Library = new TilesetLibrary(snapshot.Sets, Library.Selected);
+        Library = snapshot.Library.Select(Library.Selected);
+        _origins = snapshot.Origins;
         from.RemoveAt(from.Count - 1);
         IsDirty = true;
         ClampBrush();
@@ -789,6 +844,6 @@ public sealed class Session(Random? random = null)
         return true;
     }
 
-    // The document and the tilesets as they were before a change.
-    private sealed record Snapshot(TileDocument Document, IReadOnlyList<Tileset> Sets);
+    // The document, the tilesets and the owners of the document's tiles as they were before a change.
+    private sealed record Snapshot(TileDocument Document, TilesetLibrary Library, Guid?[] Origins);
 }
