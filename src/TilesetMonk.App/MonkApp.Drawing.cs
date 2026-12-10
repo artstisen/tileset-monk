@@ -280,11 +280,23 @@ internal sealed partial class MonkApp
     private void DrawHelp(ScreenLayout layout)
     {
         var view = layout.View;
-        for (var i = 0; i < _helpLines.Length && i + 1 < view.Height; i++)
+        var rows = layout.HelpRows;
+        var last = Math.Max(0, _helpLines.Length - rows);
+        _helpTop = Math.Clamp(_helpTop, 0, last);
+        for (var i = 0; i < rows && _helpTop + i < _helpLines.Length; i++)
         {
-            var line = _helpLines[i];
+            var line = _helpLines[_helpTop + i];
             var heading = !line.StartsWith(' ');
             canvas.Write(view.X + 1, view.Y + 1 + i, line, new CellStyle(heading ? UiColors.Accent : UiColors.Text, UiColors.Panel));
+        }
+
+        // The buttons show only when the help is longer than the view; one that cannot scroll further is dimmed.
+        if (last > 0)
+        {
+            var button = new CellStyle(UiColors.White, UiColors.Bar);
+            var dimmed = new CellStyle(UiColors.Dim, UiColors.Bar);
+            canvas.Write(layout.HelpButtonColumn, view.Y + 1, " \u25B2 ", _helpTop > 0 ? button : dimmed);
+            canvas.Write(layout.HelpButtonColumn, view.Y + rows, " \u25BC ", _helpTop < last ? button : dimmed);
         }
     }
 

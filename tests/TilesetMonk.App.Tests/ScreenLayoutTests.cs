@@ -184,4 +184,18 @@ public sealed class ScreenLayoutTests
         Assert.Equal(0, _layout.PaletteButtonAt(_layout.TilesetAddColumn + 2, _layout.PaletteSetRow));
         Assert.Null(_layout.PaletteButtonAt(_layout.TilesetAddColumn, _layout.BrushRow));
     }
+
+    [Fact]
+    public void HelpButtonAt_FirstAndLastHelpRow_GivesUpAndDown()
+    {
+        var view = _layout.View;
+        var column = _layout.HelpButtonColumn;
+
+        Assert.Equal(view.Right - 4, column);
+        Assert.Equal(-1, _layout.HelpButtonAt(column, view.Y + 1));
+        Assert.Equal(1, _layout.HelpButtonAt(column + 2, view.Y + _layout.HelpRows));
+        Assert.Equal(view.Bottom - 1, view.Y + _layout.HelpRows);
+        Assert.Null(_layout.HelpButtonAt(column + 3, view.Y + 1));
+        Assert.Null(_layout.HelpButtonAt(column, view.Y + 2));
+    }
 }

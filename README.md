@@ -15,11 +15,12 @@ A tile with a shape always gets two colors that look different, so the shape sta
 empty tile if the tileset has one; without one, they show a tile's shape in two neighbouring colors.
 
 
-Type commands in the line at the bottom (F1 shows them all):
+Type commands in the line at the bottom (F1 shows them all; when the help is longer than the window, the wheel, PageUp/PageDown and the ▲ and ▼ buttons at the right scroll it):
 
 | Command | What it does |
 |---|---|
 | `open <file>` | Open a project (`.tmonk`) or convert a picture |
+| `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles |
 | `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles test-data tile-example*.png`; with a picture open, the picture is converted again with it |
 | `tileset next\|prev\|<n>` | Show another tileset to paint with; also < and > under the tiles, where the panel shows which one of how many (`2/10`) |
 | `tileset add`, `tileset delete` | Add a copy of the tileset shown (also + under the tiles), to change its tiles and keep the original; or delete the tileset shown |

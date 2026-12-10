@@ -66,6 +66,19 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public bool IsRandomToggle(int column, int row) => row == RandomRow && column >= PanelLeft && column < PanelLeft + 8;
 
+    /// <summary>Rows of help text the view shows, from the second row of the view down.</summary>
+    public int HelpRows => Math.Max(1, View.Height - 1);
+
+    /// <summary>First column of the help's scroll buttons: up at the first help row, down at the last.</summary>
+    public int HelpButtonColumn => Math.Max(View.X, View.Right - 4);
+
+    /// <summary>-1 for the help's up button, 1 for the down button, or null.</summary>
+    public int? HelpButtonAt(int column, int row) =>
+        column < HelpButtonColumn || column >= HelpButtonColumn + 3 ? null
+        : row == View.Y + 1 ? -1
+        : row == View.Y + HelpRows ? 1
+        : null;
+
     public int SwatchesTop => PaletteHeaderRow + 1;
 
     public int PaletteSetRow => SwatchesTop + RowsFor(ColorCount, SwatchesPerRow);

@@ -8,7 +8,7 @@ internal sealed partial class MonkApp
     [
         "Pictures and projects",
         "  open <file>                 a project (.tmonk) or a picture to convert",
-        "  convert                     convert the picture again",
+        "  convert, render             convert the picture again, with the tileset shown",
         "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing); or Grid in the panel:",
         "                              - and + choose a size (Shift: half or double), Resample asks y/n",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
@@ -26,7 +26,7 @@ internal sealed partial class MonkApp
         "  tileset next|prev|<n>       show another tileset to paint with (also < and > in the panel)",
         "  tileset add                 add a copy of the tileset shown, to change (also + in the panel)",
         "  tileset delete              delete the tileset shown; the drawing keeps the tiles it uses",
-        "  The tileset in use is saved in the data folder next to the program, and comes back at the next start.",
+        "  The tilesets are saved in the data folder next to the program, and come back at the next start.",
         "  savetiles <file.tiles>      save the tileset shown",
         "  edit [n]                    edit a tile (right-click a tile); Esc or 'done' to finish",
         "  newtile [name]              add an empty tile and edit it",
@@ -57,8 +57,10 @@ internal sealed partial class MonkApp
         "  zoom in|out|reset|<size>    bigger or smaller cells (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0)",
         "  quit",
         "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
-        "Mouse: left paints, Alt+left erases, right picks tile and colors, middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways).",
+        "Mouse: left paints, Alt+left erases, right picks tile and colors;",
+        "  middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways).",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
+        "  In this help, the wheel, PageUp/PageDown and the arrow buttons at the right scroll it.",
     ];
 
     /// <returns>False when the app should end.</returns>
@@ -107,6 +109,7 @@ internal sealed partial class MonkApp
                 return false;
             case "help" or "?":
                 _showHelp = true;
+                _helpTop = 0;
                 break;
             case "open":
                 var file = PathArgument(parsed, 0, null, "open <file>");
@@ -124,7 +127,7 @@ internal sealed partial class MonkApp
                 DocumentReplaced();
                 Say($"{Path.GetFileName(file)}: {Describe()}");
                 break;
-            case "convert":
+            case "convert" or "render":
                 session.Reconvert();
                 DocumentReplaced();
                 Say($"Converted: {Describe()}");

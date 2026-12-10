@@ -32,6 +32,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private string? _palettesFolder;
     private PaletteLibrary? _savedPalettes;
     private bool _showHelp;
+    private int _helpTop;
     private bool _appearanceChanged = true;
     private (int Column, int Row)? _hover;
     private string _message = "Type 'help' or press F1. Start with: open <picture>";
@@ -379,6 +380,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 break;
             case Key.F1:
                 _showHelp = !_showHelp;
+                _helpTop = 0;
                 break;
             case Key.Back:
                 _commandLine.Backspace();
@@ -404,6 +406,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             case Key.Down:
                 _commandLine.Next();
                 break;
+            case Key.PageUp when _showHelp:
+                _helpTop -= Math.Max(1, Layout.HelpRows - 2);
+                break;
+            case Key.PageDown when _showHelp:
+                _helpTop += Math.Max(1, Layout.HelpRows - 2);
+                break;
             case Key.PageUp:
                 ScrollBy(0, -Math.Max(1, Layout.View.Height - 2));
                 break;
@@ -427,6 +435,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             case MouseAction.Wheel when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
                 Execute(mouse.WheelDelta > 0 ? "zoom in" : "zoom out");
+                break;
+            case MouseAction.Wheel when _showHelp:
+                _helpTop -= Math.Sign(mouse.WheelDelta) * 3;
+                break;
+            case MouseAction.Press when _showHelp && _helpLines.Length > layout.HelpRows && layout.HelpButtonAt(mouse.Column, mouse.Row) is { } direction:
+                _helpTop += direction * Math.Max(1, layout.HelpRows / 2);
                 break;
             case MouseAction.Wheel when inView && _editingTile is null:
                 var step = -Math.Sign(mouse.WheelDelta) * 3;
