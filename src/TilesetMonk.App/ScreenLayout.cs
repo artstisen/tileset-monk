@@ -68,7 +68,16 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int SwatchesTop => PaletteHeaderRow + 1;
 
-    public int BrushRow => SwatchesTop + RowsFor(ColorCount, SwatchesPerRow) + 1;
+    public int PaletteSetRow => SwatchesTop + RowsFor(ColorCount, SwatchesPerRow);
+
+    public int? PaletteButtonAt(int column, int row) =>
+        row != PaletteSetRow ? null
+        : column >= TilesetPreviousColumn && column < TilesetPreviousColumn + 3 ? -1
+        : column >= TilesetNextColumn && column < TilesetNextColumn + 3 ? 1
+        : column >= TilesetAddColumn && column < TilesetAddColumn + 3 ? 0
+        : null;
+
+    public int BrushRow => PaletteSetRow + 2;
 
     public int AdjustHeadingRow => BrushRow + 3;
 

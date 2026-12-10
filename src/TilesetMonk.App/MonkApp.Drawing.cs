@@ -28,8 +28,6 @@ internal sealed partial class MonkApp
             _appearanceChanged = false;
         }
 
-        // While a color is edited, the picture shows the color chosen so far, and the editor's swatches use the slots after the
-        // document's colors. Building the palette each frame is cheap (256 entries).
         // A palette grown too large for the editor's colors (a color added while it is open) closes the editor.
         if (_colorEditor is { } open && document.Palette.Count + EditorColorCount(open.Target) > Session.MaxColors)
         {
@@ -37,14 +35,7 @@ internal sealed partial class MonkApp
         }
 
         var editor = _colorEditor;
-        canvas.Palette = editor?.Target switch
-        {
-            null => CanvasMapping.PaletteFor(document.Palette, document.Outline.Color),
-            ColorEditorTarget.PaletteColor =>
-                CanvasMapping.PaletteFor(document.Palette.With(editor.Index, editor.Current), document.Outline.Color, editor.Colors()),
-            ColorEditorTarget.Outline => CanvasMapping.PaletteFor(document.Palette, editor.Current, editor.Colors()),
-            _ => CanvasMapping.PaletteFor(document.Palette, document.Outline.Color, [.. editor.Colors(), editor.Current]),
-        };
+        canvas.Palette = BuildCanvasPalette(document, editor);
 
         // While the outline color is edited, the outline is shown in it, also when the outline is off.
         var showOutline = document.Outline.Visible || editor is { Target: ColorEditorTarget.Outline };
@@ -109,7 +100,7 @@ internal sealed partial class MonkApp
         // While the canvas color is edited, the empty cells in it are shown in the color chosen so far, in the slot after the
         // editor's swatches.
         var canvasEdit = _colorEditor is { Target: ColorEditorTarget.Canvas } editor ? editor.Original : (uint?)null;
-        var preview = CellColor.FromIndex((byte)(document.Palette.Count + ColorEditor.ColorCount));
+        var preview = CellColor.FromIndex((byte)(_editorFirst + ColorEditor.ColorCount));
         var canvasStyle = new CellStyle(preview, preview);
         for (var row = 0; row < view.Height; row++)
         {
@@ -158,7 +149,7 @@ internal sealed partial class MonkApp
         var brush = _session.Brush;
         var left = grid.Right + 3;
         canvas.Write(left, grid.Top, "Preview", new CellStyle(UiColors.Dim, UiColors.Panel));
-        var style = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
+        var style = new CellStyle(SlotOf(brush.Foreground), SlotOf(brush.Background));
         for (var y = 0; y < 6; y++)
         {
             for (var x = 0; x < 12; x++)
@@ -171,14 +162,69 @@ internal sealed partial class MonkApp
         canvas.Write(left, grid.Top + 9, "Esc or 'done' to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
     }
 
+    // The canvas palette: the document's colors, then the colors of the panel's palette that no cell was painted with yet, then
+    // the color editor's swatches. While a color is edited, the picture shows the color chosen so far. Building it each frame is
+    // cheap (256 entries). Sets _colorSlots (the canvas slot of each panel color) and _editorFirst.
+    private ColorPalette BuildCanvasPalette(TileDocument document, ColorEditor? editor)
+    {
+        var colors = _session.Colors;
+        var documentColors = document.Palette;
+        var room = Session.MaxColors - documentColors.Count - (editor is null ? 0 : EditorColorCount(editor.Target));
+        List<uint> extra = [];
+        _colorSlots = new int[colors.Count];
+        for (var i = 0; i < colors.Count; i++)
+        {
+            if (_session.DocumentColorOf(i) is { } slot)
+            {
+                _colorSlots[i] = slot;
+            }
+            else if (extra.Count < room)
+            {
+                _colorSlots[i] = documentColors.Count + extra.Count;
+                extra.Add(colors[i]);
+            }
+            else
+            {
+                // No slot left: the nearest color shows it (the panel only; painting uses the real color).
+                _colorSlots[i] = documentColors.Nearest(colors[i]);
+            }
+        }
+
+        _editorFirst = documentColors.Count + extra.Count;
+        var outline = document.Outline.Color;
+        switch (editor?.Target)
+        {
+            case null:
+                return CanvasMapping.PaletteFor(documentColors, outline, [.. extra]);
+            case ColorEditorTarget.PaletteColor:
+                foreach (var painted in _session.DocumentColorsOf(editor.Index))
+                {
+                    documentColors = documentColors.With(painted, editor.Current);
+                }
+
+                if (_colorSlots[editor.Index] >= document.Palette.Count)
+                {
+                    extra[_colorSlots[editor.Index] - document.Palette.Count] = editor.Current;
+                }
+
+                return CanvasMapping.PaletteFor(documentColors, outline, [.. extra, .. editor.Colors()]);
+            case ColorEditorTarget.Outline:
+                return CanvasMapping.PaletteFor(documentColors, editor.Current, [.. extra, .. editor.Colors()]);
+            default:
+                return CanvasMapping.PaletteFor(documentColors, outline, [.. extra, .. editor.Colors(), editor.Current]);
+        }
+    }
+
+    private CellColor SlotOf(int paletteColor) => CellColor.FromIndex((byte)_colorSlots[paletteColor]);
+
     private void DrawColorEditor(ScreenLayout layout, ColorEditor editor)
     {
-        var palette = _session.Document.Palette;
+        var palette = _session.Colors;
         var place = ColorEditorLayout.For(layout.View, palette.Count);
         var text = UiColors.Normal;
         var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
         var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
-        var first = palette.Count;
+        var first = _editorFirst;
         CellColor Slot(int slot) => CellColor.FromIndex((byte)(first + slot));
 
         using var clip = canvas.PushClip(layout.View);
@@ -198,7 +244,7 @@ internal sealed partial class MonkApp
         for (var i = 0; i < palette.Count; i++)
         {
             var (column, row) = place.PaletteSwatch(i);
-            canvas.Write(column, row, "  ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)i)));
+            canvas.Write(column, row, "  ", new CellStyle(UiColors.Text, SlotOf(i)));
         }
 
         canvas.Write(place.Left, place.GridTop - 1, "Hue left/right, lighter up", dim);
@@ -294,20 +340,41 @@ internal sealed partial class MonkApp
         canvas.Write(x0 + 9, layout.RandomRow, _session.RandomTiles ? "on: no empty" : "off", _session.RandomTiles ? text : dim);
 
         canvas.Write(layout.SwapColorsColumn, layout.PaletteHeaderRow, " / ", new CellStyle(UiColors.White, UiColors.Bar));
-        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({document.Palette.Count}{(_session.KeepPalette ? _session.SampledPalette ? ", sampled" : ", edited" : string.Empty)})"), heading);
-        for (var i = 0; i < document.Palette.Count; i++)
+        // The heading says which palette is shown: the picture palette (as picked from the picture, sampled from another one, or
+        // edited by hand), or a saved one.
+        var palettes = _session.Palettes;
+        var colors = _session.Colors;
+        var paletteKind = !palettes.PictureSelected ? "saved"
+            : !_session.KeepPalette ? "picture"
+            : _session.SampledPalette ? "sampled" : "edited";
+        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({colors.Count}, {paletteKind})"), heading);
+        for (var i = 0; i < colors.Count; i++)
         {
             var (column, row) = layout.SwatchCell(i);
-            var ink = ColorMath.Distance(document.Palette[i], 0) > ColorMath.Distance(document.Palette[i], 0xFFFFFF) ? UiColors.Black : UiColors.White;
             var label = (i == brush.Foreground ? "F" : " ") + (i == brush.Background ? "B" : " ");
-            canvas.Write(column, row, label, new CellStyle(ink, CellColor.FromIndex((byte)i)));
+            canvas.Write(column, row, label, new CellStyle(InkFor(colors[i]), SlotOf(i)));
         }
+
+        // The palettes: < and > step through them, + adds a copy of the one shown.
+        canvas.Write(layout.TilesetPreviousColumn, layout.PaletteSetRow, " < ", button);
+        canvas.Write(
+            layout.TilesetPreviousColumn + 4,
+            layout.PaletteSetRow,
+            string.Create(CultureInfo.InvariantCulture, $"{palettes.Selected + 1}/{palettes.Count}"),
+            text);
+        canvas.Write(layout.TilesetNextColumn, layout.PaletteSetRow, " > ", button);
+        canvas.Write(
+            layout.TilesetAddColumn,
+            layout.PaletteSetRow,
+            " + ",
+            palettes.Count < PaletteLibrary.MaxSets ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
+        canvas.Write(layout.TilesetAddColumn + 4, layout.PaletteSetRow, "sets", dim);
 
         var brushText = string.Create(
             CultureInfo.InvariantCulture,
-            $"fg {brush.Foreground} {ColorMath.ToHex(document.Palette[brush.Foreground])}  bg {brush.Background}");
+            $"fg {brush.Foreground} {ColorMath.ToHex(colors[brush.Foreground])}  bg {brush.Background}");
         canvas.Write(x0, layout.BrushRow, "Brush ", text);
-        var brushStyle = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
+        var brushStyle = new CellStyle(SlotOf(brush.Foreground), SlotOf(brush.Background));
         for (var i = 0; i < 3; i++)
         {
             canvas.SetCell(x0 + 6 + i, layout.BrushRow, CanvasMapping.PanelRuneFor(brush.Tile), brushStyle);
@@ -364,7 +431,7 @@ internal sealed partial class MonkApp
         if (canvasColor is { } color)
         {
             var slot = _colorEditor is { Target: ColorEditorTarget.Canvas }
-                ? document.Palette.Count + ColorEditor.ColorCount
+                ? _editorFirst + ColorEditor.ColorCount
                 : document.Palette.Colors.ToList().IndexOf(color);
             canvas.Write(x0, layout.CanvasControlRow, "   ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)slot)));
             canvas.Write(x0 + 4, layout.CanvasControlRow, "empty cells", dim);

@@ -17,6 +17,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private int _viewY;
     private int? _editingTile;
     private ColorEditor? _colorEditor;
+
+    // Set by each Draw: the canvas slot of each color of the panel's palette, and the first slot of the color editor's swatches.
+    private int[] _colorSlots = [];
+    private int _editorFirst;
     private readonly PaletteAdjuster _adjuster = new();
     private bool _outlineRow;
     private int? _gridColumns;
@@ -25,6 +29,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private string? _tilesetsFolder;
     private string? _historyFile;
     private TilesetLibrary? _savedLibrary;
+    private string? _palettesFolder;
+    private PaletteLibrary? _savedPalettes;
     private bool _showHelp;
     private bool _appearanceChanged = true;
     private (int Column, int Row)? _hover;
@@ -51,7 +57,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     }
 
     private ScreenLayout Layout =>
-        new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Document.Palette.Count);
+        new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Colors.Count);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -65,6 +71,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
 
         SaveTilesetsIfChanged();
+        SavePalettesIfChanged();
         Draw();
         while (true)
         {
@@ -84,6 +91,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             }
 
             SaveTilesetsIfChanged();
+            SavePalettesIfChanged();
             Draw();
         }
     }
@@ -160,6 +168,23 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         try
         {
+            var palettesFolder = Path.Combine(folder, PaletteStore.FolderName);
+            var palettes = PaletteStore.Load(palettesFolder);
+            _savedPalettes = palettes;
+            if (palettes is not null)
+            {
+                _session.StartWith(palettes);
+            }
+
+            _palettesFolder = palettesFolder;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            Say($"The saved palettes could not be read ({ex.Message}); using the built-in palette, which is not saved.", error: true);
+        }
+
+        try
+        {
             _historyFile = Path.Combine(folder, CommandHistory.FileName);
             _commandLine.Restore(CommandHistory.Read(_historyFile));
         }
@@ -208,6 +233,27 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             Say($"The tilesets could not be saved to the data folder ({ex.Message}).", error: true);
             _tilesetsFolder = null;
+        }
+    }
+
+    // Saved as the tilesets are: when the library object changes, only the palettes that changed, never the picture palette.
+    private void SavePalettesIfChanged()
+    {
+        var palettes = _session.Palettes;
+        if (_palettesFolder is null || _stroke != Stroke.None || ReferenceEquals(palettes, _savedPalettes))
+        {
+            return;
+        }
+
+        try
+        {
+            PaletteStore.Save(_palettesFolder, palettes, _savedPalettes);
+            _savedPalettes = palettes;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Say($"The palettes could not be saved to the data folder ({ex.Message}).", error: true);
+            _palettesFolder = null;
         }
     }
 
@@ -477,11 +523,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private void OpenColorEditor(ColorEditorTarget target, int index = 0)
     {
         var document = _session.Document;
-        var palette = document.Palette;
         var needed = EditorColorCount(target);
-        if (palette.Count + needed > Session.MaxColors)
+        if (document.Palette.Count + needed > Session.MaxColors)
         {
-            Say($"The color editor needs {needed} free colors; the palette has {palette.Count} of {Session.MaxColors}.", error: true);
+            Say($"The color editor needs {needed} free colors; the drawing uses {document.Palette.Count} of {Session.MaxColors}.", error: true);
             return;
         }
 
@@ -489,7 +534,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         switch (target)
         {
             case ColorEditorTarget.PaletteColor:
-                original = palette[index];
+                original = _session.Colors[index];
                 break;
             case ColorEditorTarget.Outline:
                 original = document.Outline.Color;
@@ -561,7 +606,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return false;
         }
 
-        var palette = _session.Document.Palette;
+        var palette = _session.Colors;
         var place = ColorEditorLayout.For(layout.View, palette.Count);
         if (!place.Box.Contains(mouse.Column, mouse.Row))
         {
@@ -654,6 +699,17 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             _adjuster.Step(_session, direction);
             Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe(_adjuster.Kind)}; Reset goes back to the original.");
+            return;
+        }
+
+        if (layout.PaletteButtonAt(mouse.Column, mouse.Row) is { } paletteButton)
+        {
+            Execute(paletteButton switch
+            {
+                -1 => "palette prev",
+                1 => "palette next",
+                _ => "palette add",
+            });
             return;
         }
 

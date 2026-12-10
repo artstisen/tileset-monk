@@ -57,7 +57,7 @@ public sealed class PaletteAdjusterTests
     public void Reset_AfterChanges_GivesOriginalBackAsOneUndoStep()
     {
         var session = new Session();
-        var original = session.Document.Palette;
+        var original = session.Colors;
         var adjuster = new PaletteAdjuster();
         adjuster.Step(session, -1);
         adjuster.Choose(AdjustKind.Lightness);
@@ -65,7 +65,7 @@ public sealed class PaletteAdjusterTests
         var adjusted = session.Document.Palette.Colors.ToArray();
 
         var reset = adjuster.Reset(session);
-        var afterReset = session.Document.Palette;
+        var afterReset = session.Colors;
         session.Undo();
         adjuster.Refresh(session);
 

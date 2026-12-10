@@ -23,14 +23,16 @@ Type commands in the line at the bottom (F1 shows them all):
 | `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles test-data tile-example*.png`; with a picture open, the picture is converted again with it |
 | `tileset next\|prev\|<n>` | Show another tileset to paint with; also < and > under the tiles, where the panel shows which one of how many (`2/10`) |
 | `tileset add`, `tileset delete` | Add a copy of the tileset shown (also + under the tiles), to change its tiles and keep the original; or delete the tileset shown |
+| `palette next\|prev\|<n>` | Show another palette to paint with; also < and > under the palette, where the panel shows which one of how many |
+| `palette add`, `palette delete` | Add a copy of the palette shown (also + under the palette), to change its colors and keep the original; or delete the palette shown |
 | `grid <columns> [rows\|auto]`, `colors <n>` | Grid size and palette size; the picture is converted again. In the panel, Grid: - and + choose a size (Shift+click halves or doubles), and Resample converts again (a drawing without a picture is scaled instead). When there are unsaved changes, which converting again would lose, Resample asks y/n first |
 | `edit [n]`, `newtile [name]` | Edit a tile's pixels (or right-click a tile in the panel) |
 | `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
 | `swap` | Swap the brush's foreground and background colors; also the `/` button by the palette |
 | `random on\|off` | Paint a random tile in each cell, never an empty one, to fill an area; also the Random button under the tiles |
-| `color <n> [#rrggbb]` | Change a palette color everywhere it is used; without a color, or with Ctrl+click on a color in the panel, open the color editor |
-| `colors from <file>` | Take the palette of another picture or project, and keep it: the tiles stay as they are, and each cell gets the nearest new colors (`colors <n>` goes back to fitting a palette to the picture) |
-| `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +. The three totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
+| `color <n> [#rrggbb]` | Change a color of the palette shown, in the cells painted with it; without a color, or with Ctrl+click on a color in the panel, open the color editor |
+| `colors from <file>` | Take the palette of another picture or project as the picture palette, and keep it: the tiles stay as they are, and the cells painted from the picture palette or the palette shown get the nearest new colors (`colors <n>` goes back to fitting a palette to the picture) |
+| `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette shown, and the cells painted with it: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +. The three totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
 | `tiles reset` | Add the built-in tiles as a tileset |
 | `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
 | `canvas [color]` | The canvas color: the color most empty cells show, such as the background of a drawing. Gives those cells another color, a palette number or `#rrggbb`; without a color, or with the color button under "Canvas" in the panel, open the color editor |
@@ -47,7 +49,12 @@ A drawing can use tiles from several tilesets: painting with a tile from the til
 painted earlier keep their tiles when you show another tileset. Changing a tile in the tile editor changes it in the tileset
 and in the cells painted with it. Converting a picture uses the tileset shown.
 
-The tilesets are saved in a `data` folder next to the program (or in your application data, when the program folder cannot be
+Palettes work the same way. Painting with a color of the palette shown adds it to the drawing, and changing a palette's colors
+(the color editor, Sat, Hue and Light) changes the cells painted from that palette, never cells painted from another one. So
+to try other colors without changing what is drawn, add a copy with + under the palette and change the copy. Converting a
+picture or opening a project gives the picture palette, which the next conversion replaces; copy it with + to keep it.
+
+The tilesets and palettes (but not the picture palette) are saved in a `data` folder next to the program (or in your application data, when the program folder cannot be
 written to) and come back at the next start. So do the last 25 commands typed (`history.txt` there): Up and Down recall them.
 
 The color editor shows the color, the color chosen so far, the palette, and variations around the chosen color: hue to the

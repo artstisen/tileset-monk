@@ -189,7 +189,7 @@ public sealed class SessionTests
     }
 
     [Fact]
-    public void AdjustPalette_Saturation_ChangesEveryColorKeepsPaletteAndUndoes()
+    public void AdjustPalette_SavedPalette_ChangesEveryColorAndUndoesButKeepsNoConversionPalette()
     {
         var session = new Session();
         var before = session.Document.Palette.Colors.ToArray();
@@ -200,7 +200,7 @@ public sealed class SessionTests
         session.Undo();
 
         Assert.All(gray, c => Assert.InRange(ColorMath.ToOklch(c).C, 0, 0.002));
-        Assert.True(kept);
+        Assert.False(kept);
         Assert.Equal(before, session.Document.Palette.Colors);
     }
 
@@ -222,8 +222,10 @@ public sealed class SessionTests
             var taken = session.UsePaletteFrom(picture);
 
             Assert.Equal(2, taken);
-            Assert.Equal([0x101010u, 0xF0F0F0u], session.Document.Palette.Colors);
-            Assert.Equal(new TileCell(1, 1, 0), session.Document[0, 0]);
+            Assert.True(session.Palettes.PictureSelected);
+            Assert.Equal([0x101010u, 0xF0F0F0u], session.Colors.Colors);
+            var cell = session.Document[0, 0];
+            Assert.Equal((0xF0F0F0u, 0x101010u), (session.Document.Palette[cell.Foreground], session.Document.Palette[cell.Background]));
             Assert.True(session.KeepPalette);
         }
         finally
@@ -233,13 +235,14 @@ public sealed class SessionTests
     }
 
     [Fact]
-    public void SetColor_Any_KeepsPalette()
+    public void SetColor_SavedPalette_ChangesDrawingButKeepsNoConversionPalette()
     {
         var session = new Session();
 
         session.SetColor(3, 0x112233);
 
-        Assert.True(session.KeepPalette);
+        Assert.Equal(0x112233u, session.Document.Palette[3]);
+        Assert.False(session.KeepPalette);
     }
 
     [Fact]
@@ -306,7 +309,8 @@ public sealed class SessionTests
             session.UsePaletteFrom(other);
 
             Assert.Equal(tiles, session.Document.Cells.ToArray().Select(c => c.Tile));
-            Assert.Equal([0x101010u, 0xF0F0F0u], session.Document.Palette.Colors);
+            Assert.Equal([0x101010u, 0xF0F0F0u], session.Colors.Colors);
+            Assert.All(session.Document.Cells.ToArray(), c => Assert.Contains(session.Document.Palette[c.Background], session.Colors.Colors));
         }
         finally
         {
@@ -344,7 +348,9 @@ public sealed class SessionTests
 
             session.UsePaletteFrom(picture);
 
-            Assert.Equal(new TileCell(7, 1, 0), session.Document[0, 0]);
+            var cell = session.Document[0, 0];
+            Assert.Equal(7, cell.Tile);
+            Assert.NotEqual(session.Document.Palette[cell.Foreground], session.Document.Palette[cell.Background]);
         }
         finally
         {
@@ -390,14 +396,25 @@ public sealed class SessionTests
     }
 
     [Fact]
-    public void SetColor_FittedPalette_KeepsItAsEditedNotSampled()
+    public void SetColor_FittedPicturePalette_KeepsItAsEditedNotSampled()
     {
-        var session = new Session();
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x203040), picture);
+            var session = new Session { Columns = 2 };
+            session.OpenPicture(picture);
 
-        session.SetColor(1, 0x445566);
+            session.SetColor(0, 0x445566);
 
-        Assert.True(session.KeepPalette);
-        Assert.False(session.SampledPalette);
+            Assert.True(session.KeepPalette);
+            Assert.False(session.SampledPalette);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
@@ -862,5 +879,131 @@ public sealed class SessionTests
         session.SetTile(0, empty with { Mask = empty.Mask.With(1, 1, true) });
 
         Assert.Equal(0, session.Document.Tileset[session.Document[0, 0].Tile].Mask.SetCount);
+    }
+
+    [Fact]
+    public void SetColor_InCopyOfPalette_LeavesCellsPaintedFromOriginal()
+    {
+        var session = new Session { Brush = new Brush(1, 4, 2, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var painted = session.Document.Palette[session.Document[0, 0].Foreground];
+        session.CopyPalette();
+        session.Paint(1, 0, checkpoint: true);
+
+        session.SetColor(4, 0x123456);
+
+        Assert.Equal(painted, session.Document.Palette[session.Document[0, 0].Foreground]);
+        Assert.Equal(0x123456u, session.Document.Palette[session.Document[1, 0].Foreground]);
+    }
+
+    [Fact]
+    public void SetColor_InOriginalAfterCopyPainted_LeavesCellsPaintedFromCopy()
+    {
+        var session = new Session { Brush = new Brush(1, 4, 2, BrushMode.All) };
+        session.CopyPalette();
+        session.Paint(1, 0, checkpoint: true);
+        var painted = session.Document.Palette[session.Document[1, 0].Foreground];
+        session.SelectPalette(0);
+
+        session.SetColor(4, 0x123456);
+
+        Assert.Equal(painted, session.Document.Palette[session.Document[1, 0].Foreground]);
+    }
+
+    [Fact]
+    public void Paint_ColorsNotInDrawing_AddsThemToDrawingPalette()
+    {
+        var session = new Session { Brush = new Brush(1, 4, 2, BrushMode.All) };
+        session.CopyPalette();
+        session.SetColor(4, 0x123456);
+        var count = session.Document.Palette.Count;
+
+        session.Paint(0, 0, checkpoint: true);
+
+        // Both brush colors are colors of the copy, which no cell was painted with yet.
+        Assert.Equal(count + 2, session.Document.Palette.Count);
+        Assert.Equal(0x123456u, session.Document.Palette[session.Document[0, 0].Foreground]);
+    }
+
+    [Fact]
+    public void SetColor_CopyNotPaintedYet_LeavesDocumentAsSaved()
+    {
+        var session = new Session();
+        session.CopyPalette();
+        var palette = session.Document.Palette;
+
+        session.SetColor(4, 0x123456);
+
+        Assert.Same(palette, session.Document.Palette);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void Pick_CellPaintedFromCopy_SelectsTheCopy()
+    {
+        var session = new Session { Brush = new Brush(1, 4, 2, BrushMode.All) };
+        session.CopyPalette();
+        session.Paint(0, 0, checkpoint: true);
+        session.SelectPalette(0);
+        session.Brush = session.Brush with { Foreground = 0, Background = 0 };
+
+        session.Pick(0, 0);
+
+        Assert.Equal(1, session.Palettes.Selected);
+        Assert.Equal((4, 2), (session.Brush.Foreground, session.Brush.Background));
+    }
+
+    [Fact]
+    public void Undo_AfterEditInCopy_GivesPaletteAndCellsBack()
+    {
+        var session = new Session { Brush = new Brush(1, 4, 2, BrushMode.All) };
+        session.CopyPalette();
+        session.Paint(0, 0, checkpoint: true);
+        var painted = session.Document.Palette[session.Document[0, 0].Foreground];
+        session.SetColor(4, 0x123456);
+
+        session.Undo();
+
+        Assert.Equal(painted, session.Colors[4]);
+        Assert.Equal(painted, session.Document.Palette[session.Document[0, 0].Foreground]);
+    }
+
+    [Fact]
+    public void AdjustPalette_Copy_ChangesOnlyCellsPaintedFromIt()
+    {
+        var session = new Session { Brush = new Brush(1, 4, 2, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var original = session.Document.Palette[session.Document[0, 0].Foreground];
+        session.CopyPalette();
+        session.Paint(1, 0, checkpoint: true);
+
+        session.AdjustPalette(0, -100, 0);
+
+        Assert.Equal(original, session.Document.Palette[session.Document[0, 0].Foreground]);
+        Assert.InRange(ColorMath.ToOklch(session.Document.Palette[session.Document[1, 0].Foreground]).C, 0, 0.002);
+    }
+
+    [Fact]
+    public void OpenPicture_Twice_KeepsOnePicturePaletteSelected()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x203040), picture);
+            var session = new Session { Columns = 2 };
+
+            session.OpenPicture(picture);
+            session.SelectPalette(0);
+            session.Reconvert();
+
+            Assert.Equal(2, session.Palettes.Count);
+            Assert.True(session.Palettes.PictureSelected);
+            Assert.Same(session.Document.Palette, session.Colors);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 }

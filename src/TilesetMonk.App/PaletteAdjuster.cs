@@ -63,7 +63,7 @@ public sealed class PaletteAdjuster
     public void Refresh(Session session)
     {
         ArgumentNullException.ThrowIfNull(session);
-        var palette = session.Document.Palette;
+        var palette = session.Colors;
         if (_made.TryGetValue(palette, out var totals))
         {
             (Saturation, Hue, Lightness) = totals;
@@ -143,6 +143,6 @@ public sealed class PaletteAdjuster
             session.AdjustPaletteFrom(_original!, Lightness, Saturation, Hue, checkpoint);
         }
 
-        _made[session.Document.Palette] = (Saturation, Hue, Lightness);
+        _made[session.Colors] = (Saturation, Hue, Lightness);
     }
 }

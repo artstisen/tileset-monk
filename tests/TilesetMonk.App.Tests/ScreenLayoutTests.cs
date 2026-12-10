@@ -173,4 +173,15 @@ public sealed class ScreenLayoutTests
         Assert.Null(_layout.TilesetButtonAt(_layout.TilesetPreviousColumn + 5, _layout.TilesetRow));
         Assert.Null(_layout.TilesetButtonAt(_layout.TilesetNextColumn, _layout.RandomRow));
     }
+
+    [Fact]
+    public void PaletteSetRow_UnderSwatches_HasPaletteButtons()
+    {
+        Assert.Equal(_layout.SwatchesTop + 3, _layout.PaletteSetRow);
+        Assert.Equal(_layout.PaletteSetRow + 2, _layout.BrushRow);
+        Assert.Equal(-1, _layout.PaletteButtonAt(_layout.TilesetPreviousColumn, _layout.PaletteSetRow));
+        Assert.Equal(1, _layout.PaletteButtonAt(_layout.TilesetNextColumn + 1, _layout.PaletteSetRow));
+        Assert.Equal(0, _layout.PaletteButtonAt(_layout.TilesetAddColumn + 2, _layout.PaletteSetRow));
+        Assert.Null(_layout.PaletteButtonAt(_layout.TilesetAddColumn, _layout.BrushRow));
+    }
 }

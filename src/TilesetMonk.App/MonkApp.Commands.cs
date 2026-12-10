@@ -12,8 +12,8 @@ internal sealed partial class MonkApp
         "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing); or Grid in the panel:",
         "                              - and + choose a size (Shift: half or double), Resample asks y/n",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
-        "  colors from <file>          take the palette of another picture or project, and keep it; tiles stay,",
-        "                              each cell gets the nearest new colors",
+        "  colors from <file>          take the palette of another picture or project as the picture palette, and",
+        "                              keep it; tiles stay, cells of that palette get the nearest new colors",
         "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
         "                              points of lightness (saturation -20, hue 10, lightness 5);",
         "                              or click Sat, Hue or Light in the panel, then - and +",
@@ -30,6 +30,13 @@ internal sealed partial class MonkApp
         "  savetiles <file.tiles>      save the tileset shown",
         "  edit [n]                    edit a tile (right-click a tile); Esc or 'done' to finish",
         "  newtile [name]              add an empty tile and edit it",
+        "Palettes",
+        "  palette next|prev|<n>       show another palette to paint with (also < and > under the palette)",
+        "  palette add                 add a copy of the palette shown, to change (also + under the palette)",
+        "  palette delete              delete the palette shown; the drawing keeps the colors it uses",
+        "  Changing a palette's colors changes the cells painted from it, never those of other palettes.",
+        "  A converted picture or an opened project gives the picture palette, which converting replaces;",
+        "  the other palettes are saved in the data folder.",
         "Brush and colors",
         "  tile <n>, fg <n>, bg <n>    choose the brush (or click the panel: left fg, right bg)",
         "  swap                        swap the brush's fg and bg colors (also / by the palette)",
@@ -185,6 +192,9 @@ internal sealed partial class MonkApp
             case "tileset":
                 TilesetCommand(args);
                 break;
+            case "palette":
+                PaletteCommand(args);
+                break;
             case "done":
                 _editingTile = null;
                 Say("Tile editor closed.");
@@ -193,10 +203,10 @@ internal sealed partial class MonkApp
                 session.Brush = session.Brush with { Tile = Number(Arg(args, 0, "tile <n>"), 0, session.Tiles.Count - 1) };
                 break;
             case "fg":
-                session.Brush = session.Brush with { Foreground = (byte)Number(Arg(args, 0, "fg <n>"), 0, session.Document.Palette.Count - 1) };
+                session.Brush = session.Brush with { Foreground = (byte)Number(Arg(args, 0, "fg <n>"), 0, session.Colors.Count - 1) };
                 break;
             case "bg":
-                session.Brush = session.Brush with { Background = (byte)Number(Arg(args, 0, "bg <n>"), 0, session.Document.Palette.Count - 1) };
+                session.Brush = session.Brush with { Background = (byte)Number(Arg(args, 0, "bg <n>"), 0, session.Colors.Count - 1) };
                 break;
             case "brush":
                 session.Brush = session.Brush with
@@ -211,7 +221,7 @@ internal sealed partial class MonkApp
                 };
                 break;
             case "color":
-                var colorIndex = Number(Arg(args, 0, "color <n> [#rrggbb]"), 0, session.Document.Palette.Count - 1);
+                var colorIndex = Number(Arg(args, 0, "color <n> [#rrggbb]"), 0, session.Colors.Count - 1);
                 if (args.Length == 1)
                 {
                     OpenColorEditor(ColorEditorTarget.PaletteColor, colorIndex);
@@ -328,6 +338,39 @@ internal sealed partial class MonkApp
         Say(string.Create(CultureInfo.InvariantCulture, $"Tileset {session.Library.Selected + 1} of {session.Library.Count}: {session.Tiles.Count} tiles."));
     }
 
+    private void PaletteCommand(string[] args)
+    {
+        const string usage = "palette next|prev|<n>|add|delete";
+        var session = _session;
+        var what = Arg(args, 0, usage).ToLowerInvariant();
+        switch (what)
+        {
+            case "next" or ">":
+                session.StepPalette(1);
+                break;
+            case "prev" or "previous" or "<":
+                session.StepPalette(-1);
+                break;
+            case "add" or "+":
+                session.CopyPalette();
+                Say(string.Create(CultureInfo.InvariantCulture, $"Palette {session.Palettes.Count} added, a copy of the one shown. Change its colors and the original stays as it was."));
+                return;
+            case "delete":
+                session.DeletePalette();
+                Say(string.Create(CultureInfo.InvariantCulture, $"Palette deleted; {session.Palettes.Count} left. The drawing keeps the colors it uses. Ctrl+Z brings it back."));
+                _colorEditor = null;
+                return;
+            default:
+                session.SelectPalette(Number(what, 1, session.Palettes.Count) - 1);
+                break;
+        }
+
+        // The color editor edits a color of the palette in the panel, so it closes when another palette is shown.
+        _colorEditor = null;
+        var kind = session.Palettes.PictureSelected ? "the picture palette" : "a saved palette";
+        Say(string.Create(CultureInfo.InvariantCulture, $"Palette {session.Palettes.Selected + 1} of {session.Palettes.Count}, {kind}: {session.Colors.Count} colors."));
+    }
+
     // The tile editor shows a tile of the tileset in the panel, so it closes when another tileset is shown.
     private void EndTileEditing() => _editingTile = null;
 
@@ -350,7 +393,7 @@ internal sealed partial class MonkApp
             return rgb;
         }
 
-        var palette = _session.Document.Palette;
+        var palette = _session.Colors;
         return palette[Number(text, 0, palette.Count - 1)];
     }
 
@@ -491,7 +534,7 @@ internal sealed partial class MonkApp
             _gridColumns = null;
         }
 
-        if (_colorEditor is { Target: ColorEditorTarget.PaletteColor } editor && editor.Index >= _session.Document.Palette.Count)
+        if (_colorEditor is { Target: ColorEditorTarget.PaletteColor } editor && editor.Index >= _session.Colors.Count)
         {
             _colorEditor = null;
         }

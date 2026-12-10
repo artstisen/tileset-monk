@@ -5,8 +5,7 @@ namespace TilesetMonk.App;
 /// Everything here is independent of the screen, so it can be tested without a window. It starts with the built-in tiles and
 /// palette.
 /// </summary>
-/// <param name="random">Picks the tiles of <see cref="RandomTiles"/>; tests pass one with a fixed seed. Null for a shared one.</param>
-public sealed class Session(Random? random = null)
+public sealed class Session
 {
     /// <summary>The most colors a document can have in the app; the canvas palette's top entries are the interface's.</summary>
     public const int MaxColors = 240;
@@ -15,7 +14,7 @@ public sealed class Session(Random? random = null)
 
     private readonly List<Snapshot> _undo = [];
     private readonly List<Snapshot> _redo = [];
-    private readonly Random _random = random ?? Random.Shared;
+    private readonly Random _random;
 
     // The size of the source picture, from the last conversion; unknown for a project until it is converted again.
     private (int Width, int Height)? _sourceSize;
@@ -27,10 +26,36 @@ public sealed class Session(Random? random = null)
     // claimed yet (from a project file, or the starting tiles). Replaced, never changed in place, so undo steps can share it.
     private Guid?[] _origins = [];
 
+    // The palette color (palette id and index) that each document color was painted with, by palette index; null, or past the end,
+    // for a color of no palette (one added for empty cells, or changed by itself). Replaced, never changed in place.
+    private ColorOrigin?[] _colorOrigins = [];
+
     // The owner of the document's blank tile that the eraser paints: no tileset has this id.
     private static readonly Guid _eraserOrigin = Guid.Empty;
 
-    public TileDocument Document { get; private set; } = new(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
+    /// <summary>Starts with the built-in tiles and palette.</summary>
+    /// <param name="random">Picks the tiles of <see cref="RandomTiles"/>; tests pass one with a fixed seed. Null for a shared one.</param>
+    public Session(Random? random = null)
+    {
+        _random = random ?? Random.Shared;
+        Palettes = new PaletteLibrary([BuiltInTiles.DefaultPalette()]);
+        Document = new TileDocument(BuiltInTiles.Create(), Palettes.Current, 80, 30);
+        OwnAllColors();
+    }
+
+    public TileDocument Document { get; private set; }
+
+    /// <summary>
+    /// The palettes to paint with, and the one selected (<see cref="Colors"/>), as <see cref="Library"/> holds the tilesets. The
+    /// document keeps the colors it uses in its own palette (<see cref="TileDocument.Palette"/>): painting with a color it does
+    /// not have yet adds it, and each document color belongs to the palette color that painted it, so editing a palette changes
+    /// the cells painted from it and never cells painted from another palette. The picture palette
+    /// (<see cref="PaletteLibrary.Picture"/>) holds the colors of the picture converted or the project opened.
+    /// </summary>
+    public PaletteLibrary Palettes { get; private set; }
+
+    /// <summary>The selected palette: the colors in the panel, which the brush's two colors are indexes of.</summary>
+    public Palette Colors => Palettes.Current;
 
     /// <summary>
     /// The tilesets to paint with, and the one selected (<see cref="Tiles"/>). The document keeps the tiles it uses in a tileset
@@ -58,8 +83,8 @@ public sealed class Session(Random? random = null)
     public int PaletteSize { get; set; } = 32;
 
     /// <summary>
-    /// True when the palette was chosen by hand (taken from another picture, or colors changed): converting, also a new picture,
-    /// then uses the document's palette instead of picking one. <c>colors &lt;n&gt;</c> sets it back to false.
+    /// True when the picture palette was chosen by hand (taken from another picture, or colors changed): converting, also a new
+    /// picture, then uses the picture palette instead of picking one. <c>colors &lt;n&gt;</c> sets it back to false.
     /// </summary>
     public bool KeepPalette { get; set; }
 
@@ -104,7 +129,7 @@ public sealed class Session(Random? random = null)
     /// </summary>
     public void Checkpoint(bool markDirty = true)
     {
-        _undo.Add(new Snapshot(Document.Clone(), Library, _origins));
+        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins));
         if (_undo.Count > MaxUndo)
         {
             _undo.RemoveAt(0);
@@ -134,6 +159,17 @@ public sealed class Session(Random? random = null)
 
         var cell = Document[column, row];
         var brush = BrushForCell();
+        List<int> addedColors = [];
+        if (brush.Mode != BrushMode.Tile)
+        {
+            // The brush's colors are colors of the selected palette; the cell gets the document's copies of them, made if needed.
+            brush = brush with
+            {
+                Foreground = DocumentColorFor(brush.Foreground, addedColors),
+                Background = DocumentColorFor(brush.Background, addedColors),
+            };
+        }
+
         Tile? added = null;
         if (brush.Mode != BrushMode.Colors)
         {
@@ -167,6 +203,18 @@ public sealed class Session(Random? random = null)
             AppearanceChanged?.Invoke();
         }
 
+        if (addedColors.Count > 0)
+        {
+            var first = Document.Palette.Count;
+            Document.Palette = new Palette([.. Document.Palette.Colors, .. addedColors.Select(i => Colors[i])]);
+            for (var i = 0; i < addedColors.Count; i++)
+            {
+                SetColorOrigin(first + i, new ColorOrigin(Palettes.CurrentId, addedColors[i]));
+            }
+
+            AppearanceChanged?.Invoke();
+        }
+
         if (brush.Mode != BrushMode.Colors)
         {
             Claim(brush.Tile, Library.CurrentId);
@@ -177,11 +225,98 @@ public sealed class Session(Random? random = null)
         return true;
     }
 
+    /// <summary>The document color that color <paramref name="index"/> of the selected palette painted, or null when none has yet.</summary>
+    public int? DocumentColorOf(int index)
+    {
+        var origin = new ColorOrigin(Palettes.CurrentId, index);
+        for (var i = 0; i < Document.Palette.Count; i++)
+        {
+            if (ColorOriginOf(i) == origin)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Every document color that color <paramref name="index"/> of the selected palette painted (most often one, or none).</summary>
+    public IReadOnlyList<int> DocumentColorsOf(int index)
+    {
+        var origin = new ColorOrigin(Palettes.CurrentId, index);
+        return [.. Enumerable.Range(0, Document.Palette.Count).Where(i => ColorOriginOf(i) == origin)];
+    }
+
+    // The document color for a palette color: the one there is, or the place it gets when added (after those in addedColors).
+    private byte DocumentColorFor(int index, List<int> addedColors)
+    {
+        if (DocumentColorOf(index) is { } existing)
+        {
+            return (byte)existing;
+        }
+
+        var position = addedColors.IndexOf(index);
+        if (position < 0)
+        {
+            if (Document.Palette.Count + addedColors.Count >= MaxColors)
+            {
+                throw new InvalidOperationException($"The drawing uses {MaxColors} colors, the most it can hold.");
+            }
+
+            addedColors.Add(index);
+            position = addedColors.Count - 1;
+        }
+
+        return (byte)(Document.Palette.Count + position);
+    }
+
+    // The palette index (of the selected palette) a document color stands for: the color it was painted from, or the same color.
+    private int? PaletteIndexOf(int documentColor)
+    {
+        if (ColorOriginOf(documentColor) is { } origin && origin.Palette == Palettes.CurrentId && origin.Index < Colors.Count)
+        {
+            return origin.Index;
+        }
+
+        var color = Document.Palette[documentColor];
+        for (var i = 0; i < Colors.Count; i++)
+        {
+            if (Colors[i] == color)
+            {
+                return i;
+            }
+        }
+
+        return null;
+    }
+
+    private ColorOrigin? ColorOriginOf(int documentColor) => documentColor < _colorOrigins.Length ? _colorOrigins[documentColor] : null;
+
+    private void SetColorOrigin(int documentColor, ColorOrigin? origin)
+    {
+        var origins = new ColorOrigin?[Math.Max(_colorOrigins.Length, documentColor + 1)];
+        _colorOrigins.CopyTo(origins, 0);
+        origins[documentColor] = origin;
+        _colorOrigins = origins;
+    }
+
+    // Every document color is the color at the same place of the selected palette (a document just made from it).
+    private void OwnAllColors() =>
+        _colorOrigins = [.. Enumerable.Range(0, Document.Palette.Count).Select(i => (ColorOrigin?)new ColorOrigin(Palettes.CurrentId, i))];
+
+    // A document just converted or opened: its palette becomes the picture palette, selected, and owns every color.
+    private void TakePicturePalette()
+    {
+        Palettes = Palettes.WithPicture(Document.Palette);
+        OwnAllColors();
+        ClampBrush();
+    }
+
     /// <summary>
-    /// The palette color an eraser stroke paints with: the canvas color (<see cref="CanvasColor"/>), or the brush's background when
-    /// no cell is empty. Taken once at the start of a stroke, because finding the canvas color reads every cell.
+    /// The document color an eraser stroke paints with: the canvas color (<see cref="CanvasColor"/>), or the brush's background when
+    /// no cell is empty (when it has been painted; otherwise color 0). Taken once at the start of a stroke, because finding the canvas color reads every cell.
     /// </summary>
-    public byte EraseColor() => CanvasColor is { } color ? Document.Palette.Nearest(color) : Brush.Background;
+    public byte EraseColor() => CanvasColor is { } color ? Document.Palette.Nearest(color) : (byte)(DocumentColorOf(Brush.Background) ?? 0);
 
     /// <summary>
     /// Makes one cell blank: a tile with no set pixels, in <paramref name="color"/> on both sides. Returns false if the cell is
@@ -318,7 +453,7 @@ public sealed class Session(Random? random = null)
         }
 
         var cell = Document[column, row];
-        Brush = Brush with { Foreground = cell.Foreground, Background = cell.Background };
+        PickColors(cell);
         var tile = Document.Tileset[cell.Tile];
         var origin = OriginOf(cell.Tile);
 
@@ -340,6 +475,28 @@ public sealed class Session(Random? random = null)
         }
     }
 
+    // The colors of a cell go to the brush as colors of the palette that painted the foreground (selected when it is another), or
+    // of the selected palette when the same color is in it; a color in neither leaves the brush's color as it was.
+    private void PickColors(TileCell cell)
+    {
+        if (ColorOriginOf(cell.Foreground) is { } origin && origin.Palette != Palettes.CurrentId)
+        {
+            var palette = Palettes.Ids.ToList().IndexOf(origin.Palette);
+            if (palette >= 0)
+            {
+                Palettes = Palettes.Select(palette);
+                AppearanceChanged?.Invoke();
+            }
+        }
+
+        Brush = Brush with
+        {
+            Foreground = (byte)(PaletteIndexOf(cell.Foreground) ?? Brush.Foreground),
+            Background = (byte)(PaletteIndexOf(cell.Background) ?? Brush.Background),
+        };
+        ClampBrush();
+    }
+
     /// <summary>Opens a picture and converts it with the current settings and tileset.</summary>
     public void OpenPicture(string path)
     {
@@ -347,6 +504,7 @@ public sealed class Session(Random? random = null)
         var image = ImageFile.Load(full);
         Replace(Convert(image));
         ClaimAll(Library.CurrentId);
+        TakePicturePalette();
         SourceImage = full;
         ProjectPath = null;
         _freshConversion = true;
@@ -362,6 +520,7 @@ public sealed class Session(Random? random = null)
 
         Replace(Convert(ImageFile.Load(SourceImage)));
         ClaimAll(Library.CurrentId);
+        TakePicturePalette();
         _freshConversion = true;
     }
 
@@ -376,6 +535,7 @@ public sealed class Session(Random? random = null)
 
         Replace(project.Document);
         _origins = [];
+        TakePicturePalette();
         _sourceSize = null;
         ProjectPath = full;
         SourceImage = project.SourceImage;
@@ -444,6 +604,7 @@ public sealed class Session(Random? random = null)
             Library = library;
             Document = converted;
             ClaimAll(Library.CurrentId);
+            TakePicturePalette();
             _freshConversion = true;
         }
         else
@@ -632,6 +793,7 @@ public sealed class Session(Random? random = null)
         {
             Checkpoint();
             Document.Palette = palette.With(canvasIndexes.First(), color);
+            SetColorOrigin(canvasIndexes.First(), null);
             AppearanceChanged?.Invoke();
             return count;
         }
@@ -693,8 +855,10 @@ public sealed class Session(Random? random = null)
 
     /// <summary>
     /// Takes the palette from another picture (the colors that represent it best, as many as <see cref="PaletteSize"/>) or project
-    /// (its palette as it is), and keeps it. Only the colors change: every cell keeps its tile, and its two colors become the
-    /// nearest colors of the new palette, so tiles placed or edited by hand stay as they are. One undo step.
+    /// (its palette as it is) as the picture palette, selected and kept. Only colors change: the cells painted from the picture
+    /// palette or from the palette shown get the nearest colors of the new one (and belong to the picture palette from then on),
+    /// so tiles placed or edited by hand stay as they are; a saved palette itself is not changed, and cells painted from the other
+    /// palettes keep their colors. One undo step.
     /// </summary>
     /// <param name="path">A picture or a <c>.tmonk</c> project.</param>
     /// <returns>The number of colors taken.</returns>
@@ -709,27 +873,56 @@ public sealed class Session(Random? random = null)
             throw new InvalidDataException($"That palette has {palette.Count} colors; the app shows at most {MaxColors}.");
         }
 
-        // Two colors can map to the same new one; a tile with a shape then gets a different foreground, so the shape stays visible.
-        var nearest = Document.Palette.Colors.Select(palette.Nearest).ToArray();
-        var tiles = Document.Tileset;
-        var cells = Document.Cells.ToArray().Select(c =>
-            (c with { Foreground = nearest[c.Foreground], Background = nearest[c.Background] }).WithVisibleShape(tiles[c.Tile].Mask, palette));
-        Replace(new TileDocument(Document.Tileset, palette, Document.Columns, Document.Rows, [.. cells]) { Outline = Document.Outline });
+        Checkpoint();
+        var oldPicture = Palettes.Picture is { } picture ? Palettes.Ids[picture] : (Guid?)null;
+        var shown = Palettes.CurrentId;
+        Palettes = Palettes.WithPicture(palette);
+        var pictureId = Palettes.CurrentId;
+        var colors = Document.Palette.Colors.ToArray();
+        var changed = new bool[colors.Length];
+        for (var i = 0; i < colors.Length; i++)
+        {
+            if (ColorOriginOf(i) is { } origin && (origin.Palette == shown || origin.Palette == oldPicture))
+            {
+                var nearest = palette.Nearest(colors[i]);
+                colors[i] = palette[nearest];
+                SetColorOrigin(i, new ColorOrigin(pictureId, nearest));
+                changed[i] = true;
+            }
+        }
 
+        Document.Palette = new Palette(colors);
+
+        // Two colors can become the same; a tile with a shape then gets a different foreground, so the shape stays visible.
+        var tiles = Document.Tileset;
+        for (var row = 0; row < Document.Rows; row++)
+        {
+            for (var column = 0; column < Document.Columns; column++)
+            {
+                var cell = Document[column, row];
+                if (changed[cell.Foreground] || changed[cell.Background])
+                {
+                    Document[column, row] = cell.WithVisibleShape(tiles[cell.Tile].Mask, Document.Palette);
+                }
+            }
+        }
+
+        ClampBrush();
+        AppearanceChanged?.Invoke();
         KeepPalette = true;
         SampledPalette = true;
         return palette.Count;
     }
 
     /// <summary>
-    /// Changes every color of the palette at once, in OKLCH (see <see cref="ColorMath.Adjust"/>), as one undo step, and keeps the
-    /// palette. The interface colors and the outline color are not part of it.
+    /// Changes every color of the selected palette at once, in OKLCH (see <see cref="ColorMath.Adjust"/>), as one undo step, with
+    /// the cells painted from it. The interface colors and the outline color are not part of it.
     /// </summary>
     /// <param name="lightness">The change of lightness in percent points (10 is a clear step).</param>
     /// <param name="saturation">The change of saturation in percent (-20 is a fifth less, -100 gray).</param>
     /// <param name="hue">The turn of the hue in degrees.</param>
     public void AdjustPalette(double lightness, double saturation, double hue) =>
-        AdjustPaletteFrom(Document.Palette, lightness, saturation, hue, checkpoint: true);
+        AdjustPaletteFrom(Colors, lightness, saturation, hue, checkpoint: true);
 
     /// <summary>
     /// Sets the palette to <paramref name="from"/> changed by the given amounts. A row of clicks on the sidebar's buttons passes
@@ -741,34 +934,130 @@ public sealed class Session(Random? random = null)
         ArgumentNullException.ThrowIfNull(from);
         if (checkpoint)
         {
-            Checkpoint();
+            Checkpoint(markDirty: OwnsColors());
         }
 
-        Document.Palette = from.Map(c => ColorMath.Adjust(c, lightness / 100, saturation, hue));
-        KeepPalette = true;
-        IsDirty = true;
-        AppearanceChanged?.Invoke();
+        ChangeColors(from.Map(c => ColorMath.Adjust(c, lightness / 100, saturation, hue)), checkpoint: false);
     }
 
-    /// <summary>Sets the palette to <paramref name="palette"/> as it is (the palette buttons' reset to the original).</summary>
+    /// <summary>Sets the selected palette to <paramref name="palette"/> as it is (the palette buttons' reset to the original).</summary>
     public void UsePalette(Palette palette, bool checkpoint)
     {
         ArgumentNullException.ThrowIfNull(palette);
         if (checkpoint)
         {
-            Checkpoint();
+            Checkpoint(markDirty: OwnsColors());
         }
 
-        Document.Palette = palette;
-        IsDirty = true;
+        ChangeColors(palette, checkpoint: false);
+    }
+
+    /// <summary>Changes one color of the selected palette, and the cells painted with it, as one undo step.</summary>
+    public void SetColor(int index, uint color) => ChangeColors(Colors.With(index, color), checkpoint: true);
+
+    // Replaces the selected palette and the document colors painted from it. A change of the picture palette keeps it for
+    // converting; a change of a palette no cell was painted from leaves the document as saved.
+    private void ChangeColors(Palette palette, bool checkpoint)
+    {
+        var owned = OwnsColors();
+        if (checkpoint)
+        {
+            Checkpoint(markDirty: owned);
+        }
+
+        var id = Palettes.CurrentId;
+        Palettes = Palettes.ReplaceCurrent(palette);
+        if (owned)
+        {
+            var colors = Document.Palette.Colors.ToArray();
+            for (var i = 0; i < colors.Length; i++)
+            {
+                if (ColorOriginOf(i) is { } origin && origin.Palette == id)
+                {
+                    if (origin.Index < palette.Count)
+                    {
+                        colors[i] = palette[origin.Index];
+                    }
+                    else
+                    {
+                        SetColorOrigin(i, null);
+                    }
+                }
+            }
+
+            Document.Palette = new Palette(colors);
+            IsDirty = true;
+        }
+
+        if (Palettes.PictureSelected)
+        {
+            KeepPalette = true;
+        }
+
+        ClampBrush();
         AppearanceChanged?.Invoke();
     }
 
-    public void SetColor(int index, uint color)
+    // True when a document color was painted from the selected palette.
+    private bool OwnsColors()
     {
-        Checkpoint();
-        KeepPalette = true;
-        Document.Palette = Document.Palette.With(index, color);
+        for (var i = 0; i < Document.Palette.Count; i++)
+        {
+            if (ColorOriginOf(i) is { } origin && origin.Palette == Palettes.CurrentId)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Starts with the palettes saved from the last run, before anything is done: no undo step, and the document, still empty,
+    /// takes the selected palette's colors.
+    /// </summary>
+    public void StartWith(PaletteLibrary palettes)
+    {
+        ArgumentNullException.ThrowIfNull(palettes);
+        Palettes = palettes;
+        Document.Palette = palettes.Current;
+        OwnAllColors();
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Selects another palette (no undo step: only what the panel offers changes).</summary>
+    public void SelectPalette(int index)
+    {
+        Palettes = Palettes.Select(index);
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Selects the next (1) or previous (-1) palette, going round at the ends.</summary>
+    public void StepPalette(int step)
+    {
+        Palettes = Palettes.Step(step);
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Adds a copy of the selected palette as a saved palette and selects it, as one undo step.</summary>
+    public void CopyPalette()
+    {
+        var palettes = Palettes.Add(Colors);
+        Checkpoint(markDirty: false);
+        Palettes = palettes;
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Deletes the selected palette, as one undo step; the document keeps the colors it painted.</summary>
+    public void DeletePalette()
+    {
+        var palettes = Palettes.RemoveCurrent();
+        Checkpoint(markDirty: false);
+        Palettes = palettes;
+        ClampBrush();
         AppearanceChanged?.Invoke();
     }
 
@@ -846,7 +1135,7 @@ public sealed class Session(Random? random = null)
 
     public void ClampBrush()
     {
-        var maxColor = (byte)(Document.Palette.Count - 1);
+        var maxColor = (byte)(Colors.Count - 1);
         Brush = Brush with
         {
             Tile = Math.Min(Brush.Tile, Tiles.Count - 1),
@@ -866,7 +1155,7 @@ public sealed class Session(Random? random = null)
                 Columns = Columns,
                 Rows = Rows,
                 PaletteSize = Math.Min(PaletteSize, MaxColors),
-                Palette = KeepPalette ? Document.Palette : null,
+                Palette = KeepPalette && Palettes.Picture is { } picture ? Palettes.Sets[picture] : null,
             });
     }
 
@@ -885,11 +1174,13 @@ public sealed class Session(Random? random = null)
             return false;
         }
 
-        to.Add(new Snapshot(Document, Library, _origins));
+        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins));
         var snapshot = from[^1];
         Document = snapshot.Document;
         Library = snapshot.Library.Select(Library.Selected);
         _origins = snapshot.Origins;
+        Palettes = snapshot.Palettes.Select(Palettes.Selected);
+        _colorOrigins = snapshot.ColorOrigins;
         from.RemoveAt(from.Count - 1);
         IsDirty = true;
         ClampBrush();
@@ -897,6 +1188,10 @@ public sealed class Session(Random? random = null)
         return true;
     }
 
-    // The document, the tilesets and the owners of the document's tiles as they were before a change.
-    private sealed record Snapshot(TileDocument Document, TilesetLibrary Library, Guid?[] Origins);
+    // The document, the tilesets, the palettes and the owners of the document's tiles and colors as they were before a change.
+    private sealed record Snapshot(
+        TileDocument Document, TilesetLibrary Library, Guid?[] Origins, PaletteLibrary Palettes, ColorOrigin?[] ColorOrigins);
+
+    // A color of a palette: the palette's id and the index in it.
+    private readonly record struct ColorOrigin(Guid Palette, int Index);
 }
