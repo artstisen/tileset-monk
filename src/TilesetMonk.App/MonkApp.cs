@@ -466,27 +466,47 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         Ask(question, Resample, "Grid not changed.");
     }
 
-    // index is a palette index, or null for the outline color.
-    private void OpenColorEditor(int? index)
+    // index is the palette index, for a palette color.
+    private void OpenColorEditor(ColorEditorTarget target, int index = 0)
     {
         var document = _session.Document;
         var palette = document.Palette;
-        if (palette.Count + ColorEditor.ColorCount > Session.MaxColors)
+        var needed = EditorColorCount(target);
+        if (palette.Count + needed > Session.MaxColors)
         {
-            Say($"The color editor needs {ColorEditor.ColorCount} free colors; the palette has {palette.Count} of {Session.MaxColors}.", error: true);
+            Say($"The color editor needs {needed} free colors; the palette has {palette.Count} of {Session.MaxColors}.", error: true);
             return;
+        }
+
+        uint original;
+        switch (target)
+        {
+            case ColorEditorTarget.PaletteColor:
+                original = palette[index];
+                break;
+            case ColorEditorTarget.Outline:
+                original = document.Outline.Color;
+                break;
+            default:
+                if (_session.CanvasColor is not { } canvasColor)
+                {
+                    Say("No cell is empty, so there is no canvas color to change.", error: true);
+                    return;
+                }
+
+                original = canvasColor;
+                break;
         }
 
         _editingTile = null;
         _showHelp = false;
-        _colorEditor = new ColorEditor(index, index is { } i ? palette[i] : document.Outline.Color);
+        _colorEditor = new ColorEditor(target, original, index);
         Say("Click a variation or a palette color to select it; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
     }
 
     private void UseEditedColor(ColorEditor editor)
     {
         _colorEditor = null;
-        var outline = _session.Document.Outline;
         if (editor.Current == editor.Original)
         {
             Say("Color not changed.");
@@ -494,17 +514,37 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
 
         var color = ColorMath.ToHex(editor.Current);
-        if (editor.Index is { } index)
+        var was = ColorMath.ToHex(editor.Original);
+        switch (editor.Target)
         {
-            _session.SetColor(index, editor.Current);
-            Say($"Color {index} set to {color} (was {ColorMath.ToHex(editor.Original)}). Ctrl+Z undoes it.");
-            return;
+            case ColorEditorTarget.PaletteColor:
+                _session.SetColor(editor.Index, editor.Current);
+                Say($"Color {editor.Index} set to {color} (was {was}). Ctrl+Z undoes it.");
+                break;
+            case ColorEditorTarget.Outline:
+                // Choosing an outline color switches the outline on, as a width click does: the color is chosen to be seen.
+                _session.SetOutline(_session.Document.Outline with { Visible = true, Color = editor.Current });
+                Say($"Outline color set to {color} (was {was}). Ctrl+Z undoes it.");
+                break;
+            default:
+                RunSafely(() => SetCanvasColor(editor.Current));
+                break;
         }
-
-        // Choosing an outline color switches the outline on, as a width click does: the color is chosen to be seen.
-        _session.SetOutline(outline with { Visible = true, Color = editor.Current });
-        Say($"Outline color set to {color} (was {ColorMath.ToHex(editor.Original)}). Ctrl+Z undoes it.");
     }
+
+    private void SetCanvasColor(uint color)
+    {
+        var was = _session.CanvasColor;
+        var changed = _session.SetCanvasColor(color);
+        Say(changed == 0 || was is null
+            ? "No empty cells to change."
+            : string.Create(CultureInfo.InvariantCulture, $"Canvas color set to {ColorMath.ToHex(color)} (was {ColorMath.ToHex(was.Value)}): {changed} empty cells. Ctrl+Z undoes it."));
+    }
+
+    // The canvas colors the editor needs after the document's: its swatches, and for the canvas color one more, in which the empty
+    // cells are shown while the color is chosen.
+    private static int EditorColorCount(ColorEditorTarget target) =>
+        ColorEditor.ColorCount + (target == ColorEditorTarget.Canvas ? 1 : 0);
 
     // A click in the color editor's box: a swatch makes that color the current one; other clicks in the box do nothing.
     private bool PressInColorEditor(MouseEvent mouse, ScreenLayout layout)
@@ -635,7 +675,13 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         if (layout.IsOutlineColor(mouse.Column, mouse.Row))
         {
-            OpenColorEditor(null);
+            OpenColorEditor(ColorEditorTarget.Outline);
+            return;
+        }
+
+        if (layout.IsCanvasColor(mouse.Column, mouse.Row))
+        {
+            OpenColorEditor(ColorEditorTarget.Canvas);
             return;
         }
 
@@ -675,7 +721,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } color
             && (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
         {
-            OpenColorEditor(color);
+            OpenColorEditor(ColorEditorTarget.PaletteColor, color);
         }
         else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } brushColor)
         {

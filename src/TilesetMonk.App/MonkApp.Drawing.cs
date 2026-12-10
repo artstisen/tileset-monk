@@ -29,15 +29,24 @@ internal sealed partial class MonkApp
 
         // While a color is edited, the picture shows the color chosen so far, and the editor's swatches use the slots after the
         // document's colors. Building the palette each frame is cheap (256 entries).
+        // A palette grown too large for the editor's colors (a color added while it is open) closes the editor.
+        if (_colorEditor is { } open && document.Palette.Count + EditorColorCount(open.Target) > Session.MaxColors)
+        {
+            _colorEditor = null;
+        }
+
         var editor = _colorEditor;
-        canvas.Palette = editor is null
-            ? CanvasMapping.PaletteFor(document.Palette, document.Outline.Color)
-            : editor.Index is { } index
-                ? CanvasMapping.PaletteFor(document.Palette.With(index, editor.Current), document.Outline.Color, editor.Colors())
-                : CanvasMapping.PaletteFor(document.Palette, editor.Current, editor.Colors());
+        canvas.Palette = editor?.Target switch
+        {
+            null => CanvasMapping.PaletteFor(document.Palette, document.Outline.Color),
+            ColorEditorTarget.PaletteColor =>
+                CanvasMapping.PaletteFor(document.Palette.With(editor.Index, editor.Current), document.Outline.Color, editor.Colors()),
+            ColorEditorTarget.Outline => CanvasMapping.PaletteFor(document.Palette, editor.Current, editor.Colors()),
+            _ => CanvasMapping.PaletteFor(document.Palette, document.Outline.Color, [.. editor.Colors(), editor.Current]),
+        };
 
         // While the outline color is edited, the outline is shown in it, also when the outline is off.
-        var showOutline = document.Outline.Visible || editor is { Index: null };
+        var showOutline = document.Outline.Visible || editor is { Target: ColorEditorTarget.Outline };
         canvas.GlyphOutline = showOutline ? new GlyphOutline(CanvasMapping.OutlineColor, document.Outline.Width) : null;
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
         var layout = Layout;
@@ -95,6 +104,12 @@ internal sealed partial class MonkApp
         var document = _session.Document;
         var view = layout.View;
         var outside = new CellStyle(UiColors.Dim, UiColors.Void);
+
+        // While the canvas color is edited, the empty cells in it are shown in the color chosen so far, in the slot after the
+        // editor's swatches.
+        var canvasEdit = _colorEditor is { Target: ColorEditorTarget.Canvas } editor ? editor.Original : (uint?)null;
+        var preview = CellColor.FromIndex((byte)(document.Palette.Count + ColorEditor.ColorCount));
+        var canvasStyle = new CellStyle(preview, preview);
         for (var row = 0; row < view.Height; row++)
         {
             var y = _viewY + row;
@@ -104,7 +119,10 @@ internal sealed partial class MonkApp
                 if (x < document.Columns && y < document.Rows)
                 {
                     var cell = document[x, y];
-                    canvas.SetCell(view.X + column, view.Y + row, CanvasMapping.RuneFor(cell.Tile), CanvasMapping.StyleFor(cell));
+                    var style = canvasEdit is { } old && _session.IsEmpty(cell) && document.Palette[cell.Background] == old
+                        ? canvasStyle
+                        : CanvasMapping.StyleFor(cell);
+                    canvas.SetCell(view.X + column, view.Y + row, CanvasMapping.RuneFor(cell.Tile), style);
                 }
                 else
                 {
@@ -164,7 +182,12 @@ internal sealed partial class MonkApp
 
         using var clip = canvas.PushClip(layout.View);
         canvas.Box(place.Box, BoxStyle.SingleLine, new CellStyle(UiColors.Accent, UiColors.Panel), fill: true);
-        var title = editor.Index is { } index ? string.Create(CultureInfo.InvariantCulture, $"Color {index}") : "Outline color";
+        var title = editor.Target switch
+        {
+            ColorEditorTarget.PaletteColor => string.Create(CultureInfo.InvariantCulture, $"Color {editor.Index}"),
+            ColorEditorTarget.Outline => "Outline color",
+            _ => "Canvas color",
+        };
         canvas.Write(place.Left, place.Top, title, heading);
         canvas.Write(place.Left, place.Top + 2, $"Old {ColorMath.ToHex(editor.Original)}", dim);
         canvas.Write(place.New.X, place.Top + 2, $"New {ColorMath.ToHex(editor.Current)}", text);
@@ -314,6 +337,20 @@ internal sealed partial class MonkApp
             layout.GridControlRow,
             " Resample ",
             gridColumns == document.Columns ? new CellStyle(UiColors.Dim, UiColors.Bar) : button);
+
+        // The canvas color (the color most empty cells show) is a palette color, so the swatch can use its canvas slot.
+        var canvasColor = _session.CanvasColor;
+        var canvasEdited = _colorEditor is { Target: ColorEditorTarget.Canvas } canvasEditor ? canvasEditor.Current : canvasColor;
+        canvas.Write(x0, layout.CanvasHeadingRow, "Canvas", heading);
+        canvas.Write(x0 + 7, layout.CanvasHeadingRow, canvasEdited is { } shown ? ColorMath.ToHex(shown) : "no empty cells", dim);
+        if (canvasColor is { } color)
+        {
+            var slot = _colorEditor is { Target: ColorEditorTarget.Canvas }
+                ? document.Palette.Count + ColorEditor.ColorCount
+                : document.Palette.Colors.ToList().IndexOf(color);
+            canvas.Write(x0, layout.CanvasControlRow, "   ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)slot)));
+            canvas.Write(x0 + 4, layout.CanvasControlRow, "empty cells", dim);
+        }
 
         for (var i = 0; i < _hints.Length; i++)
         {

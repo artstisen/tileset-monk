@@ -152,4 +152,13 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsOutlineColor(_layout.OutlineColorColumn, _layout.OutlineHeadingRow));
         Assert.True(_layout.OutlineColorColumn + 3 <= _layout.Panel.Right);
     }
+
+    [Fact]
+    public void CanvasSection_SitsBetweenGridAndHints()
+    {
+        Assert.Equal(_layout.GridControlRow + 2, _layout.CanvasHeadingRow);
+        Assert.True(_layout.IsCanvasColor(_layout.PanelLeft + 2, _layout.CanvasControlRow));
+        Assert.False(_layout.IsCanvasColor(_layout.PanelLeft + 3, _layout.CanvasControlRow));
+        Assert.Equal(_layout.CanvasControlRow + 2, _layout.HintsTop);
+    }
 }

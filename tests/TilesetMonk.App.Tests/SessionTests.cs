@@ -537,4 +537,74 @@ public sealed class SessionTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void CanvasColor_NewDrawing_IsColorOfEmptyCells()
+    {
+        var session = new Session();
+        session.ResizeDocument(4, 2);
+
+        Assert.Equal(session.Document.Palette[0], session.CanvasColor);
+    }
+
+    [Fact]
+    public void CanvasColor_MostEmptyCellsInOneColor_IsThatColor()
+    {
+        var session = new Session();
+        session.ResizeDocument(3, 1);
+        session.Document[0, 0] = new TileCell(0, 2, 2);
+        session.Document[1, 0] = new TileCell(0, 2, 2);
+
+        Assert.Equal(session.Document.Palette[2], session.CanvasColor);
+    }
+
+    [Fact]
+    public void SetCanvasColor_ColorUsedOnlyByEmptyCells_ChangesThatPaletteColor()
+    {
+        var session = new Session();
+        session.ResizeDocument(2, 1);
+        session.Document[0, 0] = new TileCell(1, 3, 4);
+        session.Document[1, 0] = new TileCell(0, 2, 2);
+        var colors = session.Document.Palette.Count;
+
+        var changed = session.SetCanvasColor(0x123456);
+
+        Assert.Equal(1, changed);
+        Assert.Equal(colors, session.Document.Palette.Count);
+        Assert.Equal(0x123456u, session.Document.Palette[2]);
+        Assert.Equal(new TileCell(0, 2, 2), session.Document[1, 0]);
+        Assert.Equal(0x123456u, session.CanvasColor);
+    }
+
+    [Fact]
+    public void SetCanvasColor_ColorAlsoUsedByTiles_AddsColorForEmptyCellsOnly()
+    {
+        var session = new Session();
+        session.ResizeDocument(2, 1);
+        session.Document[0, 0] = new TileCell(1, 3, 0);
+        session.Document[1, 0] = new TileCell(0, 0, 0);
+        var colors = session.Document.Palette.Count;
+
+        session.SetCanvasColor(0x123456);
+
+        Assert.Equal(colors + 1, session.Document.Palette.Count);
+        Assert.Equal(new TileCell(1, 3, 0), session.Document[0, 0]);
+        Assert.Equal(0x123456u, session.Document.Palette[session.Document[1, 0].Background]);
+        Assert.True(session.Undo());
+        Assert.Equal(new TileCell(0, 0, 0), session.Document[1, 0]);
+    }
+
+    [Fact]
+    public void SetCanvasColor_NoEmptyCells_ChangesNothing()
+    {
+        var session = new Session();
+        session.ResizeDocument(1, 1);
+        session.Document[0, 0] = new TileCell(1, 3, 0);
+        var palette = session.Document.Palette;
+
+        Assert.Null(session.CanvasColor);
+        Assert.Equal(0, session.SetCanvasColor(0x123456));
+        Assert.Same(palette, session.Document.Palette);
+        Assert.Equal(new TileCell(1, 3, 0), session.Document[0, 0]);
+    }
 }

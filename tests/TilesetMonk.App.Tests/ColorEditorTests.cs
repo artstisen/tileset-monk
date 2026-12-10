@@ -5,7 +5,7 @@ public sealed class ColorEditorTests
     [Fact]
     public void Step_ThenReset_GoesBackToOriginal()
     {
-        var editor = new ColorEditor(3, 0x554A2F);
+        var editor = new ColorEditor(ColorEditorTarget.PaletteColor, 0x554A2F, 3);
 
         editor.Step(1, 2, 0);
         var moved = editor.Current;
@@ -18,7 +18,7 @@ public sealed class ColorEditorTests
     [Fact]
     public void Step_Twice_WalksFromNewCenter()
     {
-        var editor = new ColorEditor(0, 0x554A2F);
+        var editor = new ColorEditor(ColorEditorTarget.PaletteColor, 0x554A2F);
 
         editor.Step(0, 1, 0);
         var once = editor.Current;
@@ -30,7 +30,7 @@ public sealed class ColorEditorTests
     [Fact]
     public void Colors_InSlotOrder_MatchVariations()
     {
-        var editor = new ColorEditor(0, 0x266636);
+        var editor = new ColorEditor(ColorEditorTarget.PaletteColor, 0x266636);
 
         var colors = editor.Colors();
 
@@ -45,7 +45,7 @@ public sealed class ColorEditorTests
     [Fact]
     public void Pick_PaletteColor_BecomesCenterOfVariations()
     {
-        var editor = new ColorEditor(null, 0x101010);
+        var editor = new ColorEditor(ColorEditorTarget.Outline, 0x101010);
 
         editor.Pick(0x266636);
 

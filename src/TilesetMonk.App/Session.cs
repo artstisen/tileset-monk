@@ -300,6 +300,95 @@ public sealed class Session(Random? random = null)
     }
 
     /// <summary>
+    /// The canvas color: the color most empty cells show (see <see cref="RecolorEmpty"/>), or null when no cell is empty. A drawing
+    /// is painted on it; in a converted picture it is the color of the largest flat area.
+    /// </summary>
+    public uint? CanvasColor
+    {
+        get
+        {
+            var document = Document;
+            var counts = new Dictionary<uint, int>();
+            uint? best = null;
+            var bestCount = 0;
+            for (var row = 0; row < document.Rows; row++)
+            {
+                for (var column = 0; column < document.Columns; column++)
+                {
+                    var cell = document[column, row];
+                    if (!IsEmpty(cell))
+                    {
+                        continue;
+                    }
+
+                    var color = document.Palette[cell.Background];
+                    var count = counts[color] = counts.GetValueOrDefault(color) + 1;
+                    if (count > bestCount)
+                    {
+                        (best, bestCount) = (color, count);
+                    }
+                }
+            }
+
+            return best;
+        }
+    }
+
+    /// <summary>True when a cell shows no tile shape: the tile has no set pixels, or the cell's two colors look the same.</summary>
+    public bool IsEmpty(TileCell cell) =>
+        Document.Tileset[cell.Tile].Mask.SetCount == 0 || Document.Palette[cell.Foreground] == Document.Palette[cell.Background];
+
+    /// <summary>
+    /// Gives the empty cells in the canvas color (<see cref="CanvasColor"/>) another color, as one undo step. When those cells use
+    /// one palette color that no other cell uses, that palette color is changed; otherwise the cells get the new color, which is
+    /// added to the palette when it is not in it (see <see cref="RecolorEmpty"/>). So changing it again does not add more colors.
+    /// </summary>
+    /// <returns>The number of cells changed.</returns>
+    /// <exception cref="InvalidOperationException">The color is new and the palette is full.</exception>
+    public int SetCanvasColor(uint color)
+    {
+        color &= 0xFFFFFF;
+        if (CanvasColor is not { } old || old == color)
+        {
+            return 0;
+        }
+
+        var document = Document;
+        var palette = document.Palette;
+        var canvasIndexes = new HashSet<int>();
+        var otherIndexes = new HashSet<int>();
+        var count = 0;
+        for (var row = 0; row < document.Rows; row++)
+        {
+            for (var column = 0; column < document.Columns; column++)
+            {
+                var cell = document[column, row];
+                if (IsEmpty(cell) && palette[cell.Background] == old)
+                {
+                    canvasIndexes.Add(cell.Foreground);
+                    canvasIndexes.Add(cell.Background);
+                    count++;
+                }
+                else
+                {
+                    otherIndexes.Add(cell.Foreground);
+                    otherIndexes.Add(cell.Background);
+                }
+            }
+        }
+
+        if (canvasIndexes.Count == 1 && !otherIndexes.Overlaps(canvasIndexes) && !palette.Colors.Contains(color))
+        {
+            Checkpoint();
+            Document.Palette = palette.With(canvasIndexes.First(), color);
+            AppearanceChanged?.Invoke();
+            return count;
+        }
+
+        return RecolorEmpty(color, old);
+    }
+
+    /// <summary>
     /// Gives every empty cell one color, as one undo step. A cell is empty when it shows no tile shape: the tile has no set pixels,
     /// or the cell's two colors are the same. A color that is not in the palette is added to it.
     /// </summary>
@@ -317,8 +406,7 @@ public sealed class Session(Random? random = null)
             for (var column = 0; column < document.Columns; column++)
             {
                 var cell = document[column, row];
-                var empty = document.Tileset[cell.Tile].Mask.SetCount == 0 || palette[cell.Foreground] == palette[cell.Background];
-                if (empty && (only is null || palette[cell.Background] == only))
+                if (IsEmpty(cell) && (only is null || palette[cell.Background] == only))
                 {
                     matches.Add((column, row));
                 }

@@ -89,7 +89,15 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int GridResampleColumn => PanelLeft + 13;
 
-    public int HintsTop => GridControlRow + 2;
+    /// <summary>The Canvas heading, with the color of the empty cells.</summary>
+    public int CanvasHeadingRow => GridControlRow + 2;
+
+    /// <summary>The row with the canvas color button: a swatch 3 wide at the start. A click opens the color editor.</summary>
+    public int CanvasControlRow => CanvasHeadingRow + 1;
+
+    public int HintsTop => CanvasControlRow + 2;
+
+    public bool IsCanvasColor(int column, int row) => row == CanvasControlRow && column >= PanelLeft && column < PanelLeft + 3;
 
     /// <summary>-1 for the grid's - button, 1 for its + button, or null.</summary>
     public int? GridButtonAt(int column, int row) =>

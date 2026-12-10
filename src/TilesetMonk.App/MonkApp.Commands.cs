@@ -36,6 +36,9 @@ internal sealed partial class MonkApp
         "                              (also Ctrl+click a color in the panel)",
         "  empty <color> [<old color>] give every empty cell (no tile shape shown) a color: a palette number",
         "                              or #rrggbb; with an old color, only the empty cells in that color",
+        "  canvas [color]              the canvas color: the empty cells in the color most of them show; a",
+        "                              palette number or #rrggbb, or none to open the color editor (also",
+        "                              the color button under Canvas in the panel)",
         "  outline on|off              a line inside the edge of every tile's shape",
         "  outline color [#rrggbb]     the color of the outline; without a color, open the color editor",
         "                              (also the color button by Outline in the panel)",
@@ -205,7 +208,7 @@ internal sealed partial class MonkApp
                 var colorIndex = Number(Arg(args, 0, "color <n> [#rrggbb]"), 0, session.Document.Palette.Count - 1);
                 if (args.Length == 1)
                 {
-                    OpenColorEditor(colorIndex);
+                    OpenColorEditor(ColorEditorTarget.PaletteColor, colorIndex);
                     break;
                 }
 
@@ -219,6 +222,15 @@ internal sealed partial class MonkApp
                 break;
             case "empty":
                 RecolorEmpty(args);
+                break;
+            case "canvas":
+                if (args.Length == 0)
+                {
+                    OpenColorEditor(ColorEditorTarget.Canvas);
+                    break;
+                }
+
+                SetCanvasColor(ColorArgument(args[0]));
                 break;
             case "swap":
                 // Only the brush changes; the palette colors stay where they are.
@@ -343,7 +355,7 @@ internal sealed partial class MonkApp
         const string usage = "outline on|off, outline color [#rrggbb], outline width <n>";
         if (args is [var only] && only.Equals("color", StringComparison.OrdinalIgnoreCase))
         {
-            OpenColorEditor(null);
+            OpenColorEditor(ColorEditorTarget.Outline);
             return;
         }
 
@@ -439,7 +451,7 @@ internal sealed partial class MonkApp
             _gridColumns = null;
         }
 
-        if (_colorEditor?.Index >= _session.Document.Palette.Count)
+        if (_colorEditor is { Target: ColorEditorTarget.PaletteColor } editor && editor.Index >= _session.Document.Palette.Count)
         {
             _colorEditor = null;
         }
