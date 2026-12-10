@@ -8,6 +8,7 @@ internal sealed partial class MonkApp
     private static readonly string[] _hints =
     [
         "L paint, R pick",
+        "Alt+L erase",
         "M or Ctrl+L drag scroll",
         "Tile: L brush, R edit",
         "Color: L fg, R bg",

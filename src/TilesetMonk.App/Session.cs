@@ -27,6 +27,9 @@ public sealed class Session(Random? random = null)
     // claimed yet (from a project file, or the starting tiles). Replaced, never changed in place, so undo steps can share it.
     private Guid?[] _origins = [];
 
+    // The owner of the document's blank tile that the eraser paints: no tileset has this id.
+    private static readonly Guid _eraserOrigin = Guid.Empty;
+
     public TileDocument Document { get; private set; } = new(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
 
     /// <summary>
@@ -170,6 +173,56 @@ public sealed class Session(Random? random = null)
         }
 
         Document[column, row] = painted;
+        IsDirty = true;
+        return true;
+    }
+
+    /// <summary>
+    /// The palette color an eraser stroke paints with: the canvas color (<see cref="CanvasColor"/>), or the brush's background when
+    /// no cell is empty. Taken once at the start of a stroke, because finding the canvas color reads every cell.
+    /// </summary>
+    public byte EraseColor() => CanvasColor is { } color ? Document.Palette.Nearest(color) : Brush.Background;
+
+    /// <summary>
+    /// Makes one cell blank: a tile with no set pixels, in <paramref name="color"/> on both sides. Returns false if the cell is
+    /// outside the document or already blank in that color. The blank tile belongs to no tileset, so editing a tile never changes
+    /// erased cells; it is added to the document when missing. With <paramref name="checkpoint"/>, the document is remembered for
+    /// undo first, but only if the cell really changes.
+    /// </summary>
+    public bool Erase(int column, int row, byte color, bool checkpoint)
+    {
+        if (column < 0 || row < 0 || column >= Document.Columns || row >= Document.Rows)
+        {
+            return false;
+        }
+
+        var tiles = Document.Tileset;
+        var blank = Enumerable.Range(0, tiles.Count).FirstOrDefault(i => OriginOf(i) == _eraserOrigin && tiles[i].Mask.SetCount == 0, -1);
+        var cell = Document[column, row];
+        if (blank >= 0 && cell == new TileCell(blank, color, color))
+        {
+            return false;
+        }
+
+        if (blank < 0 && tiles.Count >= Tileset.MaxTiles)
+        {
+            throw new InvalidOperationException($"The drawing uses {Tileset.MaxTiles} different tiles, the most it can hold; there is no room for a blank one.");
+        }
+
+        if (checkpoint)
+        {
+            Checkpoint();
+        }
+
+        if (blank < 0)
+        {
+            blank = tiles.Count;
+            Document.Tileset = tiles.Add(new Tile("blank", new TileMask(tiles.Width, tiles.Height, new bool[tiles.Width * tiles.Height])));
+            Claim(blank, _eraserOrigin);
+            AppearanceChanged?.Invoke();
+        }
+
+        Document[column, row] = new TileCell(blank, color, color);
         IsDirty = true;
         return true;
     }

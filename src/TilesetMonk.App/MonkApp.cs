@@ -35,6 +35,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private bool _strokeChanged;
     private bool _strokeValue;
     private (int Column, int Row, int ViewX, int ViewY) _panStart;
+    private byte _eraseColor;
     private (int X, int Y) _lastPaint;
 
     // A yes/no question (shown on the message line when asked), such as before Resample; nothing else happens until it is answered.
@@ -44,6 +45,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     {
         None,
         Paint,
+        Erase,
         Pixels,
         Pan,
     }
@@ -620,6 +622,14 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 _stroke = Stroke.Pan;
                 _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
                 break;
+            case MouseButton.Left when (mouse.Modifiers & KeyModifiers.Alt) != 0:
+                // Alt+left erases: a blank tile in the canvas color, taken once for the whole stroke.
+                _stroke = Stroke.Erase;
+                _strokeChanged = false;
+                _eraseColor = _session.EraseColor();
+                _lastPaint = (docX, docY);
+                EraseAt(docX, docY);
+                break;
             case MouseButton.Left:
                 _stroke = Stroke.Paint;
                 _strokeChanged = false;
@@ -762,6 +772,14 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
                 _lastPaint = (docX, docY);
                 break;
+            case Stroke.Erase when mouse.Button == MouseButton.Left:
+                foreach (var (lineX, lineY) in CellLine.Between(_lastPaint, (docX, docY)))
+                {
+                    EraseAt(lineX, lineY);
+                }
+
+                _lastPaint = (docX, docY);
+                break;
             case Stroke.Pixels when mouse.Button == MouseButton.Left && _editingTile is { } tile:
                 var grid = layout.Editor(_session.Tiles.Width, _session.Tiles.Height);
                 if (grid.PixelAt(mouse.Column, mouse.Row) is var (x, y))
@@ -790,6 +808,21 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         catch (InvalidOperationException ex)
         {
             // A tile that cannot join the drawing (another size, or the drawing has all the tiles it can hold).
+            Say(ex.Message, error: true);
+        }
+    }
+
+    private void EraseAt(int docX, int docY)
+    {
+        try
+        {
+            if (_session.Erase(docX, docY, _eraseColor, checkpoint: !_strokeChanged))
+            {
+                _strokeChanged = true;
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
             Say(ex.Message, error: true);
         }
     }

@@ -809,4 +809,58 @@ public sealed class SessionTests
         Assert.Equal(2, session.Library.Selected);
         Assert.Equal(1, session.Brush.Tile);
     }
+
+    [Fact]
+    public void Erase_PaintedCell_MakesItBlankInCanvasColor()
+    {
+        var session = new Session { Brush = new Brush(1, 3, 2, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var color = session.EraseColor();
+
+        Assert.True(session.Erase(0, 0, color, checkpoint: true));
+
+        var cell = session.Document[0, 0];
+        Assert.Equal(0, session.Document.Tileset[cell.Tile].Mask.SetCount);
+        Assert.Equal(session.Document.Palette[session.Document[1, 0].Background], session.Document.Palette[cell.Background]);
+        Assert.Equal(cell.Background, cell.Foreground);
+    }
+
+    [Fact]
+    public void Erase_TwoCells_AddsOneBlankTileAndUndoRemovesIt()
+    {
+        var session = new Session { Brush = new Brush(1, 3, 0, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var count = session.Document.Tileset.Count;
+
+        session.Erase(0, 0, 0, checkpoint: true);
+        session.Erase(1, 0, 0, checkpoint: false);
+
+        Assert.Equal(count + 1, session.Document.Tileset.Count);
+        Assert.Equal(session.Document[0, 0], session.Document[1, 0]);
+        session.Undo();
+        Assert.Equal(count, session.Document.Tileset.Count);
+        Assert.Equal("full", session.Document.Tileset[session.Document[0, 0].Tile].Name);
+    }
+
+    [Fact]
+    public void Erase_BlankCell_ReturnsFalse()
+    {
+        var session = new Session();
+        session.Erase(0, 0, 0, checkpoint: true);
+
+        Assert.False(session.Erase(0, 0, 0, checkpoint: true));
+        Assert.False(session.Erase(-1, 0, 0, checkpoint: true));
+    }
+
+    [Fact]
+    public void SetTile_EmptyTileOfTileset_LeavesErasedCellsBlank()
+    {
+        var session = new Session();
+        session.Erase(0, 0, 0, checkpoint: true);
+        var empty = session.Tiles[0];
+
+        session.SetTile(0, empty with { Mask = empty.Mask.With(1, 1, true) });
+
+        Assert.Equal(0, session.Document.Tileset[session.Document[0, 0].Tile].Mask.SetCount);
+    }
 }
