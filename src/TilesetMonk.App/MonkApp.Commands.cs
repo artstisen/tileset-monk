@@ -21,10 +21,13 @@ internal sealed partial class MonkApp
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
         "Tiles",
-        "  tiles <folder|file.tiles> [pattern]   load a tileset (pattern default *.png)",
-        "  tiles reset                 go back to the built-in tiles",
+        "  tiles <folder|file.tiles> [pattern]   add a tileset from a file or tile pictures (*.png)",
+        "  tiles reset                 add the built-in tiles as a tileset",
+        "  tileset next|prev|<n>       show another tileset to paint with (also < and > in the panel)",
+        "  tileset add                 add a copy of the tileset shown, to change (also + in the panel)",
+        "  tileset delete              delete the tileset shown; the drawing keeps the tiles it uses",
         "  The tileset in use is saved in the data folder next to the program, and comes back at the next start.",
-        "  savetiles <file.tiles>      save the tileset",
+        "  savetiles <file.tiles>      save the tileset shown",
         "  edit [n]                    edit a tile (right-click a tile); Esc or 'done' to finish",
         "  newtile [name]              add an empty tile and edit it",
         "Brush and colors",
@@ -152,7 +155,7 @@ internal sealed partial class MonkApp
             case "tiles" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):
                 session.ResetTiles();
                 DocumentReplaced();
-                Say($"Built-in tiles back ({session.Document.Tileset.Count}); they are the saved tileset now. {Describe()}");
+                Say($"Built-in tiles added as tileset {session.Library.Count}. {Describe()}");
                 break;
             case "tiles":
                 // A last word with * or ? is the pattern; everything before it is the folder or file, spaces included.
@@ -161,30 +164,33 @@ internal sealed partial class MonkApp
                     PathArgument(parsed, 0, hasPattern ? parsed.Count - 1 : null, "tiles <folder|file.tiles> [pattern]"),
                     hasPattern ? args[^1] : "*.png");
                 DocumentReplaced();
-                Say($"{session.Document.Tileset.Count} tiles loaded. {Describe()}");
+                Say($"{session.Tiles.Count} tiles loaded as tileset {session.Library.Count}. {Describe()}");
                 break;
             case "savetiles":
                 var tilesFile = PathArgument(parsed, 0, null, "savetiles <file.tiles>");
-                ProjectFile.SaveTileset(session.Document.Tileset, tilesFile);
-                Say($"Saved {session.Document.Tileset.Count} tiles to {tilesFile}");
+                ProjectFile.SaveTileset(session.Tiles, tilesFile);
+                Say($"Saved {session.Tiles.Count} tiles to {tilesFile}");
                 break;
             case "edit":
-                _editingTile = args.Length > 0 ? Number(args[0], 0, session.Document.Tileset.Count - 1) : session.Brush.Tile;
+                _editingTile = args.Length > 0 ? Number(args[0], 0, session.Tiles.Count - 1) : session.Brush.Tile;
                 session.Brush = session.Brush with { Tile = _editingTile.Value };
                 Say("Click pixels to set or clear them. Esc or 'done' when finished.");
                 break;
             case "newtile":
-                var index = session.AddTile(args.Length > 0 ? string.Join(' ', args) : $"tile{session.Document.Tileset.Count + 1}");
+                var index = session.AddTile(args.Length > 0 ? string.Join(' ', args) : $"tile{session.Tiles.Count + 1}");
                 _editingTile = index;
                 session.Brush = session.Brush with { Tile = index };
                 Say($"Tile {index} added. Click pixels to draw it.");
+                break;
+            case "tileset":
+                TilesetCommand(args);
                 break;
             case "done":
                 _editingTile = null;
                 Say("Tile editor closed.");
                 break;
             case "tile":
-                session.Brush = session.Brush with { Tile = Number(Arg(args, 0, "tile <n>"), 0, session.Document.Tileset.Count - 1) };
+                session.Brush = session.Brush with { Tile = Number(Arg(args, 0, "tile <n>"), 0, session.Tiles.Count - 1) };
                 break;
             case "fg":
                 session.Brush = session.Brush with { Foreground = (byte)Number(Arg(args, 0, "fg <n>"), 0, session.Document.Palette.Count - 1) };
@@ -290,6 +296,40 @@ internal sealed partial class MonkApp
 
         ConvertIfPicture($"Grid {columns} x {rows?.ToString(CultureInfo.InvariantCulture) ?? "auto"}");
     }
+
+    private void TilesetCommand(string[] args)
+    {
+        const string usage = "tileset next|prev|<n>|add|delete";
+        var session = _session;
+        var what = Arg(args, 0, usage).ToLowerInvariant();
+        switch (what)
+        {
+            case "next" or ">":
+                session.StepTileset(1);
+                break;
+            case "prev" or "previous" or "<":
+                session.StepTileset(-1);
+                break;
+            case "add" or "+":
+                session.CopyTileset();
+                Say(string.Create(CultureInfo.InvariantCulture, $"Tileset {session.Library.Count} added, a copy of the one shown. Change its tiles and the original stays as it was."));
+                return;
+            case "delete":
+                session.DeleteTileset();
+                Say(string.Create(CultureInfo.InvariantCulture, $"Tileset deleted; {session.Library.Count} left. The drawing keeps any tiles it uses. Ctrl+Z brings it back."));
+                EndTileEditing();
+                return;
+            default:
+                session.SelectTileset(Number(what, 1, session.Library.Count) - 1);
+                break;
+        }
+
+        EndTileEditing();
+        Say(string.Create(CultureInfo.InvariantCulture, $"Tileset {session.Library.Selected + 1} of {session.Library.Count}: {session.Tiles.Count} tiles."));
+    }
+
+    // The tile editor shows a tile of the tileset in the panel, so it closes when another tileset is shown.
+    private void EndTileEditing() => _editingTile = null;
 
     private void RecolorEmpty(string[] args)
     {
@@ -456,7 +496,7 @@ internal sealed partial class MonkApp
             _colorEditor = null;
         }
 
-        if (_editingTile >= _session.Document.Tileset.Count)
+        if (_editingTile >= _session.Tiles.Count)
         {
             _editingTile = null;
         }

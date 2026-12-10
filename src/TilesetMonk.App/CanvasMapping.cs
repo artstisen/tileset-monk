@@ -3,13 +3,19 @@ using AsciiCanvas;
 
 namespace TilesetMonk.App;
 
-/// <summary>How a document is shown on the canvas: tile i is the custom glyph U+E000 + i, palette index i is canvas color i.</summary>
+/// <summary>
+/// How a document is shown on the canvas: document tile i is the custom glyph U+E000 + i, tile i of the selected tileset (the
+/// panel's) is U+E100 + i, and palette index i is canvas color i.
+/// </summary>
 public static class CanvasMapping
 {
     /// <summary>The canvas color the outline of the tiles is drawn in; <see cref="PaletteFor"/> fills it with the document's outline color.</summary>
     public static CellColor OutlineColor => UiColors.Outline;
 
     public static Rune RuneFor(int tile) => new(CellCanvas.CustomGlyphFirst + tile);
+
+    /// <summary>The glyph of a tile of the selected tileset, as the panel, the brush and the tile editor show it.</summary>
+    public static Rune PanelRuneFor(int tile) => new(CellCanvas.CustomGlyphFirst + Tileset.MaxTiles + tile);
 
     public static CellStyle StyleFor(TileCell cell) => new(CellColor.FromIndex(cell.Foreground), CellColor.FromIndex(cell.Background));
 
@@ -49,13 +55,21 @@ public static class CanvasMapping
         return new ColorPalette(colors, UiColors.Values[1], UiColors.Values[0]);
     }
 
-    /// <summary>Makes every tile of the tileset a glyph on the canvas (and removes glyphs of tiles that are gone).</summary>
-    public static void ApplyTileset(CellCanvas canvas, Tileset tileset)
+    /// <summary>
+    /// Makes every tile of the document and of the selected tileset a glyph on the canvas (and removes glyphs of tiles that are
+    /// gone).
+    /// </summary>
+    public static void ApplyTilesets(CellCanvas canvas, Tileset document, Tileset panel)
     {
         canvas.ClearGlyphs();
-        for (var i = 0; i < tileset.Count; i++)
+        for (var i = 0; i < document.Count; i++)
         {
-            canvas.SetGlyph(RuneFor(i), BitmapFor(tileset[i].Mask));
+            canvas.SetGlyph(RuneFor(i), BitmapFor(document[i].Mask));
+        }
+
+        for (var i = 0; i < panel.Count; i++)
+        {
+            canvas.SetGlyph(PanelRuneFor(i), BitmapFor(panel[i].Mask));
         }
     }
 }

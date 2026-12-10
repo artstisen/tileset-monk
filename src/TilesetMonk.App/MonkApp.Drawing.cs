@@ -23,7 +23,7 @@ internal sealed partial class MonkApp
         _adjuster.Refresh(_session);
         if (_appearanceChanged)
         {
-            CanvasMapping.ApplyTileset(canvas, document.Tileset);
+            CanvasMapping.ApplyTilesets(canvas, document.Tileset, _session.Tiles);
             _appearanceChanged = false;
         }
 
@@ -134,7 +134,7 @@ internal sealed partial class MonkApp
 
     private void DrawTileEditor(ScreenLayout layout, int index)
     {
-        var tileset = _session.Document.Tileset;
+        var tileset = _session.Tiles;
         var tile = tileset[index];
         var grid = layout.Editor(tileset.Width, tileset.Height);
         var view = layout.View;
@@ -162,7 +162,7 @@ internal sealed partial class MonkApp
         {
             for (var x = 0; x < 12; x++)
             {
-                canvas.SetCell(left + x, grid.Top + 1 + y, CanvasMapping.RuneFor(index), style);
+                canvas.SetCell(left + x, grid.Top + 1 + y, CanvasMapping.PanelRuneFor(index), style);
             }
         }
 
@@ -252,12 +252,13 @@ internal sealed partial class MonkApp
         var text = UiColors.Normal;
 
         using var clip = canvas.PushClip(panel);
-        canvas.Write(x0, panel.Y, string.Create(CultureInfo.InvariantCulture, $"Tiles ({document.Tileset.Count})"), heading);
+        var tiles = _session.Tiles;
+        canvas.Write(x0, panel.Y, string.Create(CultureInfo.InvariantCulture, $"Tiles ({tiles.Count})"), heading);
         var glyphStyle = new CellStyle(UiColors.PixelSet, UiColors.PixelClear);
-        for (var i = 0; i < document.Tileset.Count; i++)
+        for (var i = 0; i < tiles.Count; i++)
         {
             var (column, row) = layout.TileCell(i);
-            canvas.SetCell(column, row, CanvasMapping.RuneFor(i), glyphStyle);
+            canvas.SetCell(column, row, CanvasMapping.PanelRuneFor(i), glyphStyle);
             if (i == brush.Tile)
             {
                 var marker = i == _editingTile ? ('<', '>') : ('[', ']');
@@ -266,7 +267,24 @@ internal sealed partial class MonkApp
             }
         }
 
-        canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {document.Tileset[brush.Tile].Name}", dim);
+        canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {tiles[brush.Tile].Name}", dim);
+
+        // The tilesets: < and > step through them, + adds a copy of the one shown.
+        var library = _session.Library;
+        var button = new CellStyle(UiColors.White, UiColors.Bar);
+        canvas.Write(layout.TilesetPreviousColumn, layout.TilesetRow, " < ", button);
+        canvas.Write(
+            layout.TilesetPreviousColumn + 4,
+            layout.TilesetRow,
+            string.Create(CultureInfo.InvariantCulture, $"{library.Selected + 1}/{library.Count}"),
+            text);
+        canvas.Write(layout.TilesetNextColumn, layout.TilesetRow, " > ", button);
+        canvas.Write(
+            layout.TilesetAddColumn,
+            layout.TilesetRow,
+            " + ",
+            library.Count < TilesetLibrary.MaxSets ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
+        canvas.Write(layout.TilesetAddColumn + 4, layout.TilesetRow, "sets", dim);
         canvas.Write(
             x0,
             layout.RandomRow,
@@ -291,7 +309,7 @@ internal sealed partial class MonkApp
         var brushStyle = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
         for (var i = 0; i < 3; i++)
         {
-            canvas.SetCell(x0 + 6 + i, layout.BrushRow, CanvasMapping.RuneFor(brush.Tile), brushStyle);
+            canvas.SetCell(x0 + 6 + i, layout.BrushRow, CanvasMapping.PanelRuneFor(brush.Tile), brushStyle);
         }
 
         canvas.Write(x0 + 10, layout.BrushRow, brush.Mode.ToString().ToLowerInvariant(), text);
@@ -303,7 +321,6 @@ internal sealed partial class MonkApp
             canvas.Write(column, layout.AdjustKindRow, label, kind == _adjuster.Kind ? new CellStyle(UiColors.Black, UiColors.Accent) : text);
         }
 
-        var button = new CellStyle(UiColors.White, UiColors.Bar);
         canvas.Write(layout.AdjustMinusColumn, layout.AdjustButtonRow, "  -  ", button);
         canvas.Write(layout.AdjustMinusColumn + 6, layout.AdjustButtonRow, _adjuster.Describe(_adjuster.Kind), text);
         canvas.Write(layout.AdjustPlusColumn, layout.AdjustButtonRow, "  +  ", button);

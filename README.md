@@ -20,7 +20,9 @@ Type commands in the line at the bottom (F1 shows them all):
 | Command | What it does |
 |---|---|
 | `open <file>` | Open a project (`.tmonk`) or convert a picture |
-| `tiles <folder\|file.tiles> [pattern]` | Load a tileset, such as `tiles test-data tile-example*.png` |
+| `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles test-data tile-example*.png`; with a picture open, the picture is converted again with it |
+| `tileset next\|prev\|<n>` | Show another tileset to paint with; also < and > under the tiles, where the panel shows which one of how many (`2/10`) |
+| `tileset add`, `tileset delete` | Add a copy of the tileset shown (also + under the tiles), to change its tiles and keep the original; or delete the tileset shown |
 | `grid <columns> [rows\|auto]`, `colors <n>` | Grid size and palette size; the picture is converted again. In the panel, Grid: - and + choose a size (Shift+click halves or doubles), and Resample converts again (a drawing without a picture is scaled instead). When there are unsaved changes, which converting again would lose, Resample asks y/n first |
 | `edit [n]`, `newtile [name]` | Edit a tile's pixels (or right-click a tile in the panel) |
 | `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
@@ -29,11 +31,11 @@ Type commands in the line at the bottom (F1 shows them all):
 | `color <n> [#rrggbb]` | Change a palette color everywhere it is used; without a color, or with Ctrl+click on a color in the panel, open the color editor |
 | `colors from <file>` | Take the palette of another picture or project, and keep it: the tiles stay as they are, and each cell gets the nearest new colors (`colors <n>` goes back to fitting a palette to the picture) |
 | `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +. The three totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
-| `tiles reset` | Go back to the built-in tiles |
+| `tiles reset` | Add the built-in tiles as a tileset |
 | `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
 | `canvas [color]` | The canvas color: the color most empty cells show, such as the background of a drawing. Gives those cells another color, a palette number or `#rrggbb`; without a color, or with the color button under "Canvas" in the panel, open the color editor |
 | `outline on\|off`, `outline color [#rrggbb]`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports; also On/Off, - and + for the width, and a color button that opens the color editor, under "Outline" in the panel |
-| `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset |
+| `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset shown |
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export |
 | `zoom in\|out\|reset\|<size>` | Bigger or smaller cells; also Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0 |
 | `undo`, `redo`, `quit` | |
@@ -41,9 +43,12 @@ Type commands in the line at the bottom (F1 shows them all):
 File names may contain spaces without quotes (`open C:\Pictures\my city.png`, `export my city.svg style=rounded`); `~` is
 the home folder. Decimal numbers take a point or a comma (`outline width 0.2` or `0,2`).
 
-The tileset in use is saved in a `data` folder next to the program (or in your application data, when the program folder cannot
-be written to) and comes back at the next start. So do the last 25 commands typed (`history.txt` there): Up and Down recall
-them.
+A drawing can use tiles from several tilesets: painting with a tile from the tileset shown adds it to the drawing, and cells
+painted earlier keep their tiles when you show another tileset. Changing a tile in the tile editor changes it in the tileset
+and in the cells painted with it. Converting a picture uses the tileset shown.
+
+The tilesets are saved in a `data` folder next to the program (or in your application data, when the program folder cannot be
+written to) and come back at the next start. So do the last 25 commands typed (`history.txt` there): Up and Down recall them.
 
 The color editor shows the color, the color chosen so far, the palette, and variations around the chosen color: hue to the
 left and right, lighter and darker up and down, and a row from less to more saturated. Click a palette color to start from it,

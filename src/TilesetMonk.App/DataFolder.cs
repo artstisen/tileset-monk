@@ -1,13 +1,16 @@
 namespace TilesetMonk.App;
 
 /// <summary>
-/// Where Tileset Monk keeps its own files between runs (the tileset in use): a <c>data</c> folder next to the program, so the data
-/// goes with the program folder. Only when the program folder cannot be written to (a program installed for all users) is it
+/// Where Tileset Monk keeps its own files between runs (the tilesets, the last commands): a <c>data</c> folder next to the
+/// program, so the data goes with the program folder. Only when the program folder cannot be written to (a program installed for all users) is it
 /// "TilesetMonk/data" in the user's application data. The folder is made at the first start.
 /// </summary>
 public static class DataFolder
 {
-    /// <summary>The file the tileset in use is saved to, in the data folder.</summary>
+    /// <summary>
+    /// The one tileset file of a data folder from before there were several tilesets; it becomes the first tileset of the library
+    /// (<see cref="TilesetStore"/>).
+    /// </summary>
     public const string TilesetFile = "tileset.tiles";
 
     /// <summary>The data folder for this program.</summary>

@@ -22,9 +22,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private int? _gridColumns;
     private Confirmation? _confirm;
     private string? _answerText;
-    private string? _tilesetFile;
+    private string? _tilesetsFolder;
     private string? _historyFile;
-    private Tileset? _savedTileset;
+    private TilesetLibrary? _savedLibrary;
     private bool _showHelp;
     private bool _appearanceChanged = true;
     private (int Column, int Row)? _hover;
@@ -49,7 +49,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     }
 
     private ScreenLayout Layout =>
-        new(canvas.Columns, canvas.Rows, _session.Document.Tileset.Count, _session.Document.Palette.Count);
+        new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Document.Palette.Count);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -62,7 +62,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             Execute($"open \"{startFile}\"");
         }
 
-        SaveTilesetIfChanged();
+        SaveTilesetsIfChanged();
         Draw();
         while (true)
         {
@@ -81,7 +81,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 return;
             }
 
-            SaveTilesetIfChanged();
+            SaveTilesetsIfChanged();
             Draw();
         }
     }
@@ -121,8 +121,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         Say(question);
     }
 
-    // The tileset in use and the last commands come back at the next start: they are read from the data folder here, and saved
-    // when they change.
+    // The tilesets and the last commands come back at the next start: they are read from the data folder here, and saved when
+    // they change.
     private void LoadDataFolder()
     {
         string folder;
@@ -133,24 +133,28 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Say($"The data folder could not be made ({ex.Message}); using the built-in tiles.", error: true);
-            _savedTileset = _session.Document.Tileset;
             return;
         }
 
         try
         {
-            _tilesetFile = Path.Combine(folder, DataFolder.TilesetFile);
-            if (File.Exists(_tilesetFile))
+            // A data folder from before there were several tilesets has one tileset file; it becomes the first tileset.
+            var tilesetsFolder = Path.Combine(folder, TilesetStore.FolderName);
+            var oldTileset = Path.Combine(folder, DataFolder.TilesetFile);
+            var library = TilesetStore.Load(tilesetsFolder);
+            _savedLibrary = library;
+            library ??= File.Exists(oldTileset) ? new TilesetLibrary([ProjectFile.LoadTileset(oldTileset)]) : null;
+            if (library is not null)
             {
-                _session.StartWith(ProjectFile.LoadTileset(_tilesetFile));
+                _session.StartWith(library);
             }
+
+            _tilesetsFolder = tilesetsFolder;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            Say($"The saved tileset could not be read ({ex.Message}); using the built-in tiles.", error: true);
+            Say($"The saved tilesets could not be read ({ex.Message}); using the built-in tiles, which are not saved.", error: true);
         }
-
-        _savedTileset = _session.Document.Tileset;
 
         try
         {
@@ -182,25 +186,26 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
-    // Saved when the tileset object changes (tilesets are immutable, so a new object is a change), but not in the middle of a
-    // tile-editor stroke. The write is safe (SafeFile), so a crash never leaves a half file. If saving fails, it stops trying.
-    private void SaveTilesetIfChanged()
+    // Saved when the library object changes (it is immutable, so a new object is a change; only the tilesets that changed are
+    // written), but not in the middle of a tile-editor stroke. The writes are safe (SafeFile), so a crash never leaves a half
+    // file. If saving fails, it stops trying.
+    private void SaveTilesetsIfChanged()
     {
-        var tileset = _session.Document.Tileset;
-        if (_tilesetFile is null || _stroke != Stroke.None || (ReferenceEquals(tileset, _savedTileset) && File.Exists(_tilesetFile)))
+        var library = _session.Library;
+        if (_tilesetsFolder is null || _stroke != Stroke.None || ReferenceEquals(library, _savedLibrary))
         {
             return;
         }
 
         try
         {
-            ProjectFile.SaveTileset(tileset, _tilesetFile);
-            _savedTileset = tileset;
+            TilesetStore.Save(_tilesetsFolder, library, _savedLibrary);
+            _savedLibrary = library;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say($"The tileset could not be saved to the data folder ({ex.Message}).", error: true);
-            _tilesetFile = null;
+            Say($"The tilesets could not be saved to the data folder ({ex.Message}).", error: true);
+            _tilesetsFolder = null;
         }
     }
 
@@ -594,11 +599,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         if (_editingTile is { } tile)
         {
-            var grid = layout.Editor(_session.Document.Tileset.Width, _session.Document.Tileset.Height);
+            var grid = layout.Editor(_session.Tiles.Width, _session.Tiles.Height);
             if (mouse.Button == MouseButton.Left && grid.PixelAt(mouse.Column, mouse.Row) is var (x, y))
             {
                 // A stroke sets every pixel it touches to the opposite of the first one, like a paint program.
-                _strokeValue = !_session.Document.Tileset[tile].Mask[x, y];
+                _strokeValue = !_session.Tiles[tile].Mask[x, y];
                 _stroke = Stroke.Pixels;
                 _strokeChanged = false;
                 SetPixel(tile, x, y);
@@ -637,6 +642,17 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             _adjuster.Step(_session, direction);
             Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe(_adjuster.Kind)}; Reset goes back to the original.");
+            return;
+        }
+
+        if (layout.TilesetButtonAt(mouse.Column, mouse.Row) is { } tilesetButton)
+        {
+            Execute(tilesetButton switch
+            {
+                -1 => "tileset prev",
+                1 => "tileset next",
+                _ => "tileset add",
+            });
             return;
         }
 
@@ -745,7 +761,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 _lastPaint = (docX, docY);
                 break;
             case Stroke.Pixels when mouse.Button == MouseButton.Left && _editingTile is { } tile:
-                var grid = layout.Editor(_session.Document.Tileset.Width, _session.Document.Tileset.Height);
+                var grid = layout.Editor(_session.Tiles.Width, _session.Tiles.Height);
                 if (grid.PixelAt(mouse.Column, mouse.Row) is var (x, y))
                 {
                     SetPixel(tile, x, y);
@@ -762,15 +778,23 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void PaintAt(int docX, int docY)
     {
-        if (_session.Paint(docX, docY, checkpoint: !_strokeChanged))
+        try
         {
-            _strokeChanged = true;
+            if (_session.Paint(docX, docY, checkpoint: !_strokeChanged))
+            {
+                _strokeChanged = true;
+            }
+        }
+        catch (InvalidOperationException ex)
+        {
+            // A tile that cannot join the drawing (another size, or the drawing has all the tiles it can hold).
+            Say(ex.Message, error: true);
         }
     }
 
     private void SetPixel(int index, int x, int y)
     {
-        var tile = _session.Document.Tileset[index];
+        var tile = _session.Tiles[index];
         var mask = tile.Mask.With(x, y, _strokeValue);
         if (!ReferenceEquals(mask, tile.Mask))
         {

@@ -13,8 +13,8 @@ public sealed class Session(Random? random = null)
 
     private const int MaxUndo = 100;
 
-    private readonly List<TileDocument> _undo = [];
-    private readonly List<TileDocument> _redo = [];
+    private readonly List<Snapshot> _undo = [];
+    private readonly List<Snapshot> _redo = [];
     private readonly Random _random = random ?? Random.Shared;
 
     // The size of the source picture, from the last conversion; unknown for a project until it is converted again.
@@ -24,6 +24,17 @@ public sealed class Session(Random? random = null)
     private bool _freshConversion;
 
     public TileDocument Document { get; private set; } = new(BuiltInTiles.Create(), BuiltInTiles.DefaultPalette(), 80, 30);
+
+    /// <summary>
+    /// The tilesets to paint with, and the one selected (<see cref="Tiles"/>). The document keeps the tiles it uses in a tileset
+    /// of its own (<see cref="TileDocument.Tileset"/>): painting with a tile it does not have yet adds the tile to it, so cells
+    /// painted from different tilesets keep their shapes. A document tile is the same as a library tile when both have the same
+    /// name and pixels.
+    /// </summary>
+    public TilesetLibrary Library { get; private set; } = new([BuiltInTiles.Create()]);
+
+    /// <summary>The selected tileset: the tiles in the panel, which painting, the tile editor and converting use.</summary>
+    public Tileset Tiles => Library.Current;
 
     public Brush Brush { get; set; } = new(1, 1, 0, BrushMode.All);
 
@@ -79,17 +90,23 @@ public sealed class Session(Random? random = null)
     /// <summary>Raised when the tileset or palette object changes, so the screen can update glyphs and colors.</summary>
     public event Action? AppearanceChanged;
 
-    /// <summary>Remembers the document before a change, for <see cref="Undo"/>. Call it once per user action (a whole paint stroke).</summary>
-    public void Checkpoint()
+    /// <summary>
+    /// Remembers the document and the tilesets before a change, for <see cref="Undo"/>. Call it once per user action (a whole
+    /// paint stroke). <paramref name="markDirty"/> false for a change of the tilesets only, which leaves the document as saved.
+    /// </summary>
+    public void Checkpoint(bool markDirty = true)
     {
-        _undo.Add(Document.Clone());
+        _undo.Add(new Snapshot(Document.Clone(), Library.Sets));
         if (_undo.Count > MaxUndo)
         {
             _undo.RemoveAt(0);
         }
 
         _redo.Clear();
-        IsDirty = true;
+        if (markDirty)
+        {
+            IsDirty = true;
+        }
     }
 
     public bool Undo() => Swap(_undo, _redo);
@@ -108,7 +125,24 @@ public sealed class Session(Random? random = null)
         }
 
         var cell = Document[column, row];
-        var painted = BrushForCell().Apply(cell);
+        var brush = BrushForCell();
+        Tile? added = null;
+        if (brush.Mode != BrushMode.Colors)
+        {
+            // The brush's tile is a tile of the selected tileset; the cell gets the document's copy of it, made if needed.
+            var tile = Tiles[brush.Tile];
+            var index = DocumentTileOf(tile);
+            if (index < 0)
+            {
+                CheckCanAdd(tile);
+                added = tile;
+                index = Document.Tileset.Count;
+            }
+
+            brush = brush with { Tile = index };
+        }
+
+        var painted = brush.Apply(cell);
         if (painted == cell)
         {
             return false;
@@ -119,9 +153,47 @@ public sealed class Session(Random? random = null)
             Checkpoint();
         }
 
+        if (added is not null)
+        {
+            Document.Tileset = Document.Tileset.Add(added);
+            AppearanceChanged?.Invoke();
+        }
+
         Document[column, row] = painted;
         IsDirty = true;
         return true;
+    }
+
+    /// <summary>The index of the document's copy of a tile (same name and pixels), or -1.</summary>
+    public int DocumentTileOf(Tile tile) => IndexIn(Document.Tileset, tile);
+
+    private static int IndexIn(Tileset tiles, Tile tile)
+    {
+        for (var i = 0; i < tiles.Count; i++)
+        {
+            if (tiles[i] == tile)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // A tile can join the document when it has the size of the document's tiles and there is room.
+    private void CheckCanAdd(Tile tile)
+    {
+        var tiles = Document.Tileset;
+        if (tile.Mask.Width != tiles.Width || tile.Mask.Height != tiles.Height)
+        {
+            throw new InvalidOperationException(
+                $"This tileset has {tile.Mask.Width} x {tile.Mask.Height} tiles and the drawing {tiles.Width} x {tiles.Height}; a drawing takes tiles of one size.");
+        }
+
+        if (tiles.Count >= Tileset.MaxTiles)
+        {
+            throw new InvalidOperationException($"The drawing uses {Tileset.MaxTiles} different tiles, the most it can hold.");
+        }
     }
 
     // The brush, with a random tile that is not empty when RandomTiles is on (and the tileset has such tiles).
@@ -132,18 +204,39 @@ public sealed class Session(Random? random = null)
             return Brush;
         }
 
-        var tileset = Document.Tileset;
+        var tileset = Tiles;
         var shapes = Enumerable.Range(0, tileset.Count).Where(i => tileset[i].Mask.SetCount > 0).ToArray();
         return shapes.Length == 0 ? Brush : Brush with { Tile = shapes[_random.Next(shapes.Length)] };
     }
 
-    /// <summary>Takes tile and colors from a cell into the brush.</summary>
+    /// <summary>
+    /// Takes tile and colors from a cell into the brush. The tile is looked for in the selected tileset, then in the others (which
+    /// is then selected); a tile in no tileset leaves the brush's tile as it was.
+    /// </summary>
     public void Pick(int column, int row)
     {
-        if (column >= 0 && row >= 0 && column < Document.Columns && row < Document.Rows)
+        if (column < 0 || row < 0 || column >= Document.Columns || row >= Document.Rows)
         {
-            var cell = Document[column, row];
-            Brush = Brush with { Tile = cell.Tile, Foreground = cell.Foreground, Background = cell.Background };
+            return;
+        }
+
+        var cell = Document[column, row];
+        Brush = Brush with { Foreground = cell.Foreground, Background = cell.Background };
+        var tile = Document.Tileset[cell.Tile];
+        foreach (var set in Enumerable.Range(0, Library.Count).OrderBy(i => i == Library.Selected ? 0 : 1))
+        {
+            var index = IndexIn(Library.Sets[set], tile);
+            if (index >= 0)
+            {
+                if (set != Library.Selected)
+                {
+                    Library = Library.Select(set);
+                    AppearanceChanged?.Invoke();
+                }
+
+                Brush = Brush with { Tile = index };
+                return;
+            }
         }
     }
 
@@ -216,68 +309,119 @@ public sealed class Session(Random? random = null)
     public void LoadTiles(string path, string pattern) =>
         UseTileset(Directory.Exists(path) ? TileImages.ReadFolder(path, pattern) : ProjectFile.LoadTileset(path));
 
-    /// <summary>Goes back to the built-in tiles (see <see cref="UseTileset"/>).</summary>
+    /// <summary>Adds the built-in tiles as a new tileset (see <see cref="UseTileset"/>).</summary>
     public void ResetTiles() => UseTileset(BuiltInTiles.Create());
 
     /// <summary>
-    /// Starts with a tileset (the one saved from the last run), before anything is done: no undo step, and the document is not
-    /// changed for saving.
+    /// Starts with the tilesets saved from the last run, before anything is done: no undo step, and the document, still empty,
+    /// takes the selected tileset's tiles.
     /// </summary>
-    public void StartWith(Tileset tileset)
+    public void StartWith(TilesetLibrary library)
     {
-        ArgumentNullException.ThrowIfNull(tileset);
-        Document = new TileDocument(tileset, Document.Palette, Document.Columns, Document.Rows);
+        ArgumentNullException.ThrowIfNull(library);
+        Library = library;
+        Document = new TileDocument(library.Current, Document.Palette, Document.Columns, Document.Rows);
         ClampBrush();
         AppearanceChanged?.Invoke();
     }
 
     /// <summary>
-    /// Uses another tileset. With a source picture, the picture is converted again; without one, the cells keep their tile
-    /// numbers (which the new tileset must have).
+    /// Adds a tileset to the library and selects it, as one undo step. With a source picture, the picture is converted again with
+    /// it; without one, the document is not changed.
     /// </summary>
     public void UseTileset(Tileset tileset)
     {
         ArgumentNullException.ThrowIfNull(tileset);
+        var library = Library.Add(tileset);
         if (SourceImage is not null)
         {
-            var image = ImageFile.Load(SourceImage);
-            Replace(Convert(image, tileset));
-            return;
+            var converted = Convert(ImageFile.Load(SourceImage), tileset);
+            Checkpoint();
+            Library = library;
+            Document = converted;
+            _freshConversion = true;
+        }
+        else
+        {
+            Checkpoint(markDirty: false);
+            Library = library;
         }
 
-        // Checked on a copy first, so a tileset with too few tiles leaves no empty undo step.
-        _ = new TileDocument(tileset, Document.Palette, Document.Columns, Document.Rows, Document.Cells);
-        Checkpoint();
-        Document.Tileset = tileset;
         ClampBrush();
         AppearanceChanged?.Invoke();
     }
 
-    /// <summary>Replaces a tile. A tile-editor stroke remembers the document once (<paramref name="checkpoint"/> on its first change).</summary>
+    /// <summary>Selects another tileset (no undo step: only what the panel offers changes).</summary>
+    public void SelectTileset(int index)
+    {
+        Library = Library.Select(index);
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Selects the next (1) or previous (-1) tileset, going round at the ends.</summary>
+    public void StepTileset(int step)
+    {
+        Library = Library.Step(step);
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Adds a copy of the selected tileset and selects it, as one undo step, so it can be changed and the original kept.</summary>
+    public void CopyTileset()
+    {
+        var library = Library.Add(Tiles);
+        Checkpoint(markDirty: false);
+        Library = library;
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Deletes the selected tileset, as one undo step; the document keeps any tiles it uses from it.</summary>
+    public void DeleteTileset()
+    {
+        var library = Library.RemoveCurrent();
+        Checkpoint(markDirty: false);
+        Library = library;
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Replaces a tile of the selected tileset, and the document's copies of it, so cells painted with it change too. A tile-editor
+    /// stroke remembers the document once (<paramref name="checkpoint"/> on its first change).
+    /// </summary>
     public void SetTile(int index, Tile tile, bool checkpoint = true)
     {
+        ArgumentNullException.ThrowIfNull(tile);
+        var old = Tiles[index];
         if (checkpoint)
         {
             Checkpoint();
         }
 
-        Document.Tileset = Document.Tileset.Replace(index, tile);
+        Library = Library.ReplaceCurrent(Tiles.Replace(index, tile));
+        var copy = DocumentTileOf(old);
+        if (copy >= 0)
+        {
+            Document.Tileset = Document.Tileset.Replace(copy, tile);
+        }
+
         AppearanceChanged?.Invoke();
     }
 
-    /// <summary>Adds an empty tile and returns its index.</summary>
+    /// <summary>Adds an empty tile to the selected tileset and returns its index.</summary>
     public int AddTile(string name)
     {
-        var tileset = Document.Tileset;
+        var tileset = Tiles;
         if (tileset.Count >= Tileset.MaxTiles)
         {
             throw new InvalidOperationException($"A tileset holds at most {Tileset.MaxTiles} tiles.");
         }
 
-        Checkpoint();
-        Document.Tileset = tileset.Add(new Tile(name, new TileMask(tileset.Width, tileset.Height, new bool[tileset.Width * tileset.Height])));
+        Checkpoint(markDirty: false);
+        Library = Library.ReplaceCurrent(tileset.Add(new Tile(name, new TileMask(tileset.Width, tileset.Height, new bool[tileset.Width * tileset.Height]))));
         AppearanceChanged?.Invoke();
-        return Document.Tileset.Count - 1;
+        return Tiles.Count - 1;
     }
 
     /// <summary>Changes the outline of the tiles (one undo step).</summary>
@@ -598,7 +742,7 @@ public sealed class Session(Random? random = null)
         var maxColor = (byte)(Document.Palette.Count - 1);
         Brush = Brush with
         {
-            Tile = Math.Min(Brush.Tile, Document.Tileset.Count - 1),
+            Tile = Math.Min(Brush.Tile, Tiles.Count - 1),
             Foreground = Math.Min(Brush.Foreground, maxColor),
             Background = Math.Min(Brush.Background, maxColor),
         };
@@ -609,7 +753,7 @@ public sealed class Session(Random? random = null)
         _sourceSize = (image.Width, image.Height);
         return TileConverter.Convert(
             image,
-            tileset ?? Document.Tileset,
+            tileset ?? Tiles,
             new ConversionOptions
             {
                 Columns = Columns,
@@ -627,19 +771,24 @@ public sealed class Session(Random? random = null)
         AppearanceChanged?.Invoke();
     }
 
-    private bool Swap(List<TileDocument> from, List<TileDocument> to)
+    private bool Swap(List<Snapshot> from, List<Snapshot> to)
     {
         if (from.Count == 0)
         {
             return false;
         }
 
-        to.Add(Document);
-        Document = from[^1];
+        to.Add(new Snapshot(Document, Library.Sets));
+        var snapshot = from[^1];
+        Document = snapshot.Document;
+        Library = new TilesetLibrary(snapshot.Sets, Library.Selected);
         from.RemoveAt(from.Count - 1);
         IsDirty = true;
         ClampBrush();
         AppearanceChanged?.Invoke();
         return true;
     }
+
+    // The document and the tilesets as they were before a change.
+    private sealed record Snapshot(TileDocument Document, IReadOnlyList<Tileset> Sets);
 }

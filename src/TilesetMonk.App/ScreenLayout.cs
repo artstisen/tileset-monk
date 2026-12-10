@@ -34,8 +34,17 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     // Tile rows are two apart: glyphs fill their cells, so rows right below each other would merge into one picture.
     public int TileInfoRow => TilesTop + (RowsFor(TileCount, TilesPerRow) * 2) - 1;
 
-    /// <summary>The row with the Random button (8 wide), right under the tiles.</summary>
-    public int RandomRow => TileInfoRow + 1;
+    /// <summary>The tilesets row, under the tiles: &lt; (3 wide), the number shown of all, &gt; and + (3 wide each).</summary>
+    public int TilesetRow => TileInfoRow + 1;
+
+    public int TilesetPreviousColumn => PanelLeft;
+
+    public int TilesetNextColumn => PanelLeft + 10;
+
+    public int TilesetAddColumn => PanelLeft + 14;
+
+    /// <summary>The row with the Random button (8 wide), under the tilesets row.</summary>
+    public int RandomRow => TilesetRow + 1;
 
     public int PaletteHeaderRow => RandomRow + 2;
 
@@ -46,6 +55,14 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int SwapColorsColumn => PanelLeft + 22;
 
     public bool IsSwapColors(int column, int row) => row == PaletteHeaderRow && column >= SwapColorsColumn && column < SwapColorsColumn + 3;
+
+    /// <summary>-1 for the tilesets' &lt; button, 1 for &gt;, 0 for +, or null.</summary>
+    public int? TilesetButtonAt(int column, int row) =>
+        row != TilesetRow ? null
+        : column >= TilesetPreviousColumn && column < TilesetPreviousColumn + 3 ? -1
+        : column >= TilesetNextColumn && column < TilesetNextColumn + 3 ? 1
+        : column >= TilesetAddColumn && column < TilesetAddColumn + 3 ? 0
+        : null;
 
     public bool IsRandomToggle(int column, int row) => row == RandomRow && column >= PanelLeft && column < PanelLeft + 8;
 

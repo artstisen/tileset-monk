@@ -161,4 +161,16 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsCanvasColor(_layout.PanelLeft + 3, _layout.CanvasControlRow));
         Assert.Equal(_layout.CanvasControlRow + 2, _layout.HintsTop);
     }
+
+    [Fact]
+    public void TilesetRow_SitsBetweenTileInfoAndRandom()
+    {
+        Assert.Equal(_layout.TileInfoRow + 1, _layout.TilesetRow);
+        Assert.Equal(_layout.TilesetRow + 1, _layout.RandomRow);
+        Assert.Equal(-1, _layout.TilesetButtonAt(_layout.TilesetPreviousColumn + 1, _layout.TilesetRow));
+        Assert.Equal(1, _layout.TilesetButtonAt(_layout.TilesetNextColumn + 2, _layout.TilesetRow));
+        Assert.Equal(0, _layout.TilesetButtonAt(_layout.TilesetAddColumn, _layout.TilesetRow));
+        Assert.Null(_layout.TilesetButtonAt(_layout.TilesetPreviousColumn + 5, _layout.TilesetRow));
+        Assert.Null(_layout.TilesetButtonAt(_layout.TilesetNextColumn, _layout.RandomRow));
+    }
 }

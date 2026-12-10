@@ -97,12 +97,13 @@ public sealed class SessionTests
     public void AddTile_AddsEmptyTileAtEnd()
     {
         var session = new Session();
-        var count = session.Document.Tileset.Count;
+        var count = session.Tiles.Count;
 
         var index = session.AddTile("mine");
 
         Assert.Equal(count, index);
-        Assert.Equal(0, session.Document.Tileset[index].Mask.SetCount);
+        Assert.Equal(0, session.Tiles[index].Mask.SetCount);
+        Assert.Equal(count, session.Document.Tileset.Count);
     }
 
     [Fact]
@@ -242,38 +243,46 @@ public sealed class SessionTests
     }
 
     [Fact]
-    public void ResetTiles_AfterOtherTiles_GivesBuiltInTilesBack()
+    public void ResetTiles_AfterOtherTiles_AddsBuiltInTilesAsNewTileset()
     {
         var session = new Session();
         session.UseTileset(new Tileset([new Tile("one", TileMask.Parse("###", "###", "###", "###", "###"))]));
 
         session.ResetTiles();
 
-        Assert.Equal(16, session.Document.Tileset.Count);
-        Assert.Equal("empty", session.Document.Tileset[0].Name);
+        Assert.Equal(3, session.Library.Count);
+        Assert.Equal(2, session.Library.Selected);
+        Assert.Equal(16, session.Tiles.Count);
+        Assert.Equal("empty", session.Tiles[0].Name);
     }
 
     [Fact]
-    public void StartWith_Tileset_UsesItWithoutUndoStep()
+    public void StartWith_Library_UsesItWithoutUndoStep()
     {
         var session = new Session();
         var tiles = new Tileset([new Tile("dot", TileMask.Parse("...", ".#.", "...", "...", "..."))]);
 
-        session.StartWith(tiles);
+        session.StartWith(new TilesetLibrary([tiles]));
 
+        Assert.Same(tiles, session.Tiles);
         Assert.Same(tiles, session.Document.Tileset);
         Assert.False(session.Undo());
         Assert.False(session.IsDirty);
     }
 
     [Fact]
-    public void UseTileset_TooFewTilesForCells_ThrowsAndAddsNoUndoStep()
+    public void UseTileset_WithoutPicture_AddsAndSelectsItAndKeepsDocument()
     {
         var session = new Session();
-        session.Document[0, 0] = new TileCell(5, 0, 0);
+        var document = session.Document.Tileset;
 
-        Assert.Throws<ArgumentException>(() => session.UseTileset(new Tileset([new Tile("one", TileMask.Parse("#"))])));
-        Assert.False(session.Undo());
+        session.UseTileset(new Tileset([new Tile("one", TileMask.Parse("#"))]));
+
+        Assert.Equal((2, 1), (session.Library.Count, session.Library.Selected));
+        Assert.Same(document, session.Document.Tileset);
+        Assert.False(session.IsDirty);
+        Assert.True(session.Undo());
+        Assert.Equal(1, session.Library.Count);
     }
 
     [Fact]
@@ -606,5 +615,118 @@ public sealed class SessionTests
         Assert.Equal(0, session.SetCanvasColor(0x123456));
         Assert.Same(palette, session.Document.Palette);
         Assert.Equal(new TileCell(1, 3, 0), session.Document[0, 0]);
+    }
+
+    private static readonly Tileset _dots = new([
+        new Tile("dot", TileMask.Parse("...", ".#.", "...", "...", "...")),
+        new Tile("bar", TileMask.Parse("...", "###", "...", "...", "...")),
+    ]);
+
+    [Fact]
+    public void Paint_TileFromOtherTileset_AddsItToDocumentAndKeepsEarlierCells()
+    {
+        var session = new Session { Brush = new Brush(1, 3, 0, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var builtInCount = session.Document.Tileset.Count;
+        session.UseTileset(_dots);
+        session.Brush = session.Brush with { Tile = 1 };
+
+        session.Paint(1, 0, checkpoint: true);
+
+        Assert.Equal(builtInCount + 1, session.Document.Tileset.Count);
+        Assert.Equal(_dots[1], session.Document.Tileset[session.Document[1, 0].Tile]);
+        Assert.Equal("full", session.Document.Tileset[session.Document[0, 0].Tile].Name);
+    }
+
+    [Fact]
+    public void Paint_SameTileTwice_AddsItOnce()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        var count = session.Document.Tileset.Count;
+
+        session.Paint(0, 0, checkpoint: true);
+        session.Paint(1, 0, checkpoint: false);
+
+        Assert.Equal(count + 1, session.Document.Tileset.Count);
+        Assert.Equal(session.Document[0, 0].Tile, session.Document[1, 0].Tile);
+    }
+
+    [Fact]
+    public void Paint_ThenUndo_RemovesAddedTile()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        var count = session.Document.Tileset.Count;
+        session.Paint(0, 0, checkpoint: true);
+
+        session.Undo();
+
+        Assert.Equal(count, session.Document.Tileset.Count);
+        Assert.Equal(2, session.Library.Count);
+    }
+
+    [Fact]
+    public void Paint_TileOfOtherSize_ThrowsAndChangesNothing()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(new Tileset([new Tile("big", TileMask.Parse("#.#.", ".#.#", "#.#.", ".#.#"))]));
+
+        Assert.Throws<InvalidOperationException>(() => session.Paint(0, 0, checkpoint: true));
+        Assert.Equal(default, session.Document[0, 0]);
+    }
+
+    [Fact]
+    public void SetTile_TileUsedInDocument_ChangesLibraryAndCellsPaintedWithIt()
+    {
+        var session = new Session { Brush = new Brush(0, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        session.Paint(0, 0, checkpoint: true);
+        var changed = _dots[0] with { Mask = _dots[0].Mask.With(0, 0, true) };
+
+        session.SetTile(0, changed);
+
+        Assert.Equal(changed, session.Tiles[0]);
+        Assert.Equal(changed, session.Document.Tileset[session.Document[0, 0].Tile]);
+    }
+
+    [Fact]
+    public void SetTile_NewEmptyTile_LeavesDocumentEmptyTileAlone()
+    {
+        var session = new Session();
+        var index = session.AddTile("mine");
+        var empty = session.Document.Tileset[0];
+
+        session.SetTile(index, session.Tiles[index] with { Mask = session.Tiles[index].Mask.With(1, 1, true) });
+
+        Assert.Equal(empty, session.Document.Tileset[0]);
+    }
+
+    [Fact]
+    public void Pick_TileFromOtherTileset_SelectsThatTileset()
+    {
+        var session = new Session { Brush = new Brush(1, 3, 0, BrushMode.All) };
+        session.UseTileset(_dots);
+        session.Paint(0, 0, checkpoint: true);
+        session.SelectTileset(0);
+
+        session.Pick(0, 0);
+
+        Assert.Equal(1, session.Library.Selected);
+        Assert.Equal(1, session.Brush.Tile);
+    }
+
+    [Fact]
+    public void CopyTileset_ThenDelete_UndoBringsItBack()
+    {
+        var session = new Session();
+        session.CopyTileset();
+        var copied = session.Library.Count;
+
+        session.DeleteTileset();
+        session.Undo();
+
+        Assert.Equal(2, copied);
+        Assert.Equal(2, session.Library.Count);
     }
 }
