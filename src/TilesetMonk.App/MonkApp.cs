@@ -614,6 +614,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         switch (mouse.Button)
         {
+            // Ctrl+left drag scrolls as the middle button does, for a mouse or touchpad without a middle button.
+            case MouseButton.Left when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
+            case MouseButton.Middle:
+                _stroke = Stroke.Pan;
+                _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
+                break;
             case MouseButton.Left:
                 _stroke = Stroke.Paint;
                 _strokeChanged = false;
@@ -622,10 +628,6 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 break;
             case MouseButton.Right:
                 _session.Pick(docX, docY);
-                break;
-            case MouseButton.Middle:
-                _stroke = Stroke.Pan;
-                _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
                 break;
         }
     }
@@ -768,7 +770,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 }
 
                 break;
-            case Stroke.Pan when mouse.Button == MouseButton.Middle:
+            case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left:
                 _viewX = _panStart.ViewX - (mouse.Column - _panStart.Column);
                 _viewY = _panStart.ViewY - (mouse.Row - _panStart.Row);
                 ClampView();

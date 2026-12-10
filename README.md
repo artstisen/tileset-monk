@@ -56,7 +56,7 @@ and click a variation (or use the arrow keys and PageUp/PageDown) to go there; t
 choose. Enter or a click on New uses it, Esc cancels. The color button by Outline (or `outline color` without a color) opens
 the editor for the outline color, and using a color there switches the outline on.
 
-Mouse: left paints, right picks a cell's tile and colors, middle drag or the wheel scrolls. In the panel, left-click a tile to
+Mouse: left paints, right picks a cell's tile and colors, middle drag, Ctrl+left drag or the wheel scrolls. In the panel, left-click a tile to
 paint with it and right-click it to edit it; left-click a color for the foreground, right-click for the background.
 
 ## Projects

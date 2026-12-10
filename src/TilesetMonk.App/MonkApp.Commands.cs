@@ -50,7 +50,7 @@ internal sealed partial class MonkApp
         "  zoom in|out|reset|<size>    bigger or smaller cells (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0)",
         "  quit",
         "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
-        "Mouse: left paints, right picks tile and colors, middle drag or wheel scrolls (Shift: sideways).",
+        "Mouse: left paints, right picks tile and colors, middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways).",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
     ];
 
