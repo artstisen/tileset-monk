@@ -8,7 +8,8 @@ internal sealed partial class MonkApp
     [
         "Pictures and projects",
         "  open <file>                 a project (.tmonk) or a picture to convert",
-        "  convert, render             convert the picture again, with the tileset shown",
+        "  convert, render             convert the picture again, with the tileset shown (also Render under the",
+        "                              tiles, which asks y/n first when unsaved changes would be lost)",
         "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing); or Grid in the panel:",
         "                              - and + choose a size (Shift: half or double), Resample asks y/n",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",

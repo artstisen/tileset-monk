@@ -78,6 +78,11 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public bool IsRandomToggle(int column, int row) => row == RandomRow && column >= PanelLeft && column < PanelLeft + 8;
 
+    /// <summary>The first column of Render (" Render ", 8 wide) on the Random row: converts the picture with the tileset shown.</summary>
+    public int RenderColumn => TilesetAddColumn;
+
+    public bool IsRender(int column, int row) => row == RandomRow && column >= RenderColumn && column < RenderColumn + 8;
+
     /// <summary>The tab under a cell, or null.</summary>
     public PanelTab? TabAt(int column, int row) =>
         row != TabRow ? null

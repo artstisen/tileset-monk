@@ -335,7 +335,8 @@ internal sealed partial class MonkApp
             $"Tileset {_session.Library.Selected + 1} generated: {tileset.Count} tiles{fewer}. Process converts with it; Ctrl+Z removes it."));
     }
 
-    // Converts the picture again with the preprocessing; asks first when that would lose unsaved changes, as Resample does.
+    // Converts the picture again with the tileset shown and the preprocessing (Process in the Pre tab, Render in the Tiles tab);
+    // asks first when that would lose unsaved changes, as Resample does.
     private void AskProcess()
     {
         if (_session.SourceImage is null)
@@ -346,12 +347,12 @@ internal sealed partial class MonkApp
 
         void Process()
         {
-            Say("Processing...");
+            Say("Converting...");
             Draw();
             _session.Reconvert();
             DocumentReplaced();
             SwitchTab(PanelTab.Tiles);
-            Say($"Processed: {Describe()}. The Pre tab changes it again; Ctrl+Z brings the earlier tiles back.");
+            Say($"Converted with the tileset shown: {Describe()}. Ctrl+Z brings the earlier tiles back.");
         }
 
         if (!_session.HasUnsavedEdits)
@@ -360,6 +361,6 @@ internal sealed partial class MonkApp
             return;
         }
 
-        Ask("Process the picture? It is converted again, losing any unsaved changes. y/n", Process, "Not processed.");
+        Ask("Convert the picture again with the tileset shown? Any unsaved changes are lost. y/n", Process, "Not converted.");
     }
 }

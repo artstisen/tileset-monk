@@ -241,4 +241,14 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsGenerate(_layout.PanelLeft + 10, _layout.GenerateButtonRow));
         Assert.Equal(_layout.GenerateButtonRow + 2, _layout.PreHintsTop);
     }
+
+    [Fact]
+    public void IsRender_RandomRowRight_IsTheRenderButton()
+    {
+        Assert.True(_layout.IsRender(_layout.TilesetAddColumn, _layout.RandomRow));
+        Assert.True(_layout.IsRender(_layout.TilesetAddColumn + 7, _layout.RandomRow));
+        Assert.False(_layout.IsRender(_layout.TilesetAddColumn + 8, _layout.RandomRow));
+        Assert.False(_layout.IsRender(_layout.TilesetAddColumn, _layout.TilesetRow));
+        Assert.False(_layout.IsRandomToggle(_layout.RenderColumn, _layout.RandomRow));
+    }
 }

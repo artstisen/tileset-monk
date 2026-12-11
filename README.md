@@ -20,7 +20,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | Command | What it does |
 |---|---|
 | `open <file>` | Open a project (`.tmonk`) or convert a picture |
-| `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles |
+| `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles. Render on the Random row under the tiles does the same, and asks y/n first when unsaved changes would be lost |
 | `tab pre\|tiles` | Show a tab of the panel (or click it): Tiles has the tiles, palettes and drawing tools, Pre the preprocessing |
 | `pre dark\|mid\|bright <n>`, `pre saturation <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, make the colors more saturated (up to 100, double) or less (down to -100, gray), and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
 | `process` | Convert the picture again with the preprocessing (or Process in the Pre tab); asks y/n first when unsaved changes would be lost |

@@ -369,7 +369,12 @@ internal sealed partial class MonkApp
             layout.RandomRow,
             " Random ",
             _session.RandomTiles ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.White, UiColors.Bar));
-        canvas.Write(x0 + 9, layout.RandomRow, _session.RandomTiles ? "on: no empty" : "off", _session.RandomTiles ? text : dim);
+        canvas.Write(x0 + 9, layout.RandomRow, _session.RandomTiles ? "on" : "off", _session.RandomTiles ? text : dim);
+        canvas.Write(
+            layout.RenderColumn,
+            layout.RandomRow,
+            " Render ",
+            _session.SourceImage is not null ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
 
         canvas.Write(layout.SwapColorsColumn, layout.PaletteHeaderRow, " / ", new CellStyle(UiColors.White, UiColors.Bar));
         // The heading says which palette is shown: the picture palette (as picked from the picture, sampled from another one, or
