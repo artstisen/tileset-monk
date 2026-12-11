@@ -94,7 +94,9 @@ public sealed class Session
     public Preprocessing Preprocessing
     {
         get;
-        set => field = value.IsValid ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A tone is outside -100 to 100, or sharpening outside 0 to 100.");
+        set => field = value.IsValid
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, "A tone or the saturation is outside -100 to 100, or sharpening outside 0 to 100.");
     }
 
     /// <summary>

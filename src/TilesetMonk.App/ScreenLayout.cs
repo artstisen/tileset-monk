@@ -96,18 +96,20 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int PrePlusColumn => PanelLeft + 17;
 
     /// <summary>The row of the Reset and Process buttons.</summary>
-    public int PreActionRow => PreRow(PreSetting.Sharpen) + 2;
+    public int PreActionRow => PreRow(LastPreSetting) + 2;
 
     /// <summary>The first column of Process (" Process ", 9 wide); Reset (" Reset ", 7 wide) is at the left.</summary>
     public int PreProcessColumn => PanelLeft + 9;
 
     public int PreHintsTop => PreActionRow + 2;
 
+    private static PreSetting LastPreSetting => PreSetting.Sharpen;
+
     /// <summary>The value and direction (-1 for -, 1 for +) of a Pre tab button under a cell, or null.</summary>
     public (PreSetting Setting, int Direction)? PreButtonAt(int column, int row)
     {
         var index = row - PreRow(PreSetting.Dark);
-        if (index < 0 || index > (int)PreSetting.Sharpen)
+        if (index < 0 || index > (int)LastPreSetting)
         {
             return null;
         }

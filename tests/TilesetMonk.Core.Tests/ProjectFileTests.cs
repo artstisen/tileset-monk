@@ -86,7 +86,7 @@ public sealed class ProjectFileTests : IDisposable
     public void SaveThenLoad_Preprocessing_KeepsIt()
     {
         var path = Path.Combine(_folder, "pre.tmonk");
-        var settings = new Preprocessing(Dark: 20, Mid: -15, Bright: 40, Sharpen: 60);
+        var settings = new Preprocessing(Dark: 20, Mid: -15, Bright: 40, Sharpen: 60, Saturation: -30);
         var conversion = new ConversionOptions { Columns = 8, Preprocessing = settings };
 
         ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);

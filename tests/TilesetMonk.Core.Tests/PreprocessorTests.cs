@@ -91,11 +91,37 @@ public sealed class PreprocessorTests
         Assert.Equal(before.H, after.H, 0);
     }
 
+    [Fact]
+    public void Apply_SaturationDown100_MakesGray()
+    {
+        uint[] samples = [0xA03020, 0x2050C0];
+
+        var result = Preprocessor.Apply(samples, 2, 1, new Preprocessing(Saturation: -100));
+
+        Assert.All(result, color => Assert.True(ColorMath.ToOklch(color).C < 0.001, ColorMath.ToHex(color)));
+    }
+
+    [Fact]
+    public void Apply_SaturationUp_SaturatesAndKeepsHueAndLightness()
+    {
+        uint[] samples = [0x8A6A5A];
+
+        var result = Preprocessor.Apply(samples, 1, 1, new Preprocessing(Saturation: 50));
+
+        var before = ColorMath.ToOklch(samples[0]);
+        var after = ColorMath.ToOklch(result[0]);
+        Assert.Equal(before.C * 1.5, after.C, 2);
+        Assert.InRange(after.H, before.H - 1.5, before.H + 1.5);
+        Assert.Equal(before.L, after.L, 2);
+    }
+
     [Theory]
-    [InlineData(101, 0, 0, 0)]
-    [InlineData(0, 0, -101, 0)]
-    [InlineData(0, 0, 0, -1)]
-    [InlineData(0, 0, 0, 101)]
-    public void Apply_ValueOutOfRange_Throws(int dark, int mid, int bright, int sharpen) =>
-        Assert.Throws<ArgumentOutOfRangeException>(() => Preprocessor.Apply([0], 1, 1, new Preprocessing(dark, mid, bright, sharpen)));
+    [InlineData(101, 0, 0, 0, 0)]
+    [InlineData(0, 0, -101, 0, 0)]
+    [InlineData(0, 0, 0, -1, 0)]
+    [InlineData(0, 0, 0, 101, 0)]
+    [InlineData(0, 0, 0, 0, -101)]
+    public void Apply_ValueOutOfRange_Throws(int dark, int mid, int bright, int sharpen, int saturation) =>
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Preprocessor.Apply([0], 1, 1, new Preprocessing(dark, mid, bright, sharpen, saturation)));
 }

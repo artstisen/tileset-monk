@@ -23,6 +23,7 @@ internal sealed partial class MonkApp
         "Preprocess (the Pre tab; Tiles is the other tab)",
         "  tab pre|tiles               show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
         "  pre dark|mid|bright <n>     lighten (up to 100) or darken (down to -100) the dark, middle or bright tones",
+        "  pre saturation <n>          more (up to 100, double) or less (down to -100, gray) saturated colors",
         "  pre sharpen <n>             sharpen the contours, 0-100",
         "  pre reset                   back to no changes (or Reset in the Pre tab)",
         "  process                     convert the picture again with these settings (or Process); asks y/n first",

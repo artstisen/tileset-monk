@@ -1,9 +1,10 @@
 namespace TilesetMonk;
 
 /// <summary>
-/// Applies <see cref="Preprocessing"/> to a picture's samples. Both steps work on the OKLCH lightness only, so hues stay as they
-/// are: first a tone curve (dark, middle and bright tones lightened or darkened; black and white stay where they are), then an
-/// unsharp mask (the lightness pushed away from the average of its 3 x 3 neighbours).
+/// Applies <see cref="Preprocessing"/> to a picture's samples, in OKLCH, so hues stay as they are: a tone curve on the
+/// lightness (dark, middle and bright tones lightened or darkened; black and white stay where they are), an unsharp mask on the
+/// lightness (pushed away from the average of its 3 x 3 neighbours), and the chroma scaled for the saturation. A color too
+/// saturated for the screen keeps its lightness and hue and loses chroma until it fits.
 /// </summary>
 public static class Preprocessor
 {
@@ -28,7 +29,10 @@ public static class Preprocessor
         ArgumentOutOfRangeException.ThrowIfNotEqual(samples.Length, width * height, nameof(samples));
         if (!settings.IsValid)
         {
-            throw new ArgumentOutOfRangeException(nameof(settings), settings, "A tone is outside -100 to 100, or sharpening outside 0 to 100.");
+            throw new ArgumentOutOfRangeException(
+                nameof(settings),
+                settings,
+                "A tone or the saturation is outside -100 to 100, or sharpening outside 0 to 100.");
         }
 
         if (settings.IsNone)
@@ -50,10 +54,11 @@ public static class Preprocessor
             lightness = Sharpen(lightness, width, height, settings.Sharpen * SharpenStrength / Preprocessing.MaxSharpen);
         }
 
+        var chroma = 1 + ((double)settings.Saturation / Preprocessing.MaxTone);
         var result = new uint[samples.Length];
         for (var i = 0; i < samples.Length; i++)
         {
-            result[i] = ColorMath.FromOklch(colors[i] with { L = lightness[i] });
+            result[i] = ColorMath.FromOklch(colors[i] with { L = lightness[i], C = colors[i].C * chroma });
         }
 
         return result;

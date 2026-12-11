@@ -12,6 +12,9 @@ public enum PreSetting
     /// <summary>The bright tones.</summary>
     Bright,
 
+    /// <summary>The saturation.</summary>
+    Saturation,
+
     /// <summary>The sharpening.</summary>
     Sharpen,
 }

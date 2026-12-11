@@ -22,7 +22,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `open <file>` | Open a project (`.tmonk`) or convert a picture |
 | `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles |
 | `tab pre\|tiles` | Show a tab of the panel (or click it): Tiles has the tiles, palettes and drawing tools, Pre the preprocessing |
-| `pre dark\|mid\|bright <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
+| `pre dark\|mid\|bright <n>`, `pre saturation <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, make the colors more saturated (up to 100, double) or less (down to -100, gray), and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
 | `process` | Convert the picture again with the preprocessing (or Process in the Pre tab); asks y/n first when unsaved changes would be lost |
 | `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles test-data tile-example*.png`; with a picture open, the picture is converted again with it |
 | `tileset next\|prev\|<n>` | Show another tileset to paint with; also < and > under the tiles, where the panel shows which one of how many (`2/10`) |
@@ -60,7 +60,7 @@ picture or opening a project gives the picture palette, which the next conversio
 
 The Pre tab prepares the picture before converting. The converter shrinks the picture to 3 x 5 samples for every cell and fits
 the tiles to them; the Pre tab changes those samples. Dark, Mid and Bright lighten or darken the dark, middle and bright tones
-(black and white stay as they are, and colors keep their hue), and Sharpen makes contours clearer, so differences between
+(black and white stay as they are, and colors keep their hue), Sat makes the colors more or less saturated, and Sharpen makes contours clearer, so differences between
 dark and light tones come out in the tile shapes. While the Pre tab is shown, the view shows the samples: two in each screen
 cell, one above the other, in up to 200 colors, so the view is wider and higher than the drawing (scroll it as usual). Process
 converts the picture with the settings and shows the Tiles tab. The settings are saved with the project, and every conversion

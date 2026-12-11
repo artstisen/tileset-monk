@@ -64,7 +64,8 @@ public static class ProjectFile
                     c.Preprocessing.Dark,
                     c.Preprocessing.Mid,
                     c.Preprocessing.Bright,
-                    c.Preprocessing.Sharpen),
+                    c.Preprocessing.Sharpen,
+                    c.Preprocessing.Saturation),
             new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
@@ -118,10 +119,10 @@ public static class ProjectFile
 
     private static Preprocessing PreprocessingOf(ConversionDto conversion)
     {
-        var settings = new Preprocessing(conversion.Dark, conversion.Mid, conversion.Bright, conversion.Sharpen);
+        var settings = new Preprocessing(conversion.Dark, conversion.Mid, conversion.Bright, conversion.Sharpen, conversion.Saturation);
         return settings.IsValid
             ? settings
-            : throw new InvalidDataException("A preprocessing tone is outside -100 to 100, or sharpening outside 0 to 100.");
+            : throw new InvalidDataException("A preprocessing tone or the saturation is outside -100 to 100, or sharpening outside 0 to 100.");
     }
 
     /// <summary>Writes a tileset on its own, to use it for other pictures.</summary>

@@ -22,7 +22,8 @@ internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteS
     int Dark = 0,
     int Mid = 0,
     int Bright = 0,
-    int Sharpen = 0);
+    int Sharpen = 0,
+    int Saturation = 0);
 
 internal sealed record TilesetFileDto(string Format, TilesetDto Tileset);
 

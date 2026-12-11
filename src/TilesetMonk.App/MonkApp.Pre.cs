@@ -159,7 +159,7 @@ internal sealed partial class MonkApp
             var shown = setting == PreSetting.Sharpen || value <= 0
                 ? value.ToString(CultureInfo.InvariantCulture)
                 : string.Create(CultureInfo.InvariantCulture, $"+{value}");
-            canvas.Write(x0, row, setting.ToString(), UiColors.Normal);
+            canvas.Write(x0, row, setting == PreSetting.Saturation ? "Sat" : setting.ToString(), UiColors.Normal);
             canvas.Write(layout.PreMinusColumn, row, " - ", button);
             canvas.Write(layout.PreMinusColumn + 4, row, shown.PadLeft(4), value == 0 ? dim : UiColors.Normal);
             canvas.Write(layout.PrePlusColumn, row, " + ", button);
@@ -214,7 +214,7 @@ internal sealed partial class MonkApp
         }
     }
 
-    // pre [dark|mid|bright|sharpen <n> | reset]; pre alone shows the Pre tab.
+    // pre [dark|mid|bright|saturation|sharpen <n> | reset]; pre alone shows the Pre tab.
     private void PreCommand(string[] args)
     {
         SwitchTab(PanelTab.Pre);
@@ -235,8 +235,9 @@ internal sealed partial class MonkApp
             "dark" => PreSetting.Dark,
             "mid" => PreSetting.Mid,
             "bright" => PreSetting.Bright,
+            "saturation" or "sat" => PreSetting.Saturation,
             "sharpen" => PreSetting.Sharpen,
-            _ => throw new FormatException("Usage: pre dark|mid|bright|sharpen <n>, or pre reset."),
+            _ => throw new FormatException("Usage: pre dark|mid|bright|saturation|sharpen <n>, or pre reset."),
         };
         var low = setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
         SetPre(setting, Number(Arg(args, 1, $"pre {args[0].ToLowerInvariant()} <n>"), low, Preprocessing.MaxTone));
@@ -252,6 +253,7 @@ internal sealed partial class MonkApp
             PreSetting.Dark => settings with { Dark = value },
             PreSetting.Mid => settings with { Mid = value },
             PreSetting.Bright => settings with { Bright = value },
+            PreSetting.Saturation => settings with { Saturation = value },
             _ => settings with { Sharpen = value },
         };
         Say(string.Create(CultureInfo.InvariantCulture, $"{setting} {value}. Process converts the picture with it."));
@@ -262,6 +264,7 @@ internal sealed partial class MonkApp
         PreSetting.Dark => settings.Dark,
         PreSetting.Mid => settings.Mid,
         PreSetting.Bright => settings.Bright,
+        PreSetting.Saturation => settings.Saturation,
         _ => settings.Sharpen,
     };
 
