@@ -101,7 +101,28 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The first column of Process (" Process ", 9 wide); Reset (" Reset ", 7 wide) is at the left.</summary>
     public int PreProcessColumn => PanelLeft + 9;
 
-    public int PreHintsTop => PreActionRow + 2;
+    /// <summary>The heading of the tile generator in the Pre tab.</summary>
+    public int GenerateHeadingRow => PreActionRow + 2;
+
+    /// <summary>The row of the tile count to generate: a label, -, the count and +.</summary>
+    public int GenerateCountRow => GenerateHeadingRow + 1;
+
+    /// <summary>The row of the variety (pixels every two tiles differ by): a label, -, the value and +.</summary>
+    public int GenerateVarietyRow => GenerateHeadingRow + 2;
+
+    /// <summary>The row of the Generate button (" Generate ", 10 wide, at the left).</summary>
+    public int GenerateButtonRow => GenerateHeadingRow + 4;
+
+    public int PreHintsTop => GenerateButtonRow + 2;
+
+    /// <summary>-1 for the - of a row (<see cref="GenerateCountRow"/> or <see cref="GenerateVarietyRow"/>), 1 for +, or null.</summary>
+    public int? GenerateButtonAt(int column, int row) =>
+        row != GenerateCountRow && row != GenerateVarietyRow ? null
+        : column >= PreMinusColumn && column < PreMinusColumn + 3 ? -1
+        : column >= PrePlusColumn && column < PrePlusColumn + 3 ? 1
+        : null;
+
+    public bool IsGenerate(int column, int row) => row == GenerateButtonRow && column >= PanelLeft && column < PanelLeft + 10;
 
     private static PreSetting LastPreSetting => PreSetting.Sharpen;
 

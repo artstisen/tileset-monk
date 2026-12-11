@@ -78,7 +78,7 @@ public static class TileConverter
                     }
                 }
 
-                cells[(row * columns) + column] = FitCell(cellSamples, masks, palette);
+                cells[(row * columns) + column] = FitCell(cellSamples, masks, palette).Cell;
             }
         });
 
@@ -113,10 +113,11 @@ public static class TileConverter
             throw new ArgumentException($"Expected {tileset.Width * tileset.Height} samples, got {samples.Length}.", nameof(samples));
         }
 
-        return FitCell(samples, [.. tileset.Tiles.Select(t => t.Mask)], palette);
+        return FitCell(samples, [.. tileset.Tiles.Select(t => t.Mask)], palette).Cell;
     }
 
-    private static TileCell FitCell(ReadOnlySpan<uint> samples, TileMask[] masks, Palette palette)
+    // The best cell and its error (the summed distance of the samples from the colors of their pixels).
+    internal static (TileCell Cell, long Error) FitCell(ReadOnlySpan<uint> samples, TileMask[] masks, Palette palette)
     {
         var best = default(TileCell);
         var bestError = long.MaxValue;
@@ -170,7 +171,7 @@ public static class TileConverter
             }
         }
 
-        return best;
+        return (best, bestError);
     }
 
     private static byte Nearest(Palette palette, long r, long g, long b, int count) =>

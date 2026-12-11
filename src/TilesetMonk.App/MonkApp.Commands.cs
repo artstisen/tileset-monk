@@ -28,6 +28,8 @@ internal sealed partial class MonkApp
         "  pre reset                   back to no changes (or Reset in the Pre tab)",
         "  process                     convert the picture again with these settings (or Process); asks y/n first",
         "                              when unsaved changes would be lost",
+        "  generate [tiles [variety]]  add a tileset made for the picture (or Generate in the Pre tab): up to 4-64",
+        "                              tiles, every two at least 1-6 pixels apart; Process converts with it",
         "Tiles",
         "  tiles <folder|file.tiles> [pattern]   add a tileset from a file or tile pictures (*.png)",
         "  tiles reset                 add the built-in tiles as a tileset",
@@ -148,6 +150,9 @@ internal sealed partial class MonkApp
                 break;
             case "process":
                 AskProcess();
+                break;
+            case "generate":
+                Generate(args);
                 break;
             case "convert" or "render":
                 session.Reconvert();

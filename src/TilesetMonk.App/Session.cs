@@ -668,6 +668,26 @@ public sealed class Session
         AppearanceChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Generates a tileset for the source picture (<see cref="TileGenerator"/>, from <see cref="PreviewSamples"/> and the palette
+    /// the next conversion uses), adds it to the library and selects it, as one undo step. The document is not changed.
+    /// </summary>
+    /// <param name="count">How many tiles to make, at most.</param>
+    /// <param name="variety">How many pixels every two tiles differ by at least.</param>
+    /// <returns>The tileset made.</returns>
+    public Tileset GenerateTileset(int count, int variety)
+    {
+        var samples = PreviewSamples() ?? throw new InvalidOperationException("There is no picture to make tiles for; use 'open <picture>' first.");
+        var palette = Options().Palette ?? PaletteFitter.Fit(samples.Pixels, Math.Min(PaletteSize, MaxColors));
+        var tileset = TileGenerator.Generate(samples, Tiles.Width, Tiles.Height, palette, count, variety);
+        var library = Library.Add(tileset);
+        Checkpoint(markDirty: false);
+        Library = library;
+        ClampBrush();
+        AppearanceChanged?.Invoke();
+        return tileset;
+    }
+
     /// <summary>Deletes the selected tileset, as one undo step; the document keeps any tiles it uses from it.</summary>
     public void DeleteTileset()
     {

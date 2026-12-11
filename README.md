@@ -24,6 +24,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `tab pre\|tiles` | Show a tab of the panel (or click it): Tiles has the tiles, palettes and drawing tools, Pre the preprocessing |
 | `pre dark\|mid\|bright <n>`, `pre saturation <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, make the colors more saturated (up to 100, double) or less (down to -100, gray), and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
 | `process` | Convert the picture again with the preprocessing (or Process in the Pre tab); asks y/n first when unsaved changes would be lost |
+| `generate [tiles [variety]]` | Add a tileset made for the picture and show it (or Generate in the Pre tab): up to 4-64 tiles, every two of them at least 1-6 pixels apart; Process converts with it |
 | `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles test-data tile-example*.png`; with a picture open, the picture is converted again with it |
 | `tileset next\|prev\|<n>` | Show another tileset to paint with; also < and > under the tiles, where the panel shows which one of how many (`2/10`) |
 | `tileset add`, `tileset delete` | Add a copy of the tileset shown (also + under the tiles), to change its tiles and keep the original; or delete the tileset shown |
@@ -77,6 +78,50 @@ the editor for the outline color, and using a color there switches the outline o
 
 Mouse: left paints, Alt+left erases (a blank tile in the canvas color), right picks a cell's tile and colors, middle drag, Ctrl+left drag or the wheel scrolls. In the panel, left-click a tile to
 paint with it and right-click it to edit it; left-click a color for the foreground, right-click for the background.
+
+## How a picture becomes tiles
+
+A conversion follows fixed rules: the same picture, tileset and settings always give the same result. (Only the Random button
+for painting by hand chooses tiles at random.)
+
+1. **Samples.** The picture is shrunk so that every cell covers one sample for each tile pixel (3 x 5 for the built-in
+   tiles). Each sample is the average color of the part of the picture it covers, so no detail is skipped. Then the settings
+   of the Pre tab are applied to the samples.
+2. **Palette.** The converter picks the palette from all the samples: it splits the colors into groups until there are as
+   many as the palette size (median cut), then improves the groups 8 times by moving each color to the group whose average is
+   nearest (k-means). The palette is sorted from dark to light. A kept palette (after `colors from`, or after its colors were
+   changed by hand) is used as it is instead.
+3. **Tile and colors for each cell.** For a cell, the converter tries every tile of the tileset. The foreground is the palette
+   color nearest to the average of the samples under the tile's set pixels, and the background the one nearest to the average
+   under its clear pixels. Then it adds up how far each sample is from the color its pixel would get. The tile with the
+   smallest total wins (on a tie, the lowest tile number), so a tile is chosen because its shape follows where the cell is
+   light and where it is dark.
+4. **Visible shapes.** A tile with a shape never gets two colors that look the same, because its shape would disappear: its
+   foreground becomes the next palette color that looks different, and the error in step 3 is counted with that color. So
+   flat areas get an empty tile if the tileset has one, and otherwise a tile's shape in two neighbouring colors.
+
+Colors are compared by their red, green and blue differences, weighted 2:4:3 (the eye is most sensitive to green and least
+to red), and averaged in sRGB.
+
+This is why the Pre tab helps: more contrast and sharper contours make the light and dark parts inside a cell differ more,
+so a tile whose shape follows them wins more clearly over a flat one.
+
+### Generate a tileset for a picture
+
+Generate in the Pre tab makes a tileset for the picture open, with the rules above, so the tiles fit that picture well:
+
+1. Every cell's samples, split into those darker and those lighter than the cell's average, give the shape that would fit
+   that cell best. Cells with almost no contrast want an empty tile.
+2. The tileset starts with an empty tile and the most common shapes, weighted by their contrast.
+3. Then, up to 12 rounds: every cell gets the tile that fits it best (step 3 above), and every tile takes the shape most of its
+   cells want, pixel by pixel. A lone pixel needs a clear majority, so tiles stay shapes rather than scattered pixels.
+4. Variety keeps the tiles apart: every two tiles differ by at least that many pixels. A tile too close to another, or one no
+   cell uses, gets the shape of the cell fitted worst, so rarer details get a tile too. A tile and its inverse count as one
+   shape, because the two colors can swap.
+
+The result depends only on the picture and the settings. The new tileset is added after the others and shown (the tilesets
+you have are not changed), the most used tiles first; Process converts the picture with it, and Ctrl+Z removes it. A picture
+with fewer different shapes than asked for gets fewer tiles.
 
 ## Projects
 

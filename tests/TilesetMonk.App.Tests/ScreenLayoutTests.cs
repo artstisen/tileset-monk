@@ -229,4 +229,16 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsPreReset(_layout.PanelLeft + 7, _layout.PreActionRow));
         Assert.False(_layout.IsPreProcess(_layout.PreProcessColumn, _layout.PreActionRow + 1));
     }
+
+    [Fact]
+    public void GenerateButtonAt_CountAndVarietyRows_GivesDirection()
+    {
+        Assert.Equal(_layout.PreActionRow + 2, _layout.GenerateHeadingRow);
+        Assert.Equal(-1, _layout.GenerateButtonAt(_layout.PreMinusColumn, _layout.GenerateCountRow));
+        Assert.Equal(1, _layout.GenerateButtonAt(_layout.PrePlusColumn + 2, _layout.GenerateVarietyRow));
+        Assert.Null(_layout.GenerateButtonAt(_layout.PrePlusColumn, _layout.GenerateHeadingRow));
+        Assert.True(_layout.IsGenerate(_layout.PanelLeft + 9, _layout.GenerateButtonRow));
+        Assert.False(_layout.IsGenerate(_layout.PanelLeft + 10, _layout.GenerateButtonRow));
+        Assert.Equal(_layout.GenerateButtonRow + 2, _layout.PreHintsTop);
+    }
 }

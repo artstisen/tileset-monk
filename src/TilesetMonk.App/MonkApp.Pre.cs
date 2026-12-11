@@ -19,9 +19,17 @@ internal sealed partial class MonkApp
         $"up to {PreviewColors} colors.",
         "- and + step 5, Shift 20.",
         "Process converts again.",
+        "Generate adds a tileset",
+        "made for this picture;",
+        "Process converts with it.",
     ];
 
+    private const int GenerateMinCount = 4;
+    private const int GenerateMaxCount = 64;
+
     private PanelTab _tab = PanelTab.Tiles;
+    private int _generateCount = 16;
+    private int _generateVariety = 2;
 
     // The preview as last built: the samples it was made from, its colors, and a color index for each sample.
     private RgbImage? _previewSamples;
@@ -172,6 +180,20 @@ internal sealed partial class MonkApp
             layout.PreActionRow,
             " Process ",
             hasPicture ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
+        canvas.Write(x0, layout.GenerateHeadingRow, "Generate tiles", heading);
+        foreach (var (row, label, value) in new[] { (layout.GenerateCountRow, "Tiles", _generateCount), (layout.GenerateVarietyRow, "Variety", _generateVariety) })
+        {
+            canvas.Write(x0, row, label, UiColors.Normal);
+            canvas.Write(layout.PreMinusColumn, row, " - ", button);
+            canvas.Write(layout.PreMinusColumn + 4, row, value.ToString(CultureInfo.InvariantCulture).PadLeft(4), UiColors.Normal);
+            canvas.Write(layout.PrePlusColumn, row, " + ", button);
+        }
+
+        canvas.Write(
+            x0,
+            layout.GenerateButtonRow,
+            " Generate ",
+            hasPicture ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
         if (!hasPicture)
         {
             canvas.Write(x0, layout.PreHintsTop, "Open a picture first:", UiColors.Normal);
@@ -211,6 +233,29 @@ internal sealed partial class MonkApp
         if (layout.IsPreProcess(mouse.Column, mouse.Row))
         {
             Execute("process");
+            return;
+        }
+
+        if (layout.GenerateButtonAt(mouse.Column, mouse.Row) is { } generateStep)
+        {
+            var shift = (mouse.Modifiers & KeyModifiers.Shift) != 0;
+            if (mouse.Row == layout.GenerateCountRow)
+            {
+                _generateCount = Math.Clamp(_generateCount + (generateStep * (shift ? 4 : 1)), GenerateMinCount, GenerateMaxCount);
+                Say(string.Create(CultureInfo.InvariantCulture, $"Generate up to {_generateCount} tiles."));
+            }
+            else
+            {
+                _generateVariety = Math.Clamp(_generateVariety + generateStep, 1, TileGenerator.MaxVariety);
+                Say(string.Create(CultureInfo.InvariantCulture, $"Generated tiles differ by at least {_generateVariety} pixels."));
+            }
+
+            return;
+        }
+
+        if (layout.IsGenerate(mouse.Column, mouse.Row))
+        {
+            Execute("generate");
         }
     }
 
@@ -267,6 +312,28 @@ internal sealed partial class MonkApp
         PreSetting.Saturation => settings.Saturation,
         _ => settings.Sharpen,
     };
+
+    // generate [count [variety]]: a tileset made for the picture, added and selected.
+    private void Generate(string[] args)
+    {
+        if (args.Length > 0)
+        {
+            _generateCount = Number(args[0], GenerateMinCount, GenerateMaxCount);
+        }
+
+        if (args.Length > 1)
+        {
+            _generateVariety = Number(args[1], 1, TileGenerator.MaxVariety);
+        }
+
+        Say("Generating tiles...");
+        Draw();
+        var tileset = _session.GenerateTileset(_generateCount, _generateVariety);
+        var fewer = tileset.Count < _generateCount ? " (the picture has fewer different shapes)" : string.Empty;
+        Say(string.Create(
+            CultureInfo.InvariantCulture,
+            $"Tileset {_session.Library.Selected + 1} generated: {tileset.Count} tiles{fewer}. Process converts with it; Ctrl+Z removes it."));
+    }
 
     // Converts the picture again with the preprocessing; asks first when that would lose unsaved changes, as Resample does.
     private void AskProcess()

@@ -1083,4 +1083,41 @@ public sealed class SessionTests
     [Fact]
     public void Preprocessing_ValueOutOfRange_Throws() =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new Session().Preprocessing = new Preprocessing(Sharpen: 120));
+
+    [Fact]
+    public void GenerateTileset_Picture_AddsAndSelectsIt()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            var image = new RgbImage(12, 10, 0xF0F0E0);
+            for (var y = 0; y < 10; y++)
+            {
+                image[0, y] = 0x101010;
+                image[6, y] = 0x101010;
+            }
+
+            ImageFile.SavePng(image, picture);
+            var session = new Session { Columns = 4 };
+            session.OpenPicture(picture);
+            var sets = session.Library.Count;
+
+            var tileset = session.GenerateTileset(8, 2);
+
+            Assert.Equal(sets + 1, session.Library.Count);
+            Assert.Same(tileset, session.Tiles);
+            Assert.Contains(tileset.Tiles, tile => tile.Mask.Equals(TileMask.Parse("#..", "#..", "#..", "#..", "#..")));
+            Assert.True(session.Undo());
+            Assert.Equal(sets, session.Library.Count);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void GenerateTileset_NoPicture_Throws() =>
+        Assert.Throws<InvalidOperationException>(() => new Session().GenerateTileset(8, 2));
 }
