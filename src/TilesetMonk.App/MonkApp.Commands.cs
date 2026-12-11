@@ -20,6 +20,13 @@ internal sealed partial class MonkApp
         "  adjust reset                back to the colors before those changes (or Reset in the panel)",
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
+        "Preprocess (the Pre tab; Tiles is the other tab)",
+        "  tab pre|tiles               show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
+        "  pre dark|mid|bright <n>     lighten (up to 100) or darken (down to -100) the dark, middle or bright tones",
+        "  pre sharpen <n>             sharpen the contours, 0-100",
+        "  pre reset                   back to no changes (or Reset in the Pre tab)",
+        "  process                     convert the picture again with these settings (or Process); asks y/n first",
+        "                              when unsaved changes would be lost",
         "Tiles",
         "  tiles <folder|file.tiles> [pattern]   add a tileset from a file or tile pictures (*.png)",
         "  tiles reset                 add the built-in tiles as a tileset",
@@ -126,6 +133,20 @@ internal sealed partial class MonkApp
 
                 DocumentReplaced();
                 Say($"{Path.GetFileName(file)}: {Describe()}");
+                break;
+            case "tab":
+                SwitchTab(Arg(args, 0, "tab pre|tiles").ToLowerInvariant() switch
+                {
+                    "pre" => PanelTab.Pre,
+                    "tiles" => PanelTab.Tiles,
+                    _ => throw new FormatException("Usage: tab pre|tiles."),
+                });
+                break;
+            case "pre":
+                PreCommand(args);
+                break;
+            case "process":
+                AskProcess();
                 break;
             case "convert" or "render":
                 session.Reconvert();

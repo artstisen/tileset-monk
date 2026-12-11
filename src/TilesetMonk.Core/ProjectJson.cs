@@ -17,7 +17,12 @@ internal sealed record ProjectDto(
 
 internal sealed record OutlineDto(bool Visible, string Color, double Width);
 
-internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteSize = 32, bool KeepPalette = false, bool SampledPalette = false);
+internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteSize = 32, bool KeepPalette = false,
+    bool SampledPalette = false,
+    int Dark = 0,
+    int Mid = 0,
+    int Bright = 0,
+    int Sharpen = 0);
 
 internal sealed record TilesetFileDto(string Format, TilesetDto Tileset);
 

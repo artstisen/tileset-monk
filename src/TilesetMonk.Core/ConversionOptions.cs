@@ -26,4 +26,7 @@ public sealed record ConversionOptions
 
     /// <summary>True when the kept palette was sampled from another picture or project ("colors from"); saved with a project.</summary>
     public bool SampledPalette { get; init; }
+
+    /// <summary>Tone and sharpening changes made to the samples before fitting (none by default); saved with a project.</summary>
+    public Preprocessing Preprocessing { get; init; }
 }

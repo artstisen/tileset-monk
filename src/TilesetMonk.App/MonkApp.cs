@@ -429,7 +429,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         var inView = layout.View.Contains(mouse.Column, mouse.Row);
         var docX = mouse.Column - layout.View.X + _viewX;
         var docY = mouse.Row - layout.View.Y + _viewY;
-        _hover = inView && _editingTile is null ? (docX, docY) : null;
+        _hover = inView && _editingTile is null && _tab == PanelTab.Tiles ? (docX, docY) : null;
 
         switch (mouse.Action)
         {
@@ -653,6 +653,18 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void PressInView(MouseEvent mouse, ScreenLayout layout, int docX, int docY)
     {
+        // The preview is only looked at: the left and middle buttons scroll it.
+        if (_tab == PanelTab.Pre)
+        {
+            if (mouse.Button is MouseButton.Left or MouseButton.Middle)
+            {
+                _stroke = Stroke.Pan;
+                _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
+            }
+
+            return;
+        }
+
         if (PressInColorEditor(mouse, layout))
         {
             return;
@@ -703,6 +715,18 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void PressInPanel(MouseEvent mouse, ScreenLayout layout)
     {
+        if (layout.TabAt(mouse.Column, mouse.Row) is { } tab)
+        {
+            Execute(tab == PanelTab.Pre ? "tab pre" : "tab tiles");
+            return;
+        }
+
+        if (_tab == PanelTab.Pre)
+        {
+            PressInPrePanel(mouse, layout);
+            return;
+        }
+
         if (layout.AdjustKindAt(mouse.Column, mouse.Row) is { } kind)
         {
             _adjuster.Choose(kind);
@@ -918,8 +942,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private void ClampView()
     {
         var view = Layout.View;
-        _viewX = Math.Clamp(_viewX, 0, Math.Max(0, _session.Document.Columns - view.Width));
-        _viewY = Math.Clamp(_viewY, 0, Math.Max(0, _session.Document.Rows - view.Height));
+        var (columns, rows) = _tab == PanelTab.Pre && PreviewSize() is { } preview
+            ? preview
+            : (_session.Document.Columns, _session.Document.Rows);
+        _viewX = Math.Clamp(_viewX, 0, Math.Max(0, columns - view.Width));
+        _viewY = Math.Clamp(_viewY, 0, Math.Max(0, rows - view.Height));
     }
 
     private void Say(string message, bool error = false)

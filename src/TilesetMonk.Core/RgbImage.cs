@@ -19,6 +19,17 @@ public sealed class RgbImage
         _pixels.AsSpan().Fill(fill & 0xFFFFFF);
     }
 
+    // Takes the array as it is, without a copy: for samples made inside the library.
+    internal RgbImage(int width, int height, uint[] pixels)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
+        ArgumentOutOfRangeException.ThrowIfNotEqual(pixels.Length, width * height, nameof(pixels));
+        Width = width;
+        Height = height;
+        _pixels = pixels;
+    }
+
     /// <summary>The width in pixels.</summary>
     public int Width { get; }
 

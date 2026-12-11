@@ -198,4 +198,35 @@ public sealed class ScreenLayoutTests
         Assert.Null(_layout.HelpButtonAt(column + 3, view.Y + 1));
         Assert.Null(_layout.HelpButtonAt(column, view.Y + 2));
     }
+
+    [Fact]
+    public void TabAt_TabRow_GivesPreAndTiles()
+    {
+        Assert.Equal(_layout.Panel.Y, _layout.TabRow);
+        Assert.Equal(PanelTab.Pre, _layout.TabAt(_layout.PreTabColumn + 4, _layout.TabRow));
+        Assert.Equal(PanelTab.Tiles, _layout.TabAt(_layout.TilesTabColumn, _layout.TabRow));
+        Assert.Null(_layout.TabAt(_layout.PreTabColumn + 5, _layout.TabRow));
+        Assert.Null(_layout.TabAt(_layout.TilesTabColumn, _layout.TabRow + 1));
+        Assert.Equal(_layout.TabRow + 3, _layout.TilesTop);
+    }
+
+    [Fact]
+    public void PreButtonAt_SettingRows_GivesSettingAndDirection()
+    {
+        Assert.Equal((PreSetting.Dark, -1), _layout.PreButtonAt(_layout.PreMinusColumn, _layout.PreRow(PreSetting.Dark)));
+        Assert.Equal((PreSetting.Sharpen, 1), _layout.PreButtonAt(_layout.PrePlusColumn + 2, _layout.PreRow(PreSetting.Sharpen)));
+        Assert.Null(_layout.PreButtonAt(_layout.PreMinusColumn + 3, _layout.PreRow(PreSetting.Mid)));
+        Assert.Null(_layout.PreButtonAt(_layout.PreMinusColumn, _layout.PreHeadingRow));
+        Assert.Null(_layout.PreButtonAt(_layout.PreMinusColumn, _layout.PreRow(PreSetting.Sharpen) + 1));
+    }
+
+    [Fact]
+    public void PreActionRow_UnderSettings_HasResetAndProcess()
+    {
+        Assert.Equal(_layout.PreRow(PreSetting.Sharpen) + 2, _layout.PreActionRow);
+        Assert.True(_layout.IsPreReset(_layout.PanelLeft + 6, _layout.PreActionRow));
+        Assert.True(_layout.IsPreProcess(_layout.PreProcessColumn + 8, _layout.PreActionRow));
+        Assert.False(_layout.IsPreReset(_layout.PanelLeft + 7, _layout.PreActionRow));
+        Assert.False(_layout.IsPreProcess(_layout.PreProcessColumn, _layout.PreActionRow + 1));
+    }
 }

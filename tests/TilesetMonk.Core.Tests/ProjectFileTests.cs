@@ -81,4 +81,27 @@ public sealed class ProjectFileTests : IDisposable
         Assert.True(loaded.KeepPalette);
         Assert.True(loaded.SampledPalette);
     }
+
+    [Fact]
+    public void SaveThenLoad_Preprocessing_KeepsIt()
+    {
+        var path = Path.Combine(_folder, "pre.tmonk");
+        var settings = new Preprocessing(Dark: 20, Mid: -15, Bright: 40, Sharpen: 60);
+        var conversion = new ConversionOptions { Columns = 8, Preprocessing = settings };
+
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);
+
+        Assert.Equal(settings, ProjectFile.Load(path).Conversion!.Preprocessing);
+    }
+
+    [Fact]
+    public void Load_SharpenOutOfRange_ThrowsInvalidData()
+    {
+        var path = Path.Combine(_folder, "bad-pre.tmonk");
+        var conversion = new ConversionOptions { Columns = 8, Preprocessing = new Preprocessing(Sharpen: 60) };
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"sharpen\": 60", "\"sharpen\": 600", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
 }

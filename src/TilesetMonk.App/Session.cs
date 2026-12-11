@@ -19,6 +19,11 @@ public sealed class Session
     // The size of the source picture, from the last conversion; unknown for a project until it is converted again.
     private (int Width, int Height)? _sourceSize;
 
+    // The source picture as last read, so the preview of the preprocessing does not read the file again for every change.
+    private (string Path, RgbImage Picture)? _picture;
+    private (RgbImage Picture, int Columns, int? Rows, int TileWidth, int TileHeight, Preprocessing Settings)? _previewKey;
+    private RgbImage? _previewSamples;
+
     // True from a conversion until the next change; see HasUnsavedEdits.
     private bool _freshConversion;
 
@@ -81,6 +86,16 @@ public sealed class Session
     public int? Rows { get; set; }
 
     public int PaletteSize { get; set; } = 32;
+
+    /// <summary>
+    /// Tone and sharpening changes made to the picture's samples before the tiles are fitted; used by every conversion and saved
+    /// with the project. Changing it does not convert; <see cref="Reconvert"/> does.
+    /// </summary>
+    public Preprocessing Preprocessing
+    {
+        get;
+        set => field = value.IsValid ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A tone is outside -100 to 100, or sharpening outside 0 to 100.");
+    }
 
     /// <summary>
     /// True when the picture palette was chosen by hand (taken from another picture, or colors changed): converting, also a new
@@ -501,7 +516,7 @@ public sealed class Session
     public void OpenPicture(string path)
     {
         var full = Path.GetFullPath(path);
-        var image = ImageFile.Load(full);
+        var image = LoadPicture(full);
         Replace(Convert(image));
         ClaimAll(Library.CurrentId);
         TakePicturePalette();
@@ -518,7 +533,7 @@ public sealed class Session
             throw new InvalidOperationException("There is no picture to convert; use 'open <picture>' first.");
         }
 
-        Replace(Convert(ImageFile.Load(SourceImage)));
+        Replace(Convert(LoadPicture(SourceImage)));
         ClaimAll(Library.CurrentId);
         TakePicturePalette();
         _freshConversion = true;
@@ -546,6 +561,7 @@ public sealed class Session
             PaletteSize = Math.Min(conversion.PaletteSize, MaxColors);
             KeepPalette = conversion.KeepPalette;
             SampledPalette = conversion.SampledPalette;
+            Preprocessing = conversion.Preprocessing;
         }
 
         IsDirty = false;
@@ -559,7 +575,15 @@ public sealed class Session
             throw new InvalidOperationException("The project has no file name yet; use 'save <file.tmonk>'.");
         }
 
-        var conversion = new ConversionOptions { Columns = Columns, Rows = Rows, PaletteSize = PaletteSize, KeepPalette = KeepPalette, SampledPalette = SampledPalette };
+        var conversion = new ConversionOptions
+        {
+            Columns = Columns,
+            Rows = Rows,
+            PaletteSize = PaletteSize,
+            KeepPalette = KeepPalette,
+            SampledPalette = SampledPalette,
+            Preprocessing = Preprocessing,
+        };
         ProjectFile.Save(new TileProject(Document, SourceImage, conversion), target);
         ProjectPath = target;
         IsDirty = false;
@@ -599,7 +623,7 @@ public sealed class Session
         var library = Library.Add(tileset);
         if (SourceImage is not null)
         {
-            var converted = Convert(ImageFile.Load(SourceImage), tileset);
+            var converted = Convert(LoadPicture(SourceImage), tileset);
             Checkpoint();
             Library = library;
             Document = converted;
@@ -1144,19 +1168,50 @@ public sealed class Session
         };
     }
 
+    /// <summary>
+    /// The samples the next conversion fits the tiles to (the picture scaled to the grid, with <see cref="Preprocessing"/>), or
+    /// null without a source picture. Kept until the picture, the grid, the tile size or the preprocessing changes.
+    /// </summary>
+    /// <exception cref="IOException">The picture cannot be read.</exception>
+    /// <exception cref="InvalidDataException">The picture is not a picture the app reads.</exception>
+    public RgbImage? PreviewSamples()
+    {
+        if (SourceImage is null)
+        {
+            return null;
+        }
+
+        var picture = _picture is var (path, cached) && path == SourceImage ? cached : LoadPicture(SourceImage);
+        var key = (picture, Columns, Rows, Tiles.Width, Tiles.Height, Preprocessing);
+        if (_previewSamples is null || _previewKey != key)
+        {
+            _previewSamples = TileConverter.Samples(picture, Tiles, Options());
+            _previewKey = key;
+        }
+
+        return _previewSamples;
+    }
+
+    private RgbImage LoadPicture(string path)
+    {
+        var picture = ImageFile.Load(path);
+        _picture = (path, picture);
+        return picture;
+    }
+
+    private ConversionOptions Options() => new()
+    {
+        Columns = Columns,
+        Rows = Rows,
+        PaletteSize = Math.Min(PaletteSize, MaxColors),
+        Palette = KeepPalette && Palettes.Picture is { } picture ? Palettes.Sets[picture] : null,
+        Preprocessing = Preprocessing,
+    };
+
     private TileDocument Convert(RgbImage image, Tileset? tileset = null)
     {
         _sourceSize = (image.Width, image.Height);
-        return TileConverter.Convert(
-            image,
-            tileset ?? Tiles,
-            new ConversionOptions
-            {
-                Columns = Columns,
-                Rows = Rows,
-                PaletteSize = Math.Min(PaletteSize, MaxColors),
-                Palette = KeepPalette && Palettes.Picture is { } picture ? Palettes.Sets[picture] : null,
-            });
+        return TileConverter.Convert(image, tileset ?? Tiles, Options());
     }
 
     private void Replace(TileDocument document)

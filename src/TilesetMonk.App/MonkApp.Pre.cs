@@ -1,0 +1,295 @@
+using System.Globalization;
+using System.Text;
+using AsciiCanvas;
+
+namespace TilesetMonk.App;
+
+// The panel's Pre tab: the preprocessing of the picture, and a preview of the samples the tiles are fitted to.
+internal sealed partial class MonkApp
+{
+    // The preview has at most this many colors: the canvas palette holds the document's 240, less room for the interface.
+    private const int PreviewColors = 200;
+
+    private static readonly string[] _preHints =
+    [
+        "The view shows the",
+        "samples the tiles are",
+        "fitted to: 3 x 5 a cell,",
+        "2 in each screen cell,",
+        $"up to {PreviewColors} colors.",
+        "- and + step 5, Shift 20.",
+        "Process converts again.",
+    ];
+
+    private PanelTab _tab = PanelTab.Tiles;
+
+    // The preview as last built: the samples it was made from, its colors, and a color index for each sample.
+    private RgbImage? _previewSamples;
+    private Palette? _previewPalette;
+    private byte[] _previewIndexes = [];
+    private string? _previewError;
+
+    private void SwitchTab(PanelTab tab)
+    {
+        if (tab == _tab)
+        {
+            return;
+        }
+
+        // The editors belong to the Tiles tab, so the Pre tab closes them; the view keeps showing about the same part of the
+        // picture (a cell is 3 samples wide and 2.5 screen cells high in the preview).
+        var tiles = _session.Tiles;
+        if (tab == PanelTab.Pre)
+        {
+            _colorEditor = null;
+            _editingTile = null;
+            _viewX *= tiles.Width;
+            _viewY = _viewY * tiles.Height / 2;
+        }
+        else
+        {
+            _viewX /= tiles.Width;
+            _viewY = _viewY * 2 / tiles.Height;
+        }
+
+        _tab = tab;
+        ClampView();
+        Say(tab == PanelTab.Pre
+            ? _session.SourceImage is null ? "Pre: open a picture first." : "Pre: change the tones and sharpening, then Process."
+            : "Tiles.");
+    }
+
+    // The preview's size on the screen, in cells, or null when there is none.
+    private (int Columns, int Rows)? PreviewSize() =>
+        UpdatePreview() is { } samples ? (samples.Width, (samples.Height + 1) / 2) : null;
+
+    private RgbImage? UpdatePreview()
+    {
+        RgbImage? samples;
+        try
+        {
+            samples = _session.PreviewSamples();
+            _previewError = null;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            _previewError = ex.Message;
+            samples = null;
+        }
+
+        if (samples is null || ReferenceEquals(samples, _previewSamples))
+        {
+            return samples;
+        }
+
+        var pixels = samples.Pixels;
+        var palette = PaletteFitter.Fit(pixels, PreviewColors);
+        var indexes = new byte[pixels.Length];
+        Dictionary<uint, byte> nearest = [];
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            if (!nearest.TryGetValue(pixels[i], out var index))
+            {
+                index = palette.Nearest(pixels[i]);
+                nearest[pixels[i]] = index;
+            }
+
+            indexes[i] = index;
+        }
+
+        _previewSamples = samples;
+        _previewPalette = palette;
+        _previewIndexes = indexes;
+        return samples;
+    }
+
+    // Two samples a screen cell, one above the other: the upper half block in the upper color on the lower color.
+    private void DrawPreview(ScreenLayout layout)
+    {
+        var view = layout.View;
+        var outside = new CellStyle(UiColors.Dim, UiColors.Void);
+        canvas.Fill(view, ' ', outside);
+        if (UpdatePreview() is not { } samples)
+        {
+            var text = _previewError is { } error ? $"The picture cannot be read: {error}" : "Open a picture to see it here: open <picture>";
+            canvas.Write(view.X + 1, view.Y + 1, text, new CellStyle(_previewError is null ? UiColors.Text : UiColors.Error, UiColors.Void));
+            return;
+        }
+
+        var upperHalf = new Rune(0x2580);
+        for (var row = 0; row < view.Height; row++)
+        {
+            var top = (_viewY + row) * 2;
+            if (top >= samples.Height)
+            {
+                break;
+            }
+
+            for (var column = 0; column < view.Width; column++)
+            {
+                var x = _viewX + column;
+                if (x >= samples.Width)
+                {
+                    break;
+                }
+
+                var upper = CellColor.FromIndex(_previewIndexes[(top * samples.Width) + x]);
+                var lower = top + 1 < samples.Height ? CellColor.FromIndex(_previewIndexes[((top + 1) * samples.Width) + x]) : UiColors.Void;
+                canvas.SetCell(view.X + column, view.Y + row, upperHalf, new CellStyle(upper, lower));
+            }
+        }
+    }
+
+    private void DrawPrePanel(ScreenLayout layout)
+    {
+        var x0 = layout.PanelLeft;
+        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
+        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var button = new CellStyle(UiColors.White, UiColors.Bar);
+        var settings = _session.Preprocessing;
+        var size = _previewSamples is { } samples && _session.SourceImage is not null
+            ? string.Create(CultureInfo.InvariantCulture, $" {samples.Width}x{samples.Height}")
+            : string.Empty;
+        canvas.Write(x0, layout.PreHeadingRow, "Preprocess", heading);
+        canvas.Write(x0 + 10, layout.PreHeadingRow, size, dim);
+        foreach (var setting in Enum.GetValues<PreSetting>())
+        {
+            var row = layout.PreRow(setting);
+            var value = ValueOf(settings, setting);
+            var shown = setting == PreSetting.Sharpen || value <= 0
+                ? value.ToString(CultureInfo.InvariantCulture)
+                : string.Create(CultureInfo.InvariantCulture, $"+{value}");
+            canvas.Write(x0, row, setting.ToString(), UiColors.Normal);
+            canvas.Write(layout.PreMinusColumn, row, " - ", button);
+            canvas.Write(layout.PreMinusColumn + 4, row, shown.PadLeft(4), value == 0 ? dim : UiColors.Normal);
+            canvas.Write(layout.PrePlusColumn, row, " + ", button);
+        }
+
+        var hasPicture = _session.SourceImage is not null;
+        canvas.Write(x0, layout.PreActionRow, " Reset ", settings.IsNone ? new CellStyle(UiColors.Dim, UiColors.Bar) : button);
+        canvas.Write(
+            layout.PreProcessColumn,
+            layout.PreActionRow,
+            " Process ",
+            hasPicture ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
+        if (!hasPicture)
+        {
+            canvas.Write(x0, layout.PreHintsTop, "Open a picture first:", UiColors.Normal);
+            canvas.Write(x0, layout.PreHintsTop + 1, "open <picture>", dim);
+            return;
+        }
+
+        for (var i = 0; i < _preHints.Length; i++)
+        {
+            canvas.Write(x0, layout.PreHintsTop + i, _preHints[i], dim);
+        }
+    }
+
+    private void DrawTabs(ScreenLayout layout)
+    {
+        var active = new CellStyle(UiColors.Black, UiColors.Accent);
+        var inactive = new CellStyle(UiColors.White, UiColors.Bar);
+        canvas.Write(layout.PreTabColumn, layout.TabRow, " Pre ", _tab == PanelTab.Pre ? active : inactive);
+        canvas.Write(layout.TilesTabColumn, layout.TabRow, " Tiles ", _tab == PanelTab.Tiles ? active : inactive);
+    }
+
+    private void PressInPrePanel(MouseEvent mouse, ScreenLayout layout)
+    {
+        if (layout.PreButtonAt(mouse.Column, mouse.Row) is var (setting, direction))
+        {
+            var step = (mouse.Modifiers & KeyModifiers.Shift) != 0 ? 20 : 5;
+            SetPre(setting, ValueOf(_session.Preprocessing, setting) + (direction * step));
+            return;
+        }
+
+        if (layout.IsPreReset(mouse.Column, mouse.Row))
+        {
+            Execute("pre reset");
+            return;
+        }
+
+        if (layout.IsPreProcess(mouse.Column, mouse.Row))
+        {
+            Execute("process");
+        }
+    }
+
+    // pre [dark|mid|bright|sharpen <n> | reset]; pre alone shows the Pre tab.
+    private void PreCommand(string[] args)
+    {
+        SwitchTab(PanelTab.Pre);
+        if (args.Length == 0)
+        {
+            return;
+        }
+
+        if (args[0].Equals("reset", StringComparison.OrdinalIgnoreCase))
+        {
+            _session.Preprocessing = default;
+            Say("Preprocessing reset: nothing is changed. Process converts again.");
+            return;
+        }
+
+        var setting = args[0].ToLowerInvariant() switch
+        {
+            "dark" => PreSetting.Dark,
+            "mid" => PreSetting.Mid,
+            "bright" => PreSetting.Bright,
+            "sharpen" => PreSetting.Sharpen,
+            _ => throw new FormatException("Usage: pre dark|mid|bright|sharpen <n>, or pre reset."),
+        };
+        var low = setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
+        SetPre(setting, Number(Arg(args, 1, $"pre {args[0].ToLowerInvariant()} <n>"), low, Preprocessing.MaxTone));
+    }
+
+    private void SetPre(PreSetting setting, int value)
+    {
+        var low = setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
+        value = Math.Clamp(value, low, Preprocessing.MaxTone);
+        var settings = _session.Preprocessing;
+        _session.Preprocessing = setting switch
+        {
+            PreSetting.Dark => settings with { Dark = value },
+            PreSetting.Mid => settings with { Mid = value },
+            PreSetting.Bright => settings with { Bright = value },
+            _ => settings with { Sharpen = value },
+        };
+        Say(string.Create(CultureInfo.InvariantCulture, $"{setting} {value}. Process converts the picture with it."));
+    }
+
+    private static int ValueOf(Preprocessing settings, PreSetting setting) => setting switch
+    {
+        PreSetting.Dark => settings.Dark,
+        PreSetting.Mid => settings.Mid,
+        PreSetting.Bright => settings.Bright,
+        _ => settings.Sharpen,
+    };
+
+    // Converts the picture again with the preprocessing; asks first when that would lose unsaved changes, as Resample does.
+    private void AskProcess()
+    {
+        if (_session.SourceImage is null)
+        {
+            Say("Open a picture first: open <picture>.", error: true);
+            return;
+        }
+
+        void Process()
+        {
+            Say("Processing...");
+            Draw();
+            _session.Reconvert();
+            DocumentReplaced();
+            SwitchTab(PanelTab.Tiles);
+            Say($"Processed: {Describe()}. The Pre tab changes it again; Ctrl+Z brings the earlier tiles back.");
+        }
+
+        if (!_session.HasUnsavedEdits)
+        {
+            RunSafely(Process);
+            return;
+        }
+
+        Ask("Process the picture? It is converted again, losing any unsaved changes. y/n", Process, "Not processed.");
+    }
+}

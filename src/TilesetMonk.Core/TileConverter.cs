@@ -26,6 +26,25 @@ public static class TileConverter
         return Math.Clamp((int)Math.Round(rows, MidpointRounding.AwayFromZero), 1, TileDocument.MaxSize);
     }
 
+    /// <summary>
+    /// The samples a conversion fits the tiles to: the picture scaled to tile-width x tile-height samples a cell, with any
+    /// <see cref="ConversionOptions.Preprocessing"/> applied.
+    /// </summary>
+    /// <param name="image">The picture.</param>
+    /// <param name="tileset">The tiles, for the tile size.</param>
+    /// <param name="options">The grid size and the preprocessing.</param>
+    /// <returns>The samples, columns x tile width wide and rows x tile height high.</returns>
+    public static RgbImage Samples(RgbImage image, Tileset tileset, ConversionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(image);
+        ArgumentNullException.ThrowIfNull(tileset);
+        ArgumentNullException.ThrowIfNull(options);
+        var (columns, rows) = GridFor(image, tileset, options);
+        var width = columns * tileset.Width;
+        var height = rows * tileset.Height;
+        return new RgbImage(width, height, Preprocessor.Apply(Resampler.Box(image, width, height), width, height, options.Preprocessing));
+    }
+
     /// <summary>Converts a picture.</summary>
     /// <param name="image">The picture.</param>
     /// <param name="tileset">The tiles to use.</param>
@@ -36,17 +55,10 @@ public static class TileConverter
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(tileset);
         ArgumentNullException.ThrowIfNull(options);
-        ArgumentOutOfRangeException.ThrowIfLessThan(options.Columns, 1, nameof(options));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Columns, TileDocument.MaxSize, nameof(options));
-
-        var columns = options.Columns;
-        var rows = options.Rows ?? RowsFor(image.Width, image.Height, columns, tileset);
-        ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1, nameof(options));
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, TileDocument.MaxSize, nameof(options));
-
+        var (columns, rows) = GridFor(image, tileset, options);
         var tw = tileset.Width;
         var th = tileset.Height;
-        var samples = Resampler.Box(image, columns * tw, rows * th);
+        var samples = Samples(image, tileset, options).Pixels.ToArray();
         var palette = options.Palette ?? PaletteFitter.Fit(samples, options.PaletteSize);
 
         var masks = tileset.Tiles.Select(t => t.Mask).ToArray();
@@ -71,6 +83,16 @@ public static class TileConverter
         });
 
         return new TileDocument(tileset, palette, columns, rows, cells);
+    }
+
+    private static (int Columns, int Rows) GridFor(RgbImage image, Tileset tileset, ConversionOptions options)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Columns, 1, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(options.Columns, TileDocument.MaxSize, nameof(options));
+        var rows = options.Rows ?? RowsFor(image.Width, image.Height, options.Columns, tileset);
+        ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1, nameof(options));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, TileDocument.MaxSize, nameof(options));
+        return (options.Columns, rows);
     }
 
     /// <summary>

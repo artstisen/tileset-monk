@@ -6,7 +6,7 @@ namespace TilesetMonk.App;
 /// Where things are on the screen, and what is under a cell. Pure math, so drawing and mouse handling agree and it can be tested.
 /// <code>
 /// row 0        status bar
-/// rows 1..     document view (or tile editor) | separator | panel: tiles, palette, brush, hints
+/// rows 1..     document view (or tile editor) | separator | panel: tabs, then tiles, palette, brush, hints (or the Pre tab)
 /// row R-2      message
 /// row R-1      command line
 /// </code>
@@ -29,7 +29,19 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int PanelLeft => Panel.X + 1;
 
-    public int TilesTop => Panel.Y + 1;
+    /// <summary>The row of the tabs, at the top of the panel.</summary>
+    public int TabRow => Panel.Y;
+
+    /// <summary>The first column of the Pre tab (" Pre ", 5 wide).</summary>
+    public int PreTabColumn => PanelLeft;
+
+    /// <summary>The first column of the Tiles tab (" Tiles ", 7 wide).</summary>
+    public int TilesTabColumn => PanelLeft + 6;
+
+    /// <summary>The heading of the Tiles tab: "Tiles (n)".</summary>
+    public int TilesHeadingRow => TabRow + 2;
+
+    public int TilesTop => TilesHeadingRow + 1;
 
     // Tile rows are two apart: glyphs fill their cells, so rows right below each other would merge into one picture.
     public int TileInfoRow => TilesTop + (RowsFor(TileCount, TilesPerRow) * 2) - 1;
@@ -65,6 +77,49 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         : null;
 
     public bool IsRandomToggle(int column, int row) => row == RandomRow && column >= PanelLeft && column < PanelLeft + 8;
+
+    /// <summary>The tab under a cell, or null.</summary>
+    public PanelTab? TabAt(int column, int row) =>
+        row != TabRow ? null
+        : column >= PreTabColumn && column < PreTabColumn + 5 ? PanelTab.Pre
+        : column >= TilesTabColumn && column < TilesTabColumn + 7 ? PanelTab.Tiles
+        : null;
+
+    /// <summary>The heading of the Pre tab.</summary>
+    public int PreHeadingRow => TabRow + 2;
+
+    /// <summary>The row of a preprocessing value: a label, - , the value and +.</summary>
+    public int PreRow(PreSetting setting) => PreHeadingRow + 1 + (int)setting;
+
+    public int PreMinusColumn => PanelLeft + 8;
+
+    public int PrePlusColumn => PanelLeft + 17;
+
+    /// <summary>The row of the Reset and Process buttons.</summary>
+    public int PreActionRow => PreRow(PreSetting.Sharpen) + 2;
+
+    /// <summary>The first column of Process (" Process ", 9 wide); Reset (" Reset ", 7 wide) is at the left.</summary>
+    public int PreProcessColumn => PanelLeft + 9;
+
+    public int PreHintsTop => PreActionRow + 2;
+
+    /// <summary>The value and direction (-1 for -, 1 for +) of a Pre tab button under a cell, or null.</summary>
+    public (PreSetting Setting, int Direction)? PreButtonAt(int column, int row)
+    {
+        var index = row - PreRow(PreSetting.Dark);
+        if (index < 0 || index > (int)PreSetting.Sharpen)
+        {
+            return null;
+        }
+
+        return column >= PreMinusColumn && column < PreMinusColumn + 3 ? ((PreSetting)index, -1)
+            : column >= PrePlusColumn && column < PrePlusColumn + 3 ? ((PreSetting)index, 1)
+            : null;
+    }
+
+    public bool IsPreReset(int column, int row) => row == PreActionRow && column >= PanelLeft && column < PanelLeft + 7;
+
+    public bool IsPreProcess(int column, int row) => row == PreActionRow && column >= PreProcessColumn && column < PreProcessColumn + 9;
 
     /// <summary>Rows of help text the view shows, from the second row of the view down.</summary>
     public int HelpRows => Math.Max(1, View.Height - 1);

@@ -1,0 +1,101 @@
+namespace TilesetMonk.Tests;
+
+public sealed class PreprocessorTests
+{
+    [Fact]
+    public void Apply_NoChanges_ReturnsSamplesAsTheyAre()
+    {
+        uint[] samples = [0x102030, 0x808080, 0xF0E0D0];
+
+        var result = Preprocessor.Apply(samples, 3, 1, default);
+
+        Assert.Equal(samples, result);
+    }
+
+    [Theory]
+    [InlineData(100, 100, 100)]
+    [InlineData(-100, -100, -100)]
+    [InlineData(100, -100, 100)]
+    public void Tone_BlackAndWhite_StayWhereTheyAre(int dark, int mid, int bright)
+    {
+        var settings = new Preprocessing(dark, mid, bright);
+
+        Assert.Equal(0, Preprocessor.Tone(0, settings), 6);
+        Assert.Equal(1, Preprocessor.Tone(1, settings), 6);
+    }
+
+    [Fact]
+    public void Tone_DarkLightened_ChangesDarkTonesMoreThanBrightOnes()
+    {
+        var settings = new Preprocessing(Dark: 100);
+
+        var darkChange = Preprocessor.Tone(1.0 / 3, settings) - (1.0 / 3);
+        var brightChange = Preprocessor.Tone(0.9, settings) - 0.9;
+
+        Assert.Equal(0.2, darkChange, 3);
+        Assert.InRange(brightChange, 0, 0.02);
+    }
+
+    [Fact]
+    public void Tone_BrightDarkened_DarkensBrightTones() =>
+        Assert.True(Preprocessor.Tone(2.0 / 3, new Preprocessing(Bright: -50)) < 2.0 / 3);
+
+    [Theory]
+    [InlineData(-100, 100, -100)]
+    [InlineData(100, -100, 100)]
+    [InlineData(-100, -100, 0)]
+    public void Tone_StrongOppositeChanges_NeverGoesDown(int dark, int mid, int bright)
+    {
+        var settings = new Preprocessing(dark, mid, bright);
+        var previous = 0.0;
+
+        for (var i = 0; i <= 200; i++)
+        {
+            var tone = Preprocessor.Tone(i / 200.0, settings);
+            Assert.True(tone >= previous - 1e-12, $"Tone at {i / 200.0} is {tone}, below {previous}.");
+            previous = tone;
+        }
+    }
+
+    [Fact]
+    public void Apply_Sharpen_PushesAnEdgeApart()
+    {
+        uint[] samples = [0x404040, 0x404040, 0xC0C0C0, 0xC0C0C0];
+
+        var result = Preprocessor.Apply(samples, 4, 1, new Preprocessing(Sharpen: 100));
+
+        Assert.True(ColorMath.ToOklch(result[1]).L < ColorMath.ToOklch(samples[1]).L);
+        Assert.True(ColorMath.ToOklch(result[2]).L > ColorMath.ToOklch(samples[2]).L);
+    }
+
+    [Fact]
+    public void Apply_SharpenFlatArea_LeavesIt()
+    {
+        var samples = Enumerable.Repeat(0x6A8F3Cu, 9).ToArray();
+
+        var result = Preprocessor.Apply(samples, 3, 3, new Preprocessing(Sharpen: 100));
+
+        Assert.All(result, color => Assert.True(ColorMath.Distance(color, 0x6A8F3C) <= 9, ColorMath.ToHex(color)));
+    }
+
+    [Fact]
+    public void Apply_ToneChange_KeepsHue()
+    {
+        uint[] samples = [0xA03020];
+
+        var result = Preprocessor.Apply(samples, 1, 1, new Preprocessing(Mid: 60));
+
+        var before = ColorMath.ToOklch(samples[0]);
+        var after = ColorMath.ToOklch(result[0]);
+        Assert.True(after.L > before.L);
+        Assert.Equal(before.H, after.H, 0);
+    }
+
+    [Theory]
+    [InlineData(101, 0, 0, 0)]
+    [InlineData(0, 0, -101, 0)]
+    [InlineData(0, 0, 0, -1)]
+    [InlineData(0, 0, 0, 101)]
+    public void Apply_ValueOutOfRange_Throws(int dark, int mid, int bright, int sharpen) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => Preprocessor.Apply([0], 1, 1, new Preprocessing(dark, mid, bright, sharpen)));
+}

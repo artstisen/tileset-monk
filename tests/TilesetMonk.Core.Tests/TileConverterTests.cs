@@ -24,6 +24,29 @@ public sealed class TileConverterTests
     }
 
     [Fact]
+    public void Samples_Grid_IsTileSizeACell()
+    {
+        var picture = new RgbImage(300, 500, 0x808080);
+
+        var samples = TileConverter.Samples(picture, TestData.ExampleTiles(), new ConversionOptions { Columns = 10 });
+
+        Assert.Equal(30, samples.Width);
+        Assert.Equal(50, samples.Height);
+    }
+
+    [Fact]
+    public void Samples_Preprocessing_ChangesThem()
+    {
+        var picture = new RgbImage(30, 50, 0x606060);
+        var tiles = TestData.ExampleTiles();
+
+        var plain = TileConverter.Samples(picture, tiles, new ConversionOptions { Columns = 10 });
+        var lighter = TileConverter.Samples(picture, tiles, new ConversionOptions { Columns = 10, Preprocessing = new Preprocessing(Mid: 50) });
+
+        Assert.True(ColorMath.ToOklch(lighter.Pixels[0]).L > ColorMath.ToOklch(plain.Pixels[0]).L);
+    }
+
+    [Fact]
     public void Convert_NoRows_TakesRowsFromProportions()
     {
         var picture = new RgbImage(300, 500, 0x808080);

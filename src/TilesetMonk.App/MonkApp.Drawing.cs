@@ -34,11 +34,20 @@ internal sealed partial class MonkApp
             _colorEditor = null;
         }
 
+        // The editors belong to the Tiles tab: opening one (by a command) shows that tab.
+        if (_tab == PanelTab.Pre && (_editingTile is not null || _colorEditor is not null))
+        {
+            _tab = PanelTab.Tiles;
+        }
+
         var editor = _colorEditor;
-        canvas.Palette = BuildCanvasPalette(document, editor);
+        var preview = _tab == PanelTab.Pre && !_showHelp && UpdatePreview() is not null ? _previewPalette : null;
+        canvas.Palette = preview is not null
+            ? CanvasMapping.PaletteFor(preview, document.Outline.Color)
+            : BuildCanvasPalette(document, editor);
 
         // While the outline color is edited, the outline is shown in it, also when the outline is off.
-        var showOutline = document.Outline.Visible || editor is { Target: ColorEditorTarget.Outline };
+        var showOutline = _tab == PanelTab.Tiles && (document.Outline.Visible || editor is { Target: ColorEditorTarget.Outline });
         canvas.GlyphOutline = showOutline ? new GlyphOutline(CanvasMapping.OutlineColor, document.Outline.Width) : null;
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
         var layout = Layout;
@@ -48,6 +57,10 @@ internal sealed partial class MonkApp
         if (_showHelp)
         {
             DrawHelp(layout);
+        }
+        else if (_tab == PanelTab.Pre)
+        {
+            DrawPreview(layout);
         }
         else if (_editingTile is { } tile)
         {
@@ -311,8 +324,15 @@ internal sealed partial class MonkApp
         var text = UiColors.Normal;
 
         using var clip = canvas.PushClip(panel);
+        DrawTabs(layout);
+        if (_tab == PanelTab.Pre)
+        {
+            DrawPrePanel(layout);
+            return;
+        }
+
         var tiles = _session.Tiles;
-        canvas.Write(x0, panel.Y, string.Create(CultureInfo.InvariantCulture, $"Tiles ({tiles.Count})"), heading);
+        canvas.Write(x0, layout.TilesHeadingRow, string.Create(CultureInfo.InvariantCulture, $"Tiles ({tiles.Count})"), heading);
         var glyphStyle = new CellStyle(UiColors.PixelSet, UiColors.PixelClear);
         for (var i = 0; i < tiles.Count; i++)
         {

@@ -1006,4 +1006,81 @@ public sealed class SessionTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void PreviewSamples_NoPicture_IsNull() => Assert.Null(new Session().PreviewSamples());
+
+    [Fact]
+    public void PreviewSamples_Picture_FollowsGridAndPreprocessing()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+            var session = new Session { Columns = 2 };
+            session.OpenPicture(picture);
+
+            var plain = session.PreviewSamples()!;
+            session.Preprocessing = new Preprocessing(Mid: 50);
+            var lighter = session.PreviewSamples()!;
+
+            Assert.Equal(6, plain.Width);
+            Assert.Equal(10, plain.Height);
+            Assert.Same(lighter, session.PreviewSamples());
+            Assert.True(ColorMath.ToOklch(lighter.Pixels[0]).L > ColorMath.ToOklch(plain.Pixels[0]).L);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Reconvert_Preprocessing_ConvertsTheChangedSamples()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+            var session = new Session { Columns = 2 };
+            session.OpenPicture(picture);
+            var before = session.Document.Palette[0];
+
+            session.Preprocessing = new Preprocessing(Mid: 80);
+            session.Reconvert();
+
+            Assert.True(ColorMath.ToOklch(session.Document.Palette[0]).L > ColorMath.ToOklch(before).L);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SaveProject_Preprocessing_ComesBackWithTheProject()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "pre.tmonk");
+            var settings = new Preprocessing(Dark: 10, Sharpen: 40);
+            new Session { Preprocessing = settings }.SaveProject(path);
+
+            var opened = new Session();
+            opened.OpenProject(path);
+
+            Assert.Equal(settings, opened.Preprocessing);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Preprocessing_ValueOutOfRange_Throws() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Session().Preprocessing = new Preprocessing(Sharpen: 120));
 }
