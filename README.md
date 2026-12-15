@@ -22,7 +22,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `open <file>` | Open a project (`.tmonk`) or convert a picture |
 | `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles. Render on the Random row under the tiles does the same, and asks y/n first when unsaved changes would be lost |
 | `tab pre\|tiles` | Show a tab of the panel (or click it): Tiles has the tiles, palettes and drawing tools, Pre the preprocessing |
-| `pre dark\|mid\|bright <n>`, `pre saturation <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, make the colors more saturated (up to 100, double) or less (down to -100, gray), and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
+| `pre dark\|mid\|bright <n>`, `pre contrast <n>`, `pre saturation <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, spread its lightness from the average (contrast up to 100) or draw it in (down to -100), make the colors more saturated (up to 100, double) or less (down to -100, gray), and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
 | `pre invert on\|off`, `pre color\|gray\|bw` | A negative of the picture; keep the colors, make the picture gray, or black and white (split at the middle lightness, which Mid moves); also Invert and the button next to it in the Pre tab |
 | `pre change <#from> <#to> [range]`, `pre change delete <n>`, `pre range <n>` | Change a color of the picture and colors near it (range 1-100, 20 at start), remove a change, or set how far the selected change reaches; or click the view in the Pre tab |
 | `process` | Convert the picture again with the preprocessing (or Process in the Pre tab); asks y/n first when unsaved changes would be lost |
@@ -62,7 +62,7 @@ to try other colors without changing what is drawn, add a copy with + under the 
 picture or opening a project gives the picture palette, which the next conversion replaces; copy it with + to keep it.
 
 The Pre tab prepares the picture before converting. The converter shrinks the picture to 3 x 5 samples for every cell and fits
-the tiles to them; the Pre tab changes those samples. Dark, Mid and Bright lighten or darken the dark, middle and bright tones
+the tiles to them; the Pre tab changes those samples. Dark, Mid and Bright lighten or darken the dark, middle and bright tones, Contrast spreads the lightness from the picture's average or draws it in
 (black and white stay as they are, and colors keep their hue), Sat makes the colors more or less saturated, and Sharpen makes contours clearer, so differences between
 dark and light tones come out in the tile shapes. While the Pre tab is shown, the view shows the samples: two in each screen
 cell, one above the other, in up to 200 colors, so the view is wider and higher than the drawing (scroll it as usual). Process
@@ -85,7 +85,7 @@ written to) and come back at the next start. So do the last 25 commands typed (`
 The color editor shows the color, the color chosen so far, the palette, and variations around the chosen color: hue to the
 left and right, lighter and darker up and down, and a row from less to more saturated. Click a palette color to start from it,
 and click a variation (or use the arrow keys and PageUp/PageDown) to go there; the picture shows the new color while you
-choose. Enter or a click on New uses it, Esc cancels. The color button by Outline (or `outline color` without a color) opens
+choose. Hex, next to New, takes a color code typed on the command line (`#rrggbb`; Enter takes it, Esc stops typing and keeps the editor open). Enter or a click on New uses the color, Esc cancels. The color button by Outline (or `outline color` without a color) opens
 the editor for the outline color, and using a color there switches the outline on.
 
 Mouse: left paints, Alt+left erases (a blank tile in the canvas color), right picks a cell's tile and colors, middle drag, Ctrl+left drag or the wheel scrolls. In the panel, left-click a tile to

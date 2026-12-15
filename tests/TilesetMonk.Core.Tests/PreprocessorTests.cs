@@ -193,6 +193,28 @@ public sealed class PreprocessorTests
     }
 
     [Fact]
+    public void Apply_Contrast_SpreadsLightnessFromTheAverage()
+    {
+        uint[] samples = [0x404040, 0xC0C0C0];
+        var before = ColorMath.ToOklch(samples[1]).L - ColorMath.ToOklch(samples[0]).L;
+
+        var result = Preprocessor.Apply(samples, 2, 1, new Preprocessing(Contrast: 50));
+
+        var after = ColorMath.ToOklch(result[1]).L - ColorMath.ToOklch(result[0]).L;
+        Assert.InRange(after, (before * 1.5) - 0.01, (before * 1.5) + 0.01);
+    }
+
+    [Fact]
+    public void Apply_ContrastDown100_GivesEverySampleTheAverageLightness()
+    {
+        uint[] samples = [0x202020, 0xE0E0E0];
+
+        var result = Preprocessor.Apply(samples, 2, 1, new Preprocessing(Contrast: -100));
+
+        Assert.Equal(result[0], result[1]);
+    }
+
+    [Fact]
     public void Apply_TooManyShifts_Throws()
     {
         var settings = new Preprocessing { Shifts = [.. Enumerable.Range(0, Preprocessing.MaxShifts + 1).Select(i => new ColorShift((uint)i, 0))] };
@@ -206,7 +228,8 @@ public sealed class PreprocessorTests
     [InlineData(0, 0, 0, -1, 0)]
     [InlineData(0, 0, 0, 101, 0)]
     [InlineData(0, 0, 0, 0, -101)]
-    public void Apply_ValueOutOfRange_Throws(int dark, int mid, int bright, int sharpen, int saturation) =>
+    [InlineData(0, 0, 0, 0, 0, 101)]
+    public void Apply_ValueOutOfRange_Throws(int dark, int mid, int bright, int sharpen, int saturation, int contrast = 0) =>
         Assert.Throws<ArgumentOutOfRangeException>(
-            () => Preprocessor.Apply([0], 1, 1, new Preprocessing(dark, mid, bright, sharpen, saturation)));
+            () => Preprocessor.Apply([0], 1, 1, new Preprocessing(dark, mid, bright, sharpen, saturation, Contrast: contrast)));
 }

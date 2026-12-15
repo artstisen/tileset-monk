@@ -260,6 +260,7 @@ public sealed class ScreenLayoutTests
     [Fact]
     public void PreModeRow_UnderSettings_HasInvertAndMode()
     {
+        Assert.Equal(_layout.PreRow(PreSetting.Bright) + 1, _layout.PreRow(PreSetting.Contrast));
         Assert.Equal(_layout.PreRow(PreSetting.Sharpen) + 1, _layout.PreModeRow);
         Assert.Equal(_layout.PreModeRow + 2, _layout.PreActionRow);
         Assert.True(_layout.IsPreInvert(_layout.PanelLeft + 7, _layout.PreModeRow));

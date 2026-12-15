@@ -3,7 +3,7 @@ namespace TilesetMonk;
 /// <summary>
 /// Applies <see cref="Preprocessing"/> to a picture's samples, in this order: the color changes (<see cref="ColorShift"/>, in
 /// OKLab), inverting (each RGB channel), a tone curve on the OKLCH lightness (dark, middle and bright tones lightened or
-/// darkened; black and white stay where they are), an unsharp mask on the lightness (pushed away from the average of its 3 x 3
+/// darkened; black and white stay where they are), contrast (the lightness spread from the samples' average), an unsharp mask on the lightness (pushed away from the average of its 3 x 3
 /// neighbours), the chroma scaled for the saturation (or none for gray and black and white), and last black and white (each
 /// sample black or white, split at the middle lightness). Hues stay as they are, but for inverting and the color changes. A
 /// color too saturated for the screen keeps its lightness and hue and loses chroma until it fits.
@@ -59,6 +59,16 @@ public static class Preprocessor
 
             colors[i] = ColorMath.ToOklch(color);
             lightness[i] = Curve(curve, colors[i].L);
+        }
+
+        if (settings.Contrast != 0)
+        {
+            var middle = lightness.Average();
+            var spread = 1 + ((double)settings.Contrast / Preprocessing.MaxTone);
+            for (var i = 0; i < lightness.Length; i++)
+            {
+                lightness[i] = middle + ((lightness[i] - middle) * spread);
+            }
         }
 
         if (settings.Sharpen > 0)

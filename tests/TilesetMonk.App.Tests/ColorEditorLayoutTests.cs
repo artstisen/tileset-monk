@@ -96,4 +96,13 @@ public sealed class ColorEditorLayoutTests
         Assert.True(_place.PaletteTop > _place.New.Bottom);
         Assert.True(_place.GridTop > _place.PaletteTop + _place.PaletteRows);
     }
+
+    [Fact]
+    public void Hex_RightOfNewInsideBox()
+    {
+        Assert.True(_place.Hex.X > _place.New.Right);
+        Assert.InRange(_place.Hex.Y, _place.New.Y, _place.New.Bottom - 1);
+        Assert.True(_place.Box.Contains(_place.Hex.Right - 1, _place.Hex.Y));
+        Assert.True(_place.Hex.Right < _place.Box.Right);
+    }
 }

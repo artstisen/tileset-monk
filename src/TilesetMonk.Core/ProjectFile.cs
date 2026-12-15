@@ -70,7 +70,8 @@ public static class ProjectFile
                     ModeName(c.Preprocessing.Mode),
                     c.Preprocessing.Shifts.IsEmpty
                         ? null
-                        : [.. c.Preprocessing.Shifts.Select(shift => new ShiftDto(ColorMath.ToHex(shift.From), ColorMath.ToHex(shift.To), shift.Range))]),
+                        : [.. c.Preprocessing.Shifts.Select(shift => new ShiftDto(ColorMath.ToHex(shift.From), ColorMath.ToHex(shift.To), shift.Range))],
+                    c.Preprocessing.Contrast),
             new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
@@ -138,7 +139,8 @@ public static class ProjectFile
             conversion.Sharpen,
             conversion.Saturation,
             conversion.Invert,
-            mode)
+            mode,
+            conversion.Contrast)
         {
             Shifts = [.. (conversion.Shifts ?? []).Select(shift => new ColorShift(ParseColor(shift.From), ParseColor(shift.To), shift.Range))],
         };

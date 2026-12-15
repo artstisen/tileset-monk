@@ -86,7 +86,7 @@ public sealed class ProjectFileTests : IDisposable
     public void SaveThenLoad_Preprocessing_KeepsIt()
     {
         var path = Path.Combine(_folder, "pre.tmonk");
-        var settings = new Preprocessing(Dark: 20, Mid: -15, Bright: 40, Sharpen: 60, Saturation: -30, Invert: true, Mode: ColorMode.BlackWhite)
+        var settings = new Preprocessing(Dark: 20, Mid: -15, Bright: 40, Sharpen: 60, Saturation: -30, Invert: true, Mode: ColorMode.BlackWhite, Contrast: 25)
         {
             Shifts = [new ColorShift(0x8A6A5A, 0x4060A0, 35)],
         };

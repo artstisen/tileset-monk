@@ -4,7 +4,7 @@ namespace TilesetMonk;
 
 /// <summary>
 /// Changes made to the picture's samples before the palette and the tiles are fitted (see <see cref="Preprocessor"/>): color
-/// changes, inverting, the lightness of the dark, middle and bright tones, sharpening, the saturation, and gray or black and
+/// changes, inverting, the lightness of the dark, middle and bright tones, contrast, sharpening, the saturation, and gray or black and
 /// white. The default leaves the samples as they are.
 /// </summary>
 /// <param name="Dark">Lightens (positive) or darkens (negative) the dark tones, -100 to 100.</param>
@@ -16,6 +16,10 @@ namespace TilesetMonk;
 /// </param>
 /// <param name="Invert">True to make a negative: every color becomes its opposite (white for black, orange for blue).</param>
 /// <param name="Mode">Colors, gray or black and white.</param>
+/// <param name="Contrast">
+/// Spreads the lightness from the samples' average (positive) or draws it to it (negative), -100 to 100: 100 doubles the
+/// distance, -100 makes every sample the average lightness.
+/// </param>
 public readonly record struct Preprocessing(
     int Dark = 0,
     int Mid = 0,
@@ -23,7 +27,8 @@ public readonly record struct Preprocessing(
     int Sharpen = 0,
     int Saturation = 0,
     bool Invert = false,
-    ColorMode Mode = ColorMode.Color)
+    ColorMode Mode = ColorMode.Color,
+    int Contrast = 0)
 {
     /// <summary>The largest change of a tone, either way.</summary>
     public const int MaxTone = 100;
@@ -47,12 +52,12 @@ public readonly record struct Preprocessing(
     /// <summary>True when every value is within its range.</summary>
     public bool IsValid =>
         Math.Abs(Dark) <= MaxTone && Math.Abs(Mid) <= MaxTone && Math.Abs(Bright) <= MaxTone && Sharpen is >= 0 and <= MaxSharpen
-        && Math.Abs(Saturation) <= MaxTone && Enum.IsDefined(Mode) && Shifts.Length <= MaxShifts && Shifts.All(shift => shift.IsValid);
+        && Math.Abs(Saturation) <= MaxTone && Math.Abs(Contrast) <= MaxTone && Enum.IsDefined(Mode) && Shifts.Length <= MaxShifts && Shifts.All(shift => shift.IsValid);
 
     /// <summary>True when both change the samples the same way, color changes included.</summary>
     public bool Equals(Preprocessing other) =>
         Dark == other.Dark && Mid == other.Mid && Bright == other.Bright && Sharpen == other.Sharpen && Saturation == other.Saturation
-        && Invert == other.Invert && Mode == other.Mode && Shifts.SequenceEqual(other.Shifts);
+        && Invert == other.Invert && Mode == other.Mode && Contrast == other.Contrast && Shifts.SequenceEqual(other.Shifts);
 
     /// <inheritdoc/>
     public override int GetHashCode()
@@ -65,6 +70,7 @@ public readonly record struct Preprocessing(
         hash.Add(Saturation);
         hash.Add(Invert);
         hash.Add(Mode);
+        hash.Add(Contrast);
         foreach (var shift in Shifts)
         {
             hash.Add(shift);

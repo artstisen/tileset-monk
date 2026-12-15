@@ -32,6 +32,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private string? _palettesFolder;
     private PaletteLibrary? _savedPalettes;
     private bool _showHelp;
+
+    // True while the color editor waits for a color code typed on the command line (its Hex button).
+    private bool _hexInput;
     private int _helpTop;
     private bool _appearanceChanged = true;
     private (int Column, int Row)? _hover;
@@ -346,7 +349,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return true;
         }
 
-        if (_colorEditor is { } editor && _commandLine.Text.Length == 0 && HandleColorEditorKey(editor, key.Key))
+        if (_hexInput && _colorEditor is { } hexEditor && HandleHexKey(hexEditor, key.Key))
+        {
+            return true;
+        }
+
+        if (_colorEditor is { } editor && !_hexInput && _commandLine.Text.Length == 0 && HandleColorEditorKey(editor, key.Key))
         {
             return true;
         }
@@ -472,6 +480,35 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             case MouseAction.Release:
                 _stroke = Stroke.None;
                 break;
+        }
+    }
+
+    // Enter takes the color code typed as the editor's new color, and Esc stops waiting for one; the editor stays open. Other keys
+    // edit the command line.
+    private bool HandleHexKey(ColorEditor editor, Key key)
+    {
+        switch (key)
+        {
+            case Key.Escape:
+                _hexInput = false;
+                _commandLine.Clear();
+                Say("No color code typed; the color editor is still open.");
+                return true;
+            case Key.Enter:
+                var text = _commandLine.Text.Trim();
+                if (!ColorMath.TryParseHex(text, out var color))
+                {
+                    Say($"'{text}' is not a color code; type #rrggbb (the # may be left out), or Esc.", error: true);
+                    return true;
+                }
+
+                editor.Pick(color);
+                _hexInput = false;
+                _commandLine.Clear();
+                Say($"New color {ColorMath.ToHex(color)}. Enter or New uses it, Esc cancels.");
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -652,6 +689,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         else if (place.New.Contains(mouse.Column, mouse.Row))
         {
             UseEditedColor(editor);
+        }
+        else if (place.Hex.Contains(mouse.Column, mouse.Row))
+        {
+            _hexInput = true;
+            _commandLine.Clear();
+            Say("Type a color code (#rrggbb) and press Enter; Esc cancels.");
         }
 
         return true;

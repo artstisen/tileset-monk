@@ -47,6 +47,11 @@ internal sealed partial class MonkApp
             _colorEditor = null;
         }
 
+        if (_colorEditor is null)
+        {
+            _hexInput = false;
+        }
+
         var editor = _colorEditor;
         var preview = _tab == PanelTab.Pre && !_showHelp && UpdatePreview() is not null ? _previewPalette : null;
         canvas.Palette = preview is not null
@@ -266,6 +271,11 @@ internal sealed partial class MonkApp
         canvas.Write(place.New.X, place.Top + 2, $"New {ColorMath.ToHex(editor.Current)}", text);
         canvas.Fill(place.Old, ' ', new CellStyle(UiColors.Text, Slot(0)));
         canvas.Fill(place.New, ' ', new CellStyle(UiColors.Text, Slot(1)));
+        canvas.Write(
+            place.Hex.X,
+            place.Hex.Y,
+            " Hex ",
+            _hexInput ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.White, UiColors.Bar));
         if (paletteCount > 0)
         {
             canvas.Write(place.Left, place.PaletteTop - 1, "Palette: start from a color", dim);
@@ -506,6 +516,16 @@ internal sealed partial class MonkApp
             // The question is on the message line; the command line waits for the answer.
             var end = canvas.Write(0, row, "Yes or no? (y/n) ", new CellStyle(UiColors.Black, UiColors.Accent));
             canvas.SetCursor(end, row);
+            canvas.CursorVisible = true;
+            return;
+        }
+
+        if (_hexInput)
+        {
+            // The color editor waits for a color code; the text typed is on the command line after this prompt.
+            var hexStart = canvas.Write(0, row, "Hex color: ", new CellStyle(UiColors.Black, UiColors.Accent));
+            canvas.Write(hexStart, row, _commandLine.Text, UiColors.Normal);
+            canvas.SetCursor(hexStart + CharWidth.Of(_commandLine.Text.AsSpan(0, _commandLine.Caret)), row);
             canvas.CursorVisible = true;
             return;
         }

@@ -284,7 +284,7 @@ internal sealed partial class MonkApp
         PressInShifts(mouse, layout);
     }
 
-    // pre [dark|mid|bright|saturation|sharpen <n> | invert on|off | color|gray|bw | change ... | range <n> | reset]; pre alone
+    // pre [dark|mid|bright|contrast|saturation|sharpen <n> | invert on|off | color|gray|bw | change ... | range <n> | reset]; pre alone
     // shows the Pre tab.
     private void PreCommand(string[] args)
     {
@@ -334,10 +334,11 @@ internal sealed partial class MonkApp
             "dark" => PreSetting.Dark,
             "mid" => PreSetting.Mid,
             "bright" => PreSetting.Bright,
+            "contrast" => PreSetting.Contrast,
             "saturation" or "sat" => PreSetting.Saturation,
             "sharpen" => PreSetting.Sharpen,
             _ => throw new FormatException(
-                "Usage: pre dark|mid|bright|saturation|sharpen <n>, pre invert on|off, pre color|gray|bw, pre change, pre range <n>, pre reset."),
+                "Usage: pre dark|mid|bright|contrast|saturation|sharpen <n>, pre invert on|off, pre color|gray|bw, pre change, pre range <n>, pre reset."),
         };
         var low = setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
         SetPre(setting, Number(Arg(args, 1, $"pre {args[0].ToLowerInvariant()} <n>"), low, Preprocessing.MaxTone));
@@ -353,6 +354,7 @@ internal sealed partial class MonkApp
             PreSetting.Dark => settings with { Dark = value },
             PreSetting.Mid => settings with { Mid = value },
             PreSetting.Bright => settings with { Bright = value },
+            PreSetting.Contrast => settings with { Contrast = value },
             PreSetting.Saturation => settings with { Saturation = value },
             _ => settings with { Sharpen = value },
         };
@@ -364,6 +366,7 @@ internal sealed partial class MonkApp
         PreSetting.Dark => settings.Dark,
         PreSetting.Mid => settings.Mid,
         PreSetting.Bright => settings.Bright,
+        PreSetting.Contrast => settings.Contrast,
         PreSetting.Saturation => settings.Saturation,
         _ => settings.Sharpen,
     };
