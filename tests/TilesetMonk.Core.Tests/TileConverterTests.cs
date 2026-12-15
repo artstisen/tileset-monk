@@ -160,4 +160,16 @@ public sealed class TileConverterTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => TileConverter.Convert(picture, TestData.ExampleTiles(), new ConversionOptions { Columns = 2, TileCount = 0 }));
     }
+
+    [Fact]
+    public void Convert_TileCountAboveTheTileset_UsesAllTiles()
+    {
+        var picture = PngExporter.Render(TestData.SampleDocument(), new ExportOptions { PixelSize = 4 });
+        var tiles = TestData.ExampleTiles();
+        var options = new ConversionOptions { Columns = 8, PaletteSize = 4 };
+
+        var limited = TileConverter.Convert(picture, tiles, options with { TileCount = 200 });
+
+        Assert.Equal(TileConverter.Convert(picture, tiles, options).Cells.ToArray(), limited.Cells.ToArray());
+    }
 }

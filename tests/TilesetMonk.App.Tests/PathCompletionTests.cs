@@ -66,4 +66,29 @@ public sealed class PathCompletionTests : IDisposable
 
         Assert.Equal(2, completion.Candidates.Count);
     }
+
+    [Fact]
+    public void Complete_Tiles_CompletesAFolder()
+    {
+        var completion = PathCompletion.Complete($"tiles {_folder}/pic")!;
+
+        Assert.Equal($"tiles {_folder}/pictures/", completion.Line);
+    }
+
+    [Fact]
+    public void Complete_SaveTiles_CompletesAFile()
+    {
+        var completion = PathCompletion.Complete($"savetiles {_folder}/no")!;
+
+        Assert.Equal($"savetiles {_folder}/notes.txt", completion.Line);
+    }
+
+    [Fact]
+    public void Complete_HomeFolder_KeepsTheTildeAsTyped()
+    {
+        var completion = PathCompletion.Complete($"open ~{Path.DirectorySeparatorChar}");
+
+        Assert.NotNull(completion);
+        Assert.StartsWith($"open ~{Path.DirectorySeparatorChar}", completion.Line, StringComparison.Ordinal);
+    }
 }

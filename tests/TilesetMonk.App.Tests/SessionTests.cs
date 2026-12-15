@@ -1289,8 +1289,27 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(count, index);
         Assert.Equal(tile, session.Tiles[index]);
         Assert.Equal(index, session.Brush.Tile);
+    }
+
+    [Fact]
+    public void AddTile_Tile_LeavesTheDrawingUnchanged()
+    {
+        var session = new Session();
+
+        session.AddTile(new Tile("other", TileMask.Parse("#..", ".#.", "..#", ".#.", "#..")));
+
         Assert.False(session.IsDirty);
-        Assert.True(session.Undo());
+    }
+
+    [Fact]
+    public void AddTile_Undo_TakesTheTileAway()
+    {
+        var session = new Session();
+        var count = session.Tiles.Count;
+        session.AddTile(new Tile("other", TileMask.Parse("#..", ".#.", "..#", ".#.", "#..")));
+
+        session.Undo();
+
         Assert.Equal(count, session.Tiles.Count);
     }
 
@@ -1444,5 +1463,77 @@ public sealed class SessionTests : IDisposable
         session.SetTileCount(null);
 
         Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void DeleteTile_BrushOnTheLastTile_MovesToTheNewLastTile()
+    {
+        var session = new Session();
+        var last = session.Tiles.Count - 1;
+        session.Brush = session.Brush with { Tile = last };
+
+        session.DeleteTile(last);
+
+        Assert.Equal(last - 1, session.Brush.Tile);
+    }
+
+    [Fact]
+    public void DeleteTile_Undo_BringsTheTileBackAndLeavesTheDrawingUnchanged()
+    {
+        var session = new Session();
+        var tile = session.Tiles[4];
+        session.DeleteTile(4);
+
+        session.Undo();
+
+        Assert.Equal(tile, session.Tiles[4]);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void AddTile_FullTileset_ThrowsInvalidOperation()
+    {
+        var session = FullTileset();
+
+        Assert.Throws<InvalidOperationException>(() => session.AddTile(new Tile("more", TileMask.Parse("."))));
+    }
+
+    [Fact]
+    public void DuplicateTile_FullTileset_ThrowsInvalidOperation()
+    {
+        var session = FullTileset();
+
+        Assert.Throws<InvalidOperationException>(() => session.DuplicateTile(0));
+    }
+
+    [Fact]
+    public void MoveTile_SameIndex_AddsNoUndoStep()
+    {
+        var session = new Session();
+
+        session.MoveTile(3, 3);
+
+        Assert.False(session.Undo());
+    }
+
+    [Fact]
+    public void OpenProject_DrawingWithoutPicture_ClearsTheTileCount()
+    {
+        var path = Path.Combine(_folder, "drawing.tmonk");
+        new Session().SaveProject(path);
+        var session = new Session { TileCount = 8 };
+
+        session.OpenProject(path);
+
+        Assert.Null(session.TileCount);
+    }
+
+    // A session whose tileset holds as many tiles as a tileset can.
+    private static Session FullTileset()
+    {
+        var session = new Session();
+        var tiles = Enumerable.Range(0, Tileset.MaxTiles).Select(i => new Tile($"t{i}", TileMask.Parse(i % 2 == 0 ? "#" : ".")));
+        session.StartWith(new TilesetLibrary([new Tileset(tiles)]));
+        return session;
     }
 }

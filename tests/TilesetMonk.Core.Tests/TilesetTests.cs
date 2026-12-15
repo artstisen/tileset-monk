@@ -62,4 +62,10 @@ public sealed class TilesetTests
 
         Assert.Equal(expected, tiles.Move(from, to).Tiles);
     }
+
+    [Theory]
+    [InlineData(-1, 0)]
+    [InlineData(0, 8)]
+    public void Move_IndexOutOfRange_ThrowsArgumentOutOfRange(int from, int to) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.ExampleTiles().Move(from, to));
 }

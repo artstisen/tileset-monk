@@ -871,7 +871,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _showHelp = false;
         _tab = PanelTab.Tiles;
         _commandLine.Clear();
-        ClampView();
+        ClampDrawing();
         Say($"That did not work ({error.GetType().Name}: {error.Message}). The drawing is kept; Ctrl+Z undoes the last change.", error: true);
     }
 
@@ -1097,7 +1097,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                     ScrollX = _panStartPixel.ScrollX - ((mouse.PixelX - _panStartPixel.X) / _drawing.Zoom),
                     ScrollY = _panStartPixel.ScrollY - ((mouse.PixelY - _panStartPixel.Y) / _drawing.Zoom),
                 };
-                ClampView();
+                ClampDrawing();
                 break;
         }
     }
@@ -1153,10 +1153,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             ScrollX = _drawing.ScrollX + (dx * cell.Width / _drawing.Zoom),
             ScrollY = _drawing.ScrollY + (dy * cell.Height / _drawing.Zoom),
         };
-        ClampView();
+        ClampDrawing();
     }
-
-    private void ClampView() => ClampDrawing();
 
     private void Say(string message, bool error = false)
     {

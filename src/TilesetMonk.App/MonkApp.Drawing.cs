@@ -66,7 +66,7 @@ internal sealed partial class MonkApp
 
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
         var layout = Layout;
-        ClampView();
+        ClampDrawing();
         canvas.PictureLayer = null;
         canvas.Clear(UiColors.Normal);
         DrawStatus(layout);
@@ -154,7 +154,7 @@ internal sealed partial class MonkApp
         var brush = _session.Brush;
         var left = grid.Right + 3;
         canvas.Write(left, grid.Top, "Preview", new CellStyle(UiColors.Dim, UiColors.Panel));
-        var style = new CellStyle(SlotOf(brush.Foreground), SlotOf(brush.Background));
+        var style = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
         for (var y = 0; y < 6; y++)
         {
             for (var x = 0; x < 12; x++)
@@ -188,8 +188,6 @@ internal sealed partial class MonkApp
             ? CanvasMapping.PaletteFor(colors, outline, [canvasColor])
             : CanvasMapping.PaletteFor(colors, outline, [canvasColor, .. editor.Colors()]);
     }
-
-    private static CellColor SlotOf(int paletteColor) => CellColor.FromIndex((byte)paletteColor);
 
     private void DrawColorEditor(ScreenLayout layout, ColorEditor editor)
     {
@@ -227,7 +225,7 @@ internal sealed partial class MonkApp
             for (var i = 0; i < palette.Count; i++)
             {
                 var (column, row) = place.PaletteSwatch(i);
-                canvas.Write(column, row, "  ", new CellStyle(UiColors.Text, SlotOf(i)));
+                canvas.Write(column, row, "  ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)i)));
             }
         }
 
@@ -356,7 +354,7 @@ internal sealed partial class MonkApp
         {
             var (column, row) = layout.SwatchCell(i);
             var label = (i == brush.Foreground ? "F" : " ") + (i == brush.Background ? "B" : " ");
-            canvas.Write(column, row, label, new CellStyle(InkFor(colors[i]), SlotOf(i)));
+            canvas.Write(column, row, label, new CellStyle(InkFor(colors[i]), CellColor.FromIndex((byte)i)));
         }
 
         DrawSetRow(layout, layout.PaletteSetRow, palettes.Selected, palettes.Count, palettes.SavedCount < PaletteLibrary.MaxSets);
@@ -365,7 +363,7 @@ internal sealed partial class MonkApp
             CultureInfo.InvariantCulture,
             $"fg {brush.Foreground} {ColorMath.ToHex(colors[brush.Foreground])}  bg {brush.Background}");
         canvas.Write(x0, layout.BrushRow, "Brush ", text);
-        var brushStyle = new CellStyle(SlotOf(brush.Foreground), SlotOf(brush.Background));
+        var brushStyle = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
         for (var i = 0; i < 3; i++)
         {
             canvas.SetCell(x0 + 6 + i, layout.BrushRow, CanvasMapping.RuneFor(brush.Tile), brushStyle);

@@ -10,6 +10,9 @@ internal static class UiColors
 {
     public const int First = Session.MaxColors;
 
+    /// <summary>The place of <see cref="Void"/> among <see cref="Values"/>: the canvas's default background.</summary>
+    public const int VoidOffset = 8;
+
     // A span over constant data: callers can read the colors but not change them for everyone else.
     public static ReadOnlySpan<uint> Values =>
     [
@@ -43,9 +46,6 @@ internal static class UiColors
     public static CellColor Error => Color(7);
 
     public static CellColor Void => Color(VoidOffset);
-
-    /// <summary>The place of <see cref="Void"/> among <see cref="Values"/>: the canvas's default background.</summary>
-    public const int VoidOffset = 8;
 
     public static CellColor PixelClear => Color(9);
 

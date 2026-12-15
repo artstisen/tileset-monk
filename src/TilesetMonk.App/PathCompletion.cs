@@ -39,7 +39,8 @@ public static class PathCompletion
             names = [.. new DirectoryInfo(folder).EnumerateFileSystemInfos()
                 .Where(entry => entry.Name.StartsWith(prefix, comparison))
                 .Select(entry => entry is DirectoryInfo ? entry.Name + separator : entry.Name)
-                .Order(StringComparer.OrdinalIgnoreCase)];
+                .Order(StringComparer.OrdinalIgnoreCase)
+                .ThenBy(name => name, StringComparer.Ordinal)];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {

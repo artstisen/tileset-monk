@@ -79,12 +79,4 @@ public readonly record struct DrawingView(double Zoom, double ScrollX = 0, doubl
             Math.Min(view.Width * cell.Width / Math.Max(1, drawingWidth), view.Height * cell.Height / Math.Max(1, drawingHeight)),
             MinZoom,
             MaxZoom));
-
-    /// <summary>True when the screen cell (column, row) of the view shows any of the drawing.</summary>
-    public bool Shows(int column, int row, CellRect view, CellSize cell, double drawingWidth, double drawingHeight)
-    {
-        var (left, top) = TilePixelAt(column * cell.Width, row * cell.Height, view, cell);
-        var (right, bottom) = TilePixelAt((column + 1) * cell.Width, (row + 1) * cell.Height, view, cell);
-        return right > 0 && bottom > 0 && left < drawingWidth && top < drawingHeight;
-    }
 }

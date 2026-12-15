@@ -235,10 +235,11 @@ internal sealed partial class MonkApp
     // ui size in|out|reset|<size>: the font size of the whole screen; the window keeps its size and holds more or fewer cells.
     private void UiSize(string[] args)
     {
-        var how = Arg(args, 1, "ui size in|out|reset|<size>");
-        if (!Arg(args, 0, "ui size in|out|reset|<size>").Equals("size", StringComparison.OrdinalIgnoreCase))
+        const string usage = "ui size in|out|reset|<size>, with a size from 6 to 72";
+        var how = Arg(args, 1, usage);
+        if (!Arg(args, 0, usage).Equals("size", StringComparison.OrdinalIgnoreCase))
         {
-            throw new FormatException("Usage: ui size in|out|reset|<size>, with a size from 6 to 72.");
+            throw new FormatException($"Usage: {usage}.");
         }
 
         var size = how.ToLowerInvariant() switch
@@ -248,7 +249,7 @@ internal sealed partial class MonkApp
             "reset" => _startFontSize,
             _ => ParsedCommand.TryParseDecimal(how, out var value) && value is >= ZoomSteps.Smallest and <= ZoomSteps.Largest
                 ? value
-                : throw new FormatException("Usage: ui size in|out|reset|<size>, with a size from 6 to 72."),
+                : throw new FormatException($"Usage: {usage}."),
         };
 
         // The resize that follows redraws the screen.

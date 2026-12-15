@@ -4,12 +4,12 @@ namespace TilesetMonk.App;
 
 internal sealed partial class MonkApp
 {
-    // The use button goes round these tile counts (those smaller than the tileset) and all.
-    private static readonly int[] _tileCountSteps = [8, 16, 24];
+    // The version of the program, as set in Directory.Build.props: major.minor.patch. Before the help, which uses it.
+    private static readonly string _version = typeof(MonkApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     private static readonly string[] _helpLines =
     [
-        $"Tileset Monk v{Version} by Lars Brandt Stisen (c) 2026",
+        $"Tileset Monk v{_version} by Lars Brandt Stisen (c) 2026",
         "",
         "Pictures and projects",
         "  open <file>                 a project (.tmonk) or a picture to convert",
@@ -678,7 +678,7 @@ internal sealed partial class MonkApp
             _editingTile = null;
         }
 
-        ClampView();
+        ClampDrawing();
     }
 
     private string Describe()
@@ -690,7 +690,7 @@ internal sealed partial class MonkApp
         return used < shown
             ? string.Create(
                 CultureInfo.InvariantCulture,
-                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles (converted with the first {used} of the {shown} shown), {document.Palette.Count} colors")
+                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles (the first {used} of the {shown} shown were used), {document.Palette.Count} colors")
             : string.Create(
                 CultureInfo.InvariantCulture,
                 $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles, {document.Palette.Count} colors");
@@ -702,9 +702,6 @@ internal sealed partial class MonkApp
         return string.IsNullOrWhiteSpace(text) ? throw new FormatException($"Usage: {usage}") : ParsedCommand.ExpandPath(text);
     }
 
-    // The version of the program, as set in Directory.Build.props: major.minor.patch.
-    private static string Version => typeof(MonkApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-
     private void UseTiles(string count)
     {
         _session.SetTileCount(count.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : Number(count, 1, Tileset.MaxTiles));
@@ -715,18 +712,8 @@ internal sealed partial class MonkApp
             : $"The first {used} of {all} tiles are used for converting and Random. Render converts with them.");
     }
 
-    private string NextTileCount()
-    {
-        int[] steps = [.. _tileCountSteps.Where(step => step < _session.Tiles.Count)];
-        var used = _session.UsedTiles;
-        var next = steps.FirstOrDefault(step => step > used);
-        if (used == _session.Tiles.Count)
-        {
-            next = steps.FirstOrDefault();
-        }
-
-        return next == 0 ? "all" : next.ToString(CultureInfo.InvariantCulture);
-    }
+    private string NextTileCount() =>
+        TileCountSteps.Next(_session.UsedTiles, _session.Tiles.Count) is { } next ? next.ToString(CultureInfo.InvariantCulture) : "all";
 
     private static string Arg(string[] args, int index, string usage) =>
         index < args.Length ? args[index] : throw new FormatException($"Usage: {usage}");

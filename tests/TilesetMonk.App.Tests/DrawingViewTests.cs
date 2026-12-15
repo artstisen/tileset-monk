@@ -77,13 +77,6 @@ public sealed class DrawingViewTests
         Assert.Equal((0.0, 0.0), (view.ScrollX, view.ScrollY));
     }
 
-    [Theory]
-    [InlineData(0, 0, true)]
-    [InlineData(49, 19, false)]
-    [InlineData(17, 10, true)]
-    public void Shows_Cell_IsTrueWhereTheDrawingIs(int column, int row, bool expected) =>
-        Assert.Equal(expected, new DrawingView(1).Shows(column, row + 1, _view, _cell, 360, 205));
-
     [Fact]
     public void DefaultZoom_Cell_IsACellHighForATile() => Assert.Equal(4, DrawingView.DefaultZoom(_cell, 5));
 }

@@ -61,7 +61,7 @@ internal sealed partial class MonkApp
         // The status bar's cell readout belongs to the Tiles tab.
         _hover = null;
         _tab = tab;
-        ClampView();
+        ClampDrawing();
     }
 
     // A part of the samples small enough for a picture: at most CanvasPicture.MaxSize a side from its corner.
