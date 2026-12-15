@@ -52,7 +52,8 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `outline on\|off`, `outline color [#rrggbb]`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports; also On/Off, - and + for the width, and a color button that opens the color editor, under "Outline" in the panel |
 | `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset shown |
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export |
-| `zoom in\|out\|reset\|<size>` | Bigger or smaller cells; also Ctrl+wheel, Ctrl+plus, Ctrl+minus and Ctrl+0 |
+| `zoom in\|out\|reset\|fit\|<n>` | Zoom the drawing (n screen pixels a tile pixel, 0.25 to 64), apart from the panel and the command line; also Ctrl+wheel (around the pointer), Ctrl+plus, Ctrl+minus, Ctrl+0 and the - , + and Fit buttons under the drawing. Tile pixels are square on the screen |
+| `ui size in\|out\|reset\|<size>` | The size of the text of the whole screen (the font size, 6 to 72) |
 | `undo`, `redo`, `quit` | |
 
 File names may contain spaces without quotes (`open C:\Pictures\my city.png`, `export my city.svg style=rounded`); `~` is

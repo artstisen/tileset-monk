@@ -46,6 +46,22 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         }
     }
 
+    /// <summary>The first column of the zoom buttons at the right of <see cref="ButtonRow"/>, under the view: " - ", the zoom, " + " and " Fit ".</summary>
+    public int ZoomMinusColumn => ZoomPlusColumn - 10;
+
+    /// <summary>The first column of the zoom's value, 5 wide, between - and +.</summary>
+    public int ZoomValueColumn => ZoomMinusColumn + 4;
+
+    public int ZoomPlusColumn => ZoomFitColumn - 4;
+
+    public int ZoomFitColumn => Math.Max(0, View.Right - 6);
+
+    /// <summary>-1 for zoom out, 1 for zoom in, 0 for Fit, or null.</summary>
+    public int? ZoomButtonAt(int column, int row) =>
+        row != ButtonRow ? null
+        : Within(column, ZoomFitColumn, 5) ? 0
+        : MinusPlusAt(column, ZoomMinusColumn, ZoomPlusColumn, 3);
+
     /// <summary>The button of <see cref="ButtonRow"/> under a cell, or null.</summary>
     public ActionButton? ActionButtonAt(int column, int row)
     {

@@ -72,6 +72,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _session.AppearanceChanged += () => _appearanceChanged = true;
         canvas.CursorShape = CursorShape.Bar;
         _startFontSize = canvas.FontSize;
+        canvas.ReportsPixelMoves = true;
         LoadDataFolder();
         if (startFile is not null)
         {
@@ -479,12 +480,20 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         var inView = layout.View.Contains(mouse.Column, mouse.Row);
         var docX = mouse.Column - layout.View.X + _viewX;
         var docY = mouse.Row - layout.View.Y + _viewY;
+        if (_tab == PanelTab.Tiles && _editingTile is null)
+        {
+            // The drawing has a zoom of its own: the cell under the pointer comes from its position in screen pixels.
+            var tiles = _session.Document.Tileset;
+            (docX, docY) = _drawing.CellAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow(), tiles.Width, tiles.Height);
+        }
+
         _hover = inView && _editingTile is null && _tab == PanelTab.Tiles ? (docX, docY) : null;
 
         switch (mouse.Action)
         {
             case MouseAction.Wheel when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
-                Execute(mouse.WheelDelta > 0 ? "zoom in" : "zoom out");
+                // Zooms around the pointer, so what is under it stays there.
+                ZoomDrawing(mouse.WheelDelta > 0 ? "in" : "out", inView ? (mouse.PixelX, mouse.PixelY) : null);
                 break;
             case MouseAction.Wheel when _showHelp:
                 _helpTop -= Math.Sign(mouse.WheelDelta) * 3;
@@ -512,6 +521,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 if (inView)
                 {
                     PressInView(mouse, layout, docX, docY);
+                }
+                else if (layout.ZoomButtonAt(mouse.Column, mouse.Row) is { } zoomButton)
+                {
+                    PressZoomButton(zoomButton);
                 }
                 else if (layout.ActionButtonAt(mouse.Column, mouse.Row) is { } button)
                 {
@@ -796,6 +809,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             case MouseButton.Middle:
                 _stroke = Stroke.Pan;
                 _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
+                _panStartPixel = (mouse.PixelX, mouse.PixelY, _drawing.ScrollX, _drawing.ScrollY);
                 break;
             case MouseButton.Left when (mouse.Modifiers & KeyModifiers.Alt) != 0 || _session.Brush.Mode == BrushMode.Erase:
                 // Alt+left (or the brush in erase mode, for desktops that keep Alt+drag to move windows) erases: a blank tile in the
@@ -1017,9 +1031,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         // A paint or erase stroke stops at the edge of the view: cells beyond it are not seen.
         if (_stroke is Stroke.Paint or Stroke.Erase)
         {
-            var view = layout.View;
-            docX = Math.Clamp(docX, _viewX, _viewX + view.Width - 1);
-            docY = Math.Clamp(docY, _viewY, _viewY + view.Height - 1);
+            var document = _session.Document;
+            var (column, row, columns, rows) = _drawing.VisibleCells(
+                layout.View, CellSizeNow(), document.Tileset.Width, document.Tileset.Height, document.Columns, document.Rows);
+            docX = Math.Clamp(docX, column, column + columns - 1);
+            docY = Math.Clamp(docY, row, row + rows - 1);
         }
 
         switch (_stroke)
@@ -1048,6 +1064,15 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                     SetPixel(tile, x, y);
                 }
 
+                break;
+            case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left && _tab == PanelTab.Tiles:
+                // Smooth: the drawing moves with the pointer, pixel for pixel.
+                _drawing = _drawing with
+                {
+                    ScrollX = _panStartPixel.ScrollX - ((mouse.PixelX - _panStartPixel.X) / _drawing.Zoom),
+                    ScrollY = _panStartPixel.ScrollY - ((mouse.PixelY - _panStartPixel.Y) / _drawing.Zoom),
+                };
+                ClampView();
                 break;
             case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left:
                 _viewX = _panStart.ViewX - (mouse.Column - _panStart.Column);
@@ -1099,15 +1124,30 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
+    // Scrolls by screen cells: the preview by its cells, the drawing by as many screen pixels.
     private void ScrollBy(int dx, int dy)
     {
-        _viewX += dx;
-        _viewY += dy;
+        if (_tab == PanelTab.Tiles)
+        {
+            var cell = CellSizeNow();
+            _drawing = _drawing with
+            {
+                ScrollX = _drawing.ScrollX + (dx * cell.Width / _drawing.Zoom),
+                ScrollY = _drawing.ScrollY + (dy * cell.Height / _drawing.Zoom),
+            };
+        }
+        else
+        {
+            _viewX += dx;
+            _viewY += dy;
+        }
+
         ClampView();
     }
 
     private void ClampView()
     {
+        ClampDrawing();
         var view = Layout.View;
         var (columns, rows) = _tab == PanelTab.Pre && PreviewSize() is { } preview
             ? preview

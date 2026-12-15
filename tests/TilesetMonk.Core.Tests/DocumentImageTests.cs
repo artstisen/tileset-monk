@@ -105,4 +105,28 @@ public sealed class DocumentImageTests
         document[0, 0] = new TileCell(1, 2, 2);
         return document;
     }
+
+    [Fact]
+    public void Update_OtherPaletteAndOutline_DrawsWithThem()
+    {
+        var document = Document();
+        var image = new DocumentImage(document, 7);
+        var palette = new Palette([0x111111, 0x222222, 0x333333, 0x444444]);
+        var outline = new TileOutline { Visible = true, Color = 0x00FF00 };
+
+        image.Update(document, palette, outline);
+
+        document.Palette = palette;
+        document.Outline = outline;
+        Assert.Equal(new DocumentImage(document, 7).Pixels.ToArray(), image.Pixels.ToArray());
+    }
+
+    [Fact]
+    public void Update_PaletteWithFewerColors_Throws()
+    {
+        var document = Document();
+        var image = new DocumentImage(document, 1);
+
+        Assert.Throws<ArgumentException>(() => image.Update(document, new Palette([0]), document.Outline));
+    }
 }

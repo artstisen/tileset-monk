@@ -52,7 +52,9 @@ public static class CanvasMapping
 
         UiColors.Values.CopyTo(colors.AsSpan(UiColors.First));
         colors[UiColors.First + UiColors.OutlineOffset] = outlineColor;
-        return new ColorPalette(colors, UiColors.Values[1], UiColors.Values[0]);
+        // The default background is the void color: cells in it are not painted, so the view shows the picture of the drawing
+        // under them (and the void around it), while cells in the panel color stay painted over it.
+        return new ColorPalette(colors, UiColors.Values[1], UiColors.Values[UiColors.VoidOffset]);
     }
 
     /// <summary>

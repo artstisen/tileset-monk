@@ -60,12 +60,12 @@ internal sealed partial class MonkApp
             ? PreCanvasPalette(preview, document.Outline.Color)
             : BuildCanvasPalette(document, editor is { Target: ColorEditorTarget.PictureColor } ? null : editor);
 
-        // While the outline color is edited, the outline is shown in it, also when the outline is off.
-        var showOutline = _tab == PanelTab.Tiles && (document.Outline.Visible || editor is { Target: ColorEditorTarget.Outline });
-        canvas.GlyphOutline = showOutline ? new GlyphOutline(CanvasMapping.OutlineColor, document.Outline.Width) : null;
+        // The drawing's outline is in its picture (DrawDrawing); the panel's tiles are shown without one.
+        canvas.GlyphOutline = null;
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
         var layout = Layout;
         ClampView();
+        canvas.PictureLayer = null;
         canvas.Clear(UiColors.Normal);
         DrawStatus(layout);
         if (_showHelp)
@@ -86,7 +86,7 @@ internal sealed partial class MonkApp
         }
         else
         {
-            DrawDocument(layout);
+            DrawDrawing(layout, editor);
             if (editor is not null)
             {
                 DrawColorEditor(layout, editor);
@@ -113,7 +113,7 @@ internal sealed partial class MonkApp
         canvas.Fill(new CellRect(0, 0, layout.Columns, 1), ' ', style);
         var text = string.Create(
             CultureInfo.InvariantCulture,
-            $" Tileset Monk   {DocumentName()}{(_session.IsDirty ? " *" : string.Empty)}   {document.Columns} x {document.Rows}   zoom {canvas.FontSize:0.#}");
+            $" Tileset Monk   {DocumentName()}{(_session.IsDirty ? " *" : string.Empty)}   {document.Columns} x {document.Rows}   zoom {_drawing.Zoom:0.##}");
         if (_hover is var (x, y) && x >= 0 && y >= 0 && x < document.Columns && y < document.Rows)
         {
             var cell = document[x, y];
@@ -121,39 +121,6 @@ internal sealed partial class MonkApp
         }
 
         canvas.Write(0, 0, text, style);
-    }
-
-    private void DrawDocument(ScreenLayout layout)
-    {
-        var document = _session.Document;
-        var view = layout.View;
-        var outside = new CellStyle(UiColors.Dim, UiColors.Void);
-
-        // While the canvas color is edited, the empty cells in it are shown in the color chosen so far, in the slot after the
-        // editor's swatches.
-        var canvasEdit = _colorEditor is { Target: ColorEditorTarget.Canvas } editor ? editor.Original : (uint?)null;
-        var preview = CellColor.FromIndex((byte)(_editorFirst + ColorEditor.ColorCount));
-        var canvasStyle = new CellStyle(preview, preview);
-        for (var row = 0; row < view.Height; row++)
-        {
-            var y = _viewY + row;
-            for (var column = 0; column < view.Width; column++)
-            {
-                var x = _viewX + column;
-                if (x < document.Columns && y < document.Rows)
-                {
-                    var cell = document[x, y];
-                    var style = canvasEdit is { } old && _session.IsEmpty(cell) && document.Palette[cell.Background] == old
-                        ? canvasStyle
-                        : CanvasMapping.StyleFor(cell);
-                    canvas.SetCell(view.X + column, view.Y + row, CanvasMapping.RuneFor(cell.Tile), style);
-                }
-                else
-                {
-                    canvas.SetCell(view.X + column, view.Y + row, ' ', outside);
-                }
-            }
-        }
     }
 
     private void DrawTileEditor(ScreenLayout layout, int index)
@@ -489,6 +456,13 @@ internal sealed partial class MonkApp
         {
             canvas.Write(column, layout.ButtonRow, label, UiColors.Button);
         }
+
+        // The drawing's zoom, at the right under the view, next to the panel.
+        var row = layout.ButtonRow;
+        canvas.Write(layout.ZoomMinusColumn, row, " - ", UiColors.Button);
+        canvas.Write(layout.ZoomValueColumn, row, string.Create(CultureInfo.InvariantCulture, $"{_drawing.Zoom,5:0.##}"), UiColors.Normal);
+        canvas.Write(layout.ZoomPlusColumn, row, " + ", UiColors.Button);
+        canvas.Write(layout.ZoomFitColumn, row, " Fit ", UiColors.Button);
     }
 
     // The row of the tilesets or the palettes: < and > step through them, "n/count", and + adds a copy of the one shown.

@@ -78,7 +78,9 @@ internal sealed partial class MonkApp
         "                              (also the color button by Outline in the panel)",
         "  outline width <n>           thickness as a part of a tile pixel, up to 0.5 (0.15 is thin)",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
-        "  zoom in|out|reset|<size>    bigger or smaller cells (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0)",
+        "  zoom in|out|reset|fit|<n>   zoom the drawing (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0, or - + Fit",
+        "                              under it): n screen pixels a tile pixel; the panel keeps its size",
+        "  ui size in|out|reset|<size>   the size of the whole screen's text (the font size, 6 to 72)",
         "  quit",
         "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
         "Mouse: left paints, Alt+left erases, right picks tile and colors;",
@@ -322,7 +324,10 @@ internal sealed partial class MonkApp
                 Outline(args);
                 break;
             case "zoom":
-                Zoom(Arg(args, 0, "zoom in|out|reset|<size>"));
+                ZoomDrawing(Arg(args, 0, "zoom in|out|reset|fit|<n>"));
+                break;
+            case "ui":
+                UiSize(args);
                 break;
             case "undo":
                 Say(session.Undo() ? "Undone." : "Nothing to undo.");
@@ -486,23 +491,6 @@ internal sealed partial class MonkApp
         };
         _adjuster.Add(_session, kind, amount);
         Say($"Palette {what} now {_adjuster.Describe(kind)} against the original ({_adjuster.Summary()}). 'adjust reset' goes back.");
-    }
-
-    private void Zoom(string how)
-    {
-        var size = how.ToLowerInvariant() switch
-        {
-            "in" or "+" => ZoomSteps.Next(canvas.FontSize, zoomIn: true),
-            "out" or "-" => ZoomSteps.Next(canvas.FontSize, zoomIn: false),
-            "reset" => _startFontSize,
-            _ => ParsedCommand.TryParseDecimal(how, out var value) && value is >= ZoomSteps.Smallest and <= ZoomSteps.Largest
-                ? value
-                : throw new FormatException("Usage: zoom in|out|reset|<size>, with a size from 6 to 72."),
-        };
-
-        // The window keeps its size and holds more or fewer cells; the resize that follows redraws the screen.
-        canvas.FontSize = size;
-        Say(string.Create(CultureInfo.InvariantCulture, $"Zoom: font size {size:0.#}."));
     }
 
     private void Outline(string[] args)

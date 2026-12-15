@@ -61,16 +61,15 @@ internal sealed partial class MonkApp
     // preview).
     private void ShowTab(PanelTab tab)
     {
-        var tiles = _session.Tiles;
+        // A sample is a tile pixel, and a preview cell holds two samples, one above the other.
         if (tab == PanelTab.Pre)
         {
-            _viewX *= tiles.Width;
-            _viewY = _viewY * tiles.Height / 2;
+            _viewX = (int)_drawing.ScrollX;
+            _viewY = (int)(_drawing.ScrollY / 2);
         }
         else
         {
-            _viewX /= tiles.Width;
-            _viewY = _viewY * 2 / tiles.Height;
+            _drawing = _drawing with { ScrollX = _viewX, ScrollY = _viewY * 2 };
         }
 
         _tab = tab;

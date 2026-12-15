@@ -305,4 +305,18 @@ public sealed class ScreenLayoutTests
 
         Assert.Null(_layout.ActionButtonAt(0, _layout.ButtonRow));
     }
+
+    [Fact]
+    public void ZoomButtonAt_RightOfButtonRow_FindsMinusPlusAndFit()
+    {
+        var row = _layout.ButtonRow;
+
+        Assert.Equal(-1, _layout.ZoomButtonAt(_layout.ZoomMinusColumn + 2, row));
+        Assert.Equal(1, _layout.ZoomButtonAt(_layout.ZoomPlusColumn, row));
+        Assert.Equal(0, _layout.ZoomButtonAt(_layout.ZoomFitColumn + 4, row));
+        Assert.Null(_layout.ZoomButtonAt(_layout.ZoomValueColumn, row));
+        Assert.Null(_layout.ZoomButtonAt(_layout.ZoomFitColumn, row - 1));
+        Assert.True(_layout.ZoomFitColumn + 5 <= _layout.View.Right);
+        Assert.Null(_layout.ActionButtonAt(_layout.ZoomMinusColumn, row));
+    }
 }

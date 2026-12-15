@@ -2,7 +2,7 @@ namespace TilesetMonk;
 
 /// <summary>
 /// A picture of a document (or of a part of its cells) for the screen, in the square style of the PNG export: <see cref="PixelSize"/>
-/// pixels a tile pixel, with the outline when it is visible. <see cref="Update"/> draws again only the cells that changed since
+/// pixels a tile pixel, with the outline when it is visible. <see cref="Update(TileDocument)"/> draws again only the cells that changed since
 /// the last drawing, so a paint stroke costs a few cells. Mutable and not thread-safe, as <see cref="TileDocument"/>.
 /// </summary>
 public sealed class DocumentImage
@@ -101,6 +101,23 @@ public sealed class DocumentImage
     public bool Update(TileDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        return Update(document, document.Palette, document.Outline);
+    }
+
+    /// <summary>
+    /// As <see cref="Update(TileDocument)"/>, with other colors or another outline than the document's: a color being chosen,
+    /// shown before it is used. <paramref name="palette"/> needs as many colors as the document's palette.
+    /// </summary>
+    public bool Update(TileDocument document, Palette palette, TileOutline outline)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(palette);
+        ArgumentNullException.ThrowIfNull(outline);
+        if (palette.Count < document.Palette.Count)
+        {
+            throw new ArgumentException("The palette has fewer colors than the document's.", nameof(palette));
+        }
+
         var (firstColumn, firstRow, columns, rows) = Cells;
         if (firstColumn + columns > document.Columns || firstRow + rows > document.Rows)
         {
@@ -113,7 +130,7 @@ public sealed class DocumentImage
             throw new ArgumentException("The tiles have another size; make a new picture.", nameof(document));
         }
 
-        var all = !ReferenceEquals(tileset, _tileset) || !ReferenceEquals(document.Palette, _palette) || document.Outline != _outline;
+        var all = !ReferenceEquals(tileset, _tileset) || !ReferenceEquals(palette, _palette) || outline != _outline;
         if (all)
         {
             if (!ReferenceEquals(tileset, _tileset))
@@ -122,8 +139,8 @@ public sealed class DocumentImage
             }
 
             _tileset = tileset;
-            _palette = document.Palette;
-            _outline = document.Outline;
+            _palette = palette;
+            _outline = outline;
             Width = columns * tileset.Width * PixelSize;
             Height = rows * tileset.Height * PixelSize;
             if (_pixels.Length != Width * Height)
