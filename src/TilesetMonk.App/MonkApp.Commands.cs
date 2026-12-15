@@ -54,6 +54,11 @@ internal sealed partial class MonkApp
         "  tileset next|prev|<n>       show another tileset to paint with (also < and > in the panel)",
         "  tileset add                 add a copy of the tileset shown, to change (also + in the panel)",
         "  tileset delete              delete the tileset shown; the drawing keeps the tiles it uses",
+        "  tileset manage              open the tileset manager (also Manage in the panel): select, move, delete,",
+        "                              add and edit tiles, and add copies of tiles from another tileset or the",
+        "                              built-in tiles; Esc or Done closes it",
+        "  tile move <n> <to>          move a tile of the tileset shown to another place",
+        "  tile delete <n>             delete a tile of the tileset shown; the drawing keeps any copy of it",
         "  use <n>|all                 convert and paint Random with the first n tiles of the tileset shown, or all",
         "                              (also the use button under the tiles: 8, 16, 24 or all); saved with the project",
         "  The tilesets are saved in the data folder next to the program, and come back at the next start.",
@@ -263,7 +268,7 @@ internal sealed partial class MonkApp
                 Say("Tile editor closed.");
                 break;
             case "tile":
-                session.Brush = session.Brush with { Tile = Number(Arg(args, 0, "tile <n>"), 0, session.Tiles.Count - 1) };
+                TileCommand(args);
                 break;
             case "fg":
                 session.Brush = session.Brush with { Foreground = (byte)Number(Arg(args, 0, "fg <n>"), 0, session.Colors.Count - 1) };
@@ -376,13 +381,46 @@ internal sealed partial class MonkApp
         ConvertIfPicture($"Grid {columns} x {rows?.ToString(CultureInfo.InvariantCulture) ?? "auto"}");
     }
 
+    private void TileCommand(string[] args)
+    {
+        const string usage = "tile <n>, tile move <n> <to>, tile delete <n>";
+        var session = _session;
+        var last = session.Tiles.Count - 1;
+        switch (Arg(args, 0, usage).ToLowerInvariant())
+        {
+            case "move":
+                var from = Number(Arg(args, 1, usage), 0, last);
+                var to = Number(Arg(args, 2, usage), 0, last);
+                session.MoveTile(from, to);
+                EndTileEditing();
+                Say(string.Create(CultureInfo.InvariantCulture, $"Tile {from} moved to {to}. The drawing does not change."));
+                break;
+            case "delete":
+                var index = Number(Arg(args, 1, usage), 0, last);
+                var name = session.Tiles[index].Name;
+                session.DeleteTile(index);
+                EndTileEditing();
+                Say($"Tile {index} ('{name}') deleted; the drawing keeps any copy of it. Ctrl+Z brings it back.");
+                break;
+            case var number:
+                session.Brush = session.Brush with { Tile = Number(number, 0, last) };
+                break;
+        }
+    }
+
     private void TilesetCommand(string[] args)
     {
-        const string usage = "tileset next|prev|<n>|add|delete";
+        const string usage = "tileset next|prev|<n>|add|delete|manage|done";
         var session = _session;
         var what = Arg(args, 0, usage).ToLowerInvariant();
         switch (what)
         {
+            case "manage":
+                OpenManager();
+                return;
+            case "done":
+                CloseManager();
+                return;
             case "next" or ">":
                 session.StepTileset(1);
                 break;

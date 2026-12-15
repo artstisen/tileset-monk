@@ -398,6 +398,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return true;
         }
 
+        if (_managerOpen && _editingTile is null && _colorEditor is null && _commandLine.Text.Length == 0 && HandleManagerKey(key.Key))
+        {
+            return true;
+        }
+
         switch (key.Key)
         {
             case Key.Enter:
@@ -481,7 +486,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         var tiles = _session.Document.Tileset;
         var (docX, docY) = _drawing.CellAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow(), tiles.Width, tiles.Height);
 
-        _hover = inView && _editingTile is null && _tab == PanelTab.Tiles ? (docX, docY) : null;
+        _hover = inView && _editingTile is null && !_managerOpen && _tab == PanelTab.Tiles ? (docX, docY) : null;
 
         switch (mouse.Action)
         {
@@ -494,6 +499,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 break;
             case MouseAction.Press when _showHelp && _helpLines.Length > layout.HelpRows && layout.HelpButtonAt(mouse.Column, mouse.Row) is { } direction:
                 _helpTop += direction * Math.Max(1, layout.HelpRows / 2);
+                break;
+            case MouseAction.Wheel when inView && _editingTile is null && _managerOpen && _tab == PanelTab.Tiles:
+                ScrollManager(mouse, layout);
                 break;
             case MouseAction.Wheel when inView && _editingTile is null:
                 var step = -Math.Sign(mouse.WheelDelta) * 3;
@@ -779,6 +787,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
+        if (_managerOpen && _editingTile is null)
+        {
+            PressInManager(mouse, layout);
+            return;
+        }
+
         if (_editingTile is { } tile)
         {
             var grid = layout.Editor(_session.Tiles.Width, _session.Tiles.Height);
@@ -841,6 +855,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void Recover(Exception error)
     {
+        _managerOpen = false;
         _colorEditor = null;
         _editingTile = null;
         _hexInput = false;
@@ -917,6 +932,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 1 => "tileset next",
                 _ => "tileset add",
             });
+            return;
+        }
+
+        if (layout.IsManage(mouse.Column, mouse.Row))
+        {
+            Execute(_managerOpen ? "tileset done" : "tileset manage");
             return;
         }
 

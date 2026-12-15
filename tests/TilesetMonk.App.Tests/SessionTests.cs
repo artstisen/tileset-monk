@@ -1276,4 +1276,69 @@ public sealed class SessionTests : IDisposable
 
         Assert.Equal(8, opened.TileCount);
     }
+
+    [Fact]
+    public void AddTile_TileFromAnotherTileset_AddsACopyAndMakesItTheBrushTile()
+    {
+        var session = new Session();
+        var count = session.Tiles.Count;
+        var tile = new Tile("other", TileMask.Parse("#..", ".#.", "..#", ".#.", "#.."));
+
+        var index = session.AddTile(tile);
+
+        Assert.Equal(count, index);
+        Assert.Same(tile, session.Tiles[index]);
+        Assert.Equal(index, session.Brush.Tile);
+        Assert.False(session.IsDirty);
+        Assert.True(session.Undo());
+        Assert.Equal(count, session.Tiles.Count);
+    }
+
+    [Fact]
+    public void AddTile_OtherSize_ThrowsInvalidOperation()
+    {
+        var session = new Session();
+
+        Assert.Throws<InvalidOperationException>(() => session.AddTile(new Tile("small", TileMask.Parse("##", "##"))));
+    }
+
+    [Fact]
+    public void DeleteTile_TileBeforeTheBrush_KeepsTheBrushOnItsTile()
+    {
+        var session = new Session { Brush = new Brush(5, 1, 0, BrushMode.All) };
+        var brushTile = session.Tiles[5];
+
+        session.DeleteTile(2);
+
+        Assert.Same(brushTile, session.Tiles[session.Brush.Tile]);
+    }
+
+    [Fact]
+    public void DeleteTile_PaintedTile_LeavesTheDrawingAlone()
+    {
+        var session = new Session { Brush = new Brush(7, 1, 0, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var painted = session.Document.Tileset[session.Document[0, 0].Tile];
+
+        session.DeleteTile(7);
+
+        Assert.Equal(painted, session.Document.Tileset[session.Document[0, 0].Tile]);
+        Assert.DoesNotContain(painted, session.Tiles.Tiles);
+    }
+
+    [Theory]
+    [InlineData(5, 1, 6, 4)]
+    [InlineData(5, 5, 1, 1)]
+    [InlineData(3, 6, 0, 4)]
+    [InlineData(2, 6, 3, 2)]
+    public void MoveTile_Tile_BrushStaysOnItsTile(int brush, int from, int to, int expectedBrush)
+    {
+        var session = new Session { Brush = new Brush(brush, 1, 0, BrushMode.All) };
+        var brushTile = session.Tiles[brush];
+
+        session.MoveTile(from, to);
+
+        Assert.Equal(expectedBrush, session.Brush.Tile);
+        Assert.Same(brushTile, session.Tiles[session.Brush.Tile]);
+    }
 }

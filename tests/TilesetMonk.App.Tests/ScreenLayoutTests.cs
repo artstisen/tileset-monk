@@ -341,4 +341,14 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsTileCount(_layout.TileCountColumn - 1, _layout.TileInfoRow));
         Assert.False(_layout.IsTileCount(_layout.TileCountColumn, _layout.TilesetRow));
     }
+
+    [Fact]
+    public void IsManage_ButtonAtTheEndOfTheTilesetRow_IsHitAndFitsThePanel()
+    {
+        Assert.True(_layout.IsManage(_layout.ManageColumn, _layout.TilesetRow));
+        Assert.True(_layout.IsManage(_layout.ManageColumn + 6, _layout.TilesetRow));
+        Assert.False(_layout.IsManage(_layout.ManageColumn - 1, _layout.TilesetRow));
+        Assert.Null(_layout.TilesetButtonAt(_layout.ManageColumn, _layout.TilesetRow));
+        Assert.True(_layout.ManageColumn + 7 <= _layout.Columns);
+    }
 }

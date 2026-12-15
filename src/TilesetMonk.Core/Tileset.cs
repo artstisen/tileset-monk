@@ -60,6 +60,39 @@ public sealed class Tileset
     /// <returns>The new tileset.</returns>
     public Tileset Add(Tile tile) => new([.. _tiles, tile]);
 
+    /// <summary>Returns a tileset without the tile at <paramref name="index"/>; the tiles after it move one place up.</summary>
+    /// <param name="index">The index of the tile to remove.</param>
+    /// <returns>The new tileset.</returns>
+    /// <exception cref="InvalidOperationException">The tileset has only one tile.</exception>
+    public Tileset Remove(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+        if (Count == 1)
+        {
+            throw new InvalidOperationException("A tileset needs at least one tile.");
+        }
+
+        return new Tileset([.. _tiles[..index], .. _tiles[(index + 1)..]]);
+    }
+
+    /// <summary>Returns a tileset with the tile at <paramref name="from"/> moved to <paramref name="to"/>; the tiles between shift.</summary>
+    /// <param name="from">The index of the tile to move.</param>
+    /// <param name="to">The index it gets.</param>
+    /// <returns>The new tileset.</returns>
+    public Tileset Move(int from, int to)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(from);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(from, Count);
+        ArgumentOutOfRangeException.ThrowIfNegative(to);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(to, Count);
+        var tiles = _tiles.ToList();
+        var tile = tiles[from];
+        tiles.RemoveAt(from);
+        tiles.Insert(to, tile);
+        return new Tileset(tiles);
+    }
+
     /// <summary>Returns a tileset with the tile at <paramref name="index"/> replaced (cells using it show the new tile).</summary>
     /// <param name="index">The index of the tile to replace.</param>
     /// <param name="tile">The new tile; it must have the tileset's size.</param>

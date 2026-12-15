@@ -32,4 +32,34 @@ public sealed class TilesetTests
         Assert.Equal(9, changed.Count);
         Assert.Equal("empty", changed[8].Name);
     }
+
+    [Fact]
+    public void Remove_Index_LeavesTheOthersInOrder()
+    {
+        var tiles = TestData.ExampleTiles();
+
+        var changed = tiles.Remove(1);
+
+        Assert.Equal(tiles.Count - 1, changed.Count);
+        Assert.Equal([tiles[0], .. tiles.Tiles.Skip(2)], changed.Tiles);
+    }
+
+    [Fact]
+    public void Remove_OnlyTile_ThrowsInvalidOperation() =>
+        Assert.Throws<InvalidOperationException>(() => new Tileset([TestData.ExampleTiles()[0]]).Remove(0));
+
+    [Theory]
+    [InlineData(0, 3)]
+    [InlineData(3, 0)]
+    [InlineData(2, 2)]
+    public void Move_Tile_TakesTheNewPlaceAndTheOthersShift(int from, int to)
+    {
+        var tiles = TestData.ExampleTiles();
+        var expected = tiles.Tiles.ToList();
+        var tile = expected[from];
+        expected.RemoveAt(from);
+        expected.Insert(to, tile);
+
+        Assert.Equal(expected, tiles.Move(from, to).Tiles);
+    }
 }

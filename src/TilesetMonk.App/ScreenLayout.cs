@@ -148,6 +148,11 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int? TilesetButtonAt(int column, int row) =>
         SetButtonAt(column, row, TilesetRow);
 
+    /// <summary>The first column of Manage (" Manage", 7 wide, to the panel's last column) on the tilesets row: opens the tileset manager.</summary>
+    public int ManageColumn => TilesetAddColumn + 4;
+
+    public bool IsManage(int column, int row) => row == TilesetRow && Within(column, ManageColumn, 7);
+
     public bool IsRandomToggle(int column, int row) => row == RandomRow && Within(column, PanelLeft, 8);
 
     /// <summary>The first column of Render (" Render ", 8 wide) on the Random row: converts the picture with the tileset shown.</summary>

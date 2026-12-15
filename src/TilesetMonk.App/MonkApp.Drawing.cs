@@ -52,6 +52,12 @@ internal sealed partial class MonkApp
             _hexInput = false;
         }
 
+        // The tileset manager belongs to the Tiles tab, and a color editor opened takes its place.
+        if (_tab == PanelTab.Pre || _colorEditor is not null)
+        {
+            _managerOpen = false;
+        }
+
         var editor = _colorEditor;
         var preview = _tab == PanelTab.Pre ? UpdatePreview() : null;
         canvas.Palette = _tab == PanelTab.Pre
@@ -79,6 +85,10 @@ internal sealed partial class MonkApp
         else if (_editingTile is { } tile)
         {
             DrawTileEditor(layout, tile);
+        }
+        else if (_managerOpen)
+        {
+            DrawManager(layout);
         }
         else
         {
@@ -320,7 +330,7 @@ internal sealed partial class MonkApp
             used < tiles.Count ? UiColors.ButtonActive : UiColors.Button);
 
         var library = _session.Library;
-        DrawSetRow(layout, layout.TilesetRow, library.Selected, library.Count, library.Count < TilesetLibrary.MaxSets);
+        DrawSetRow(layout, layout.TilesetRow, library.Selected, library.Count, library.Count < TilesetLibrary.MaxSets, manage: true);
         canvas.Write(
             x0,
             layout.RandomRow,
@@ -438,13 +448,20 @@ internal sealed partial class MonkApp
     }
 
     // The row of the tilesets or the palettes: < and > step through them, "n/count", and + adds a copy of the one shown.
-    private void DrawSetRow(ScreenLayout layout, int row, int selected, int count, bool canAdd)
+    private void DrawSetRow(ScreenLayout layout, int row, int selected, int count, bool canAdd, bool manage = false)
     {
         canvas.Write(layout.TilesetPreviousColumn, row, " < ", UiColors.Button);
         canvas.Write(layout.TilesetPreviousColumn + 4, row, string.Create(CultureInfo.InvariantCulture, $"{selected + 1}/{count}"), UiColors.Normal);
         canvas.Write(layout.TilesetNextColumn, row, " > ", UiColors.Button);
         canvas.Write(layout.TilesetAddColumn, row, " + ", canAdd ? UiColors.Button : UiColors.ButtonDim);
-        canvas.Write(layout.TilesetAddColumn + 4, row, "sets", new CellStyle(UiColors.Dim, UiColors.Panel));
+        if (manage)
+        {
+            canvas.Write(layout.ManageColumn, row, " Manage", _managerOpen ? UiColors.ButtonActive : UiColors.Button);
+        }
+        else
+        {
+            canvas.Write(layout.TilesetAddColumn + 4, row, "sets", new CellStyle(UiColors.Dim, UiColors.Panel));
+        }
     }
 
     private void DrawCommandLine(ScreenLayout layout)

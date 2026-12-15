@@ -785,6 +785,68 @@ public sealed class Session
         return Tiles.Count - 1;
     }
 
+    /// <summary>
+    /// Adds a copy of a tile (from any tileset) at the end of the selected tileset and makes it the brush tile, as one undo step;
+    /// the document is not changed.
+    /// </summary>
+    /// <returns>The index of the new tile.</returns>
+    public int AddTile(Tile tile)
+    {
+        ArgumentNullException.ThrowIfNull(tile);
+        var tileset = Tiles;
+        if (tileset.Count >= Tileset.MaxTiles)
+        {
+            throw new InvalidOperationException($"A tileset holds at most {Tileset.MaxTiles} tiles.");
+        }
+
+        if (tile.Mask.Width != tileset.Width || tile.Mask.Height != tileset.Height)
+        {
+            throw new InvalidOperationException(
+                $"Tile '{tile.Name}' is {tile.Mask.Width} x {tile.Mask.Height} pixels; this tileset takes tiles of {tileset.Width} x {tileset.Height}.");
+        }
+
+        Checkpoint(markDirty: false);
+        Library = Library.ReplaceCurrent(tileset.Add(tile));
+        Brush = Brush with { Tile = Tiles.Count - 1 };
+        AppearanceChanged?.Invoke();
+        return Tiles.Count - 1;
+    }
+
+    /// <summary>
+    /// Deletes a tile of the selected tileset, as one undo step. The drawing keeps any copy of it, so no cell changes; the brush
+    /// stays on its tile, or takes the tile now in the deleted tile's place.
+    /// </summary>
+    public void DeleteTile(int index)
+    {
+        var tileset = Tiles.Remove(index);
+        Checkpoint(markDirty: false);
+        Library = Library.ReplaceCurrent(tileset);
+        Brush = Brush with { Tile = Math.Min(Brush.Tile > index ? Brush.Tile - 1 : Brush.Tile, Tiles.Count - 1) };
+        AppearanceChanged?.Invoke();
+    }
+
+    /// <summary>Moves a tile of the selected tileset to another place, as one undo step; the brush stays on its tile.</summary>
+    public void MoveTile(int from, int to)
+    {
+        if (from == to)
+        {
+            return;
+        }
+
+        var tileset = Tiles.Move(from, to);
+        Checkpoint(markDirty: false);
+        Library = Library.ReplaceCurrent(tileset);
+        var brush = Brush.Tile;
+        Brush = Brush with
+        {
+            Tile = brush == from ? to
+                : from < to && brush > from && brush <= to ? brush - 1
+                : to < from && brush >= to && brush < from ? brush + 1
+                : brush,
+        };
+        AppearanceChanged?.Invoke();
+    }
+
     /// <summary>Changes the outline of the tiles (one undo step).</summary>
     public void SetOutline(TileOutline outline, bool checkpoint = true)
     {
