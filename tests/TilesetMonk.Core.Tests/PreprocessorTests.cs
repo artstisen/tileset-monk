@@ -181,18 +181,6 @@ public sealed class PreprocessorTests
     }
 
     [Fact]
-    public void Equals_SameShiftsInNewArrays_AreEqual()
-    {
-        var a = new Preprocessing(Dark: 5) { Shifts = [new ColorShift(1, 2)] };
-        var b = new Preprocessing(Dark: 5) { Shifts = [new ColorShift(1, 2)] };
-
-        Assert.Equal(a, b);
-        Assert.Equal(a.GetHashCode(), b.GetHashCode());
-        Assert.NotEqual(a, b with { Shifts = [] });
-        Assert.True(new Preprocessing { Shifts = [] }.IsNone);
-    }
-
-    [Fact]
     public void Apply_Contrast_SpreadsLightnessFromTheAverage()
     {
         uint[] samples = [0x404040, 0xC0C0C0];

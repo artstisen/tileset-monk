@@ -19,7 +19,7 @@ public static class CanvasMapping
 
     public static CellStyle StyleFor(TileCell cell) => new(CellColor.FromIndex(cell.Foreground), CellColor.FromIndex(cell.Background));
 
-    public static CellBitmap BitmapFor(TileMask mask)
+    private static CellBitmap BitmapFor(TileMask mask)
     {
         var pixels = new bool[mask.Width * mask.Height];
         for (var i = 0; i < pixels.Length; i++)

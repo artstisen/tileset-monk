@@ -6,15 +6,12 @@ using System.Text.RegularExpressions;
 namespace TilesetMonk.Tests;
 
 /// <summary>Reads the source of src/ and fails on ways of writing that empty a file first (see AGENTS.md, Files).</summary>
-public sealed class SafeWriteTests
+public sealed partial class SafeWriteTests
 {
     [Fact]
     public void SourceFiles_WriteFiles_OnlyThroughSafeFile()
     {
-        // Ways of writing that empty a file before the new content is there (see AGENTS.md, Files).
-        var unsafeWrite = new Regex(
-            @"File\.(Create|WriteAll\w*|OpenWrite|AppendAll\w*)\s*\(|FileMode\.(Create|Truncate|OpenOrCreate)\b|new\s+StreamWriter\s*\(\s*(@?""|\w*[Pp]ath\b)",
-            RegexOptions.CultureInvariant);
+        var unsafeWrite = UnsafeWrite();
         var found = new StringBuilder();
         foreach (var file in Directory.GetFiles(Path.Combine(RepositoryRoot(), "src"), "*.cs", SearchOption.AllDirectories))
         {
@@ -35,6 +32,12 @@ public sealed class SafeWriteTests
 
         Assert.True(found.Length == 0, $"Write files with SafeFile.Write instead:{Environment.NewLine}{found}");
     }
+
+    // Ways of writing that empty a file before the new content is there (see AGENTS.md, Files).
+    [GeneratedRegex(
+        @"File\.(Create|WriteAll\w*|OpenWrite|AppendAll\w*)\s*\(|FileMode\.(Create|Truncate|OpenOrCreate)\b|new\s+StreamWriter\s*\(\s*(@?""|\w*[Pp]ath\b)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex UnsafeWrite();
 
     // Found from this source file rather than the test assembly, so the check works wherever the tests are built.
     private static string RepositoryRoot([CallerFilePath] string sourceFile = "")

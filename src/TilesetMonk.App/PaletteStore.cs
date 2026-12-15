@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 
 namespace TilesetMonk.App;
@@ -14,7 +13,7 @@ public static class PaletteStore
     /// <summary>The folder of the palettes, in the data folder.</summary>
     public const string FolderName = "palettes";
 
-    private const string SelectedFile = "selected.txt";
+    private const string Extension = ".colors";
 
     /// <summary>The saved palettes in <paramref name="folder"/>, or null when the folder holds none.</summary>
     /// <exception cref="InvalidDataException">A palette file is not valid.</exception>
@@ -25,22 +24,8 @@ public static class PaletteStore
             return null;
         }
 
-        var sets = Enumerable.Range(1, PaletteLibrary.MaxSets)
-            .Select(position => FileFor(folder, position))
-            .TakeWhile(File.Exists)
-            .Select(Read)
-            .ToList();
-        if (sets.Count == 0)
-        {
-            return null;
-        }
-
-        var selectedPath = Path.Combine(folder, SelectedFile);
-        var selected = File.Exists(selectedPath)
-            && int.TryParse(File.ReadAllText(selectedPath, Encoding.UTF8).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var number)
-                ? number - 1
-                : 0;
-        return new PaletteLibrary(sets, selected);
+        var sets = NumberedFiles.ReadAll(folder, PaletteLibrary.MaxSets, Extension, Read);
+        return sets.Count == 0 ? null : new PaletteLibrary(sets, NumberedFiles.ReadSelected(folder));
     }
 
     /// <summary>
@@ -58,15 +43,11 @@ public static class PaletteStore
         {
             if (before is null || i >= before.Count || !ReferenceEquals(before[i], now[i]))
             {
-                Write(now[i], FileFor(folder, i + 1));
+                Write(now[i], NumberedFiles.FileFor(folder, i + 1, Extension));
             }
         }
 
-        // Files after the last palette belong to palettes that were deleted (the numbers stay in order without gaps).
-        for (var number = now.Count + 1; number <= PaletteLibrary.MaxSets && File.Exists(FileFor(folder, number)); number++)
-        {
-            File.Delete(FileFor(folder, number));
-        }
+        NumberedFiles.DeleteAfter(folder, now.Count, PaletteLibrary.MaxSets, Extension);
 
         // The selection is written when it moves among the saved palettes, also from the picture palette to the one after it
         // (whose position among the saved ones can equal the earlier one's).
@@ -75,8 +56,7 @@ public static class PaletteStore
             return;
         }
 
-        var text = Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{SavedSelected(library) + 1}\n"));
-        SafeFile.Write(Path.Combine(folder, SelectedFile), stream => stream.Write(text));
+        NumberedFiles.WriteSelected(folder, SavedSelected(library));
     }
 
     /// <summary>Reads a palette file: one <c>#rrggbb</c> color a line; blank lines are skipped.</summary>
@@ -122,7 +102,4 @@ public static class PaletteStore
     // The position of the selected palette among the saved ones (the picture palette left out).
     private static int SavedSelected(PaletteLibrary library) =>
         library.Picture is { } picture && library.Selected > picture ? library.Selected - 1 : library.Selected;
-
-    private static string FileFor(string folder, int number) =>
-        Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{number:00}.colors"));
 }

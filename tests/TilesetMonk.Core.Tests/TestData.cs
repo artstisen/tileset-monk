@@ -3,7 +3,7 @@ namespace TilesetMonk.Tests;
 /// <summary>Files from the repository's test-data folder (copied next to the test assembly) and small built-in fixtures.</summary>
 internal static class TestData
 {
-    public static string Folder => Path.Combine(AppContext.BaseDirectory, "test-data");
+    private static string Folder => Path.Combine(AppContext.BaseDirectory, "test-data");
 
     public static string File(string name) => Path.Combine(Folder, name);
 

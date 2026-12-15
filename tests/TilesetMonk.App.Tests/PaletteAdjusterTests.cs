@@ -174,4 +174,15 @@ public sealed class PaletteAdjusterTests
         Assert.Equal(before, session.Colors.Colors);
         Assert.Equal("none", adjuster.Summary());
     }
+
+    [Fact]
+    public void Summary_BrightnessAndContrast_ShowsThemToo()
+    {
+        var session = new Session();
+        var adjuster = new PaletteAdjuster();
+        adjuster.Add(session, AdjustKind.Brightness, 5);
+        adjuster.Add(session, AdjustKind.Contrast, -10);
+
+        Assert.Equal("B+5 C-10", adjuster.Summary());
+    }
 }

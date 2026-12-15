@@ -108,7 +108,7 @@ internal sealed partial class MonkApp
     private void DrawStatus(ScreenLayout layout)
     {
         var document = _session.Document;
-        var style = new CellStyle(UiColors.White, UiColors.Bar);
+        var style = UiColors.Button;
         canvas.Fill(new CellRect(0, 0, layout.Columns, 1), ' ', style);
         var text = string.Create(
             CultureInfo.InvariantCulture,
@@ -277,7 +277,7 @@ internal sealed partial class MonkApp
             place.Hex.X,
             place.Hex.Y,
             " Hex ",
-            _hexInput ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.White, UiColors.Bar));
+            _hexInput ? UiColors.ButtonActive : UiColors.Button);
         if (paletteCount > 0)
         {
             canvas.Write(place.Left, place.PaletteTop - 1, "Palette: start from a color", dim);
@@ -334,8 +334,8 @@ internal sealed partial class MonkApp
         // The buttons show only when the help is longer than the view; one that cannot scroll further is dimmed.
         if (last > 0)
         {
-            var button = new CellStyle(UiColors.White, UiColors.Bar);
-            var dimmed = new CellStyle(UiColors.Dim, UiColors.Bar);
+            var button = UiColors.Button;
+            var dimmed = UiColors.ButtonDim;
             canvas.Write(layout.HelpButtonColumn, view.Y + 1, " \u25B2 ", _helpTop > 0 ? button : dimmed);
             canvas.Write(layout.HelpButtonColumn, view.Y + rows, " \u25BC ", _helpTop < last ? button : dimmed);
         }
@@ -376,35 +376,21 @@ internal sealed partial class MonkApp
 
         canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {tiles[brush.Tile].Name}", dim);
 
-        // The tilesets: < and > step through them, + adds a copy of the one shown.
         var library = _session.Library;
-        var button = new CellStyle(UiColors.White, UiColors.Bar);
-        canvas.Write(layout.TilesetPreviousColumn, layout.TilesetRow, " < ", button);
-        canvas.Write(
-            layout.TilesetPreviousColumn + 4,
-            layout.TilesetRow,
-            string.Create(CultureInfo.InvariantCulture, $"{library.Selected + 1}/{library.Count}"),
-            text);
-        canvas.Write(layout.TilesetNextColumn, layout.TilesetRow, " > ", button);
-        canvas.Write(
-            layout.TilesetAddColumn,
-            layout.TilesetRow,
-            " + ",
-            library.Count < TilesetLibrary.MaxSets ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
-        canvas.Write(layout.TilesetAddColumn + 4, layout.TilesetRow, "sets", dim);
+        DrawSetRow(layout, layout.TilesetRow, library.Selected, library.Count, library.Count < TilesetLibrary.MaxSets);
         canvas.Write(
             x0,
             layout.RandomRow,
             " Random ",
-            _session.RandomTiles ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.White, UiColors.Bar));
+            _session.RandomTiles ? UiColors.ButtonActive : UiColors.Button);
         canvas.Write(x0 + 9, layout.RandomRow, _session.RandomTiles ? "on" : "off", _session.RandomTiles ? text : dim);
         canvas.Write(
             layout.RenderColumn,
             layout.RandomRow,
             " Render ",
-            _session.SourceImage is not null ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
+            _session.SourceImage is not null ? UiColors.ButtonActive : UiColors.ButtonDim);
 
-        canvas.Write(layout.SwapColorsColumn, layout.PaletteHeaderRow, " / ", new CellStyle(UiColors.White, UiColors.Bar));
+        canvas.Write(layout.SwapColorsColumn, layout.PaletteHeaderRow, " / ", UiColors.Button);
         // The heading says which palette is shown: the picture palette (as picked from the picture, sampled from another one, or
         // edited by hand), or a saved one.
         var palettes = _session.Palettes;
@@ -420,20 +406,7 @@ internal sealed partial class MonkApp
             canvas.Write(column, row, label, new CellStyle(InkFor(colors[i]), SlotOf(i)));
         }
 
-        // The palettes: < and > step through them, + adds a copy of the one shown.
-        canvas.Write(layout.TilesetPreviousColumn, layout.PaletteSetRow, " < ", button);
-        canvas.Write(
-            layout.TilesetPreviousColumn + 4,
-            layout.PaletteSetRow,
-            string.Create(CultureInfo.InvariantCulture, $"{palettes.Selected + 1}/{palettes.Count}"),
-            text);
-        canvas.Write(layout.TilesetNextColumn, layout.PaletteSetRow, " > ", button);
-        canvas.Write(
-            layout.TilesetAddColumn,
-            layout.PaletteSetRow,
-            " + ",
-            palettes.SavedCount < PaletteLibrary.MaxSets ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
-        canvas.Write(layout.TilesetAddColumn + 4, layout.PaletteSetRow, "sets", dim);
+        DrawSetRow(layout, layout.PaletteSetRow, palettes.Selected, palettes.Count, palettes.SavedCount < PaletteLibrary.MaxSets);
 
         var brushText = string.Create(
             CultureInfo.InvariantCulture,
@@ -452,26 +425,26 @@ internal sealed partial class MonkApp
             [(AdjustKind.Saturation, "Sat"), (AdjustKind.Hue, "Hue"), (AdjustKind.Lightness, "Light"), (AdjustKind.Brightness, "Bright"), (AdjustKind.Contrast, "Contrast")])
         {
             var (column, _) = layout.AdjustKindCell(kind);
-            canvas.Write(column, layout.AdjustKindRowOf(kind), label, kind == _adjuster.Kind ? new CellStyle(UiColors.Black, UiColors.Accent) : text);
+            canvas.Write(column, layout.AdjustKindRowOf(kind), label, kind == _adjuster.Kind ? UiColors.ButtonActive : text);
         }
 
-        canvas.Write(layout.AdjustMinusColumn, layout.AdjustButtonRow, "  -  ", button);
+        canvas.Write(layout.AdjustMinusColumn, layout.AdjustButtonRow, "  -  ", UiColors.Button);
         canvas.Write(layout.AdjustMinusColumn + 6, layout.AdjustButtonRow, _adjuster.Describe(_adjuster.Kind), text);
-        canvas.Write(layout.AdjustPlusColumn, layout.AdjustButtonRow, "  +  ", button);
-        canvas.Write(layout.PanelLeft, layout.AdjustResetRow, " Reset ", _adjuster.IsAdjusted ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
+        canvas.Write(layout.AdjustPlusColumn, layout.AdjustButtonRow, "  +  ", UiColors.Button);
+        canvas.Write(layout.PanelLeft, layout.AdjustResetRow, " Reset ", _adjuster.IsAdjusted ? UiColors.Button : UiColors.ButtonDim);
         canvas.Write(layout.PanelLeft + 8, layout.AdjustResetRow, _adjuster.Summary(), _adjuster.IsAdjusted ? text : dim);
 
         var outline = document.Outline;
         canvas.Write(x0, layout.OutlineHeadingRow, "Outline", heading);
         canvas.Write(x0 + 8, layout.OutlineHeadingRow, ColorMath.ToHex(outline.Color), dim);
-        canvas.Write(x0, layout.OutlineControlRow, outline.Visible ? " On  " : " Off ", outline.Visible ? new CellStyle(UiColors.Black, UiColors.Accent) : button);
-        canvas.Write(layout.OutlineMinusColumn, layout.OutlineControlRow, " - ", button);
+        canvas.Write(x0, layout.OutlineControlRow, outline.Visible ? " On  " : " Off ", outline.Visible ? UiColors.ButtonActive : UiColors.Button);
+        canvas.Write(layout.OutlineMinusColumn, layout.OutlineControlRow, " - ", UiColors.Button);
         canvas.Write(
             layout.OutlineMinusColumn + 4,
             layout.OutlineControlRow,
             string.Create(CultureInfo.InvariantCulture, $"{outline.Width:0.00}"),
             outline.Visible ? text : dim);
-        canvas.Write(layout.OutlinePlusColumn, layout.OutlineControlRow, " + ", button);
+        canvas.Write(layout.OutlinePlusColumn, layout.OutlineControlRow, " + ", UiColors.Button);
         canvas.Write(layout.OutlineColorColumn, layout.OutlineControlRow, "   ", new CellStyle(UiColors.Text, CanvasMapping.OutlineColor));
 
         var gridColumns = _gridColumns ?? document.Columns;
@@ -480,14 +453,14 @@ internal sealed partial class MonkApp
             : string.Create(CultureInfo.InvariantCulture, $"{document.Columns}x{document.Rows} > {gridColumns}x{_session.RowsForColumns(gridColumns)}");
         canvas.Write(x0, layout.GridHeadingRow, "Grid", heading);
         canvas.Write(x0 + 5, layout.GridHeadingRow, gridText, gridColumns == document.Columns ? dim : text);
-        canvas.Write(x0, layout.GridControlRow, " - ", button);
+        canvas.Write(x0, layout.GridControlRow, " - ", UiColors.Button);
         canvas.Write(x0 + 4, layout.GridControlRow, gridColumns.ToString(CultureInfo.InvariantCulture), text);
-        canvas.Write(layout.GridPlusColumn, layout.GridControlRow, " + ", button);
+        canvas.Write(layout.GridPlusColumn, layout.GridControlRow, " + ", UiColors.Button);
         canvas.Write(
             layout.GridResampleColumn,
             layout.GridControlRow,
             " Resample ",
-            gridColumns == document.Columns ? new CellStyle(UiColors.Dim, UiColors.Bar) : button);
+            gridColumns == document.Columns ? UiColors.ButtonDim : UiColors.Button);
 
         // The canvas color (the color most empty cells show) is a palette color, so the swatch can use its canvas slot.
         var canvasColor = _session.CanvasColor;
@@ -509,6 +482,16 @@ internal sealed partial class MonkApp
         }
     }
 
+    // The row of the tilesets or the palettes: < and > step through them, "n/count", and + adds a copy of the one shown.
+    private void DrawSetRow(ScreenLayout layout, int row, int selected, int count, bool canAdd)
+    {
+        canvas.Write(layout.TilesetPreviousColumn, row, " < ", UiColors.Button);
+        canvas.Write(layout.TilesetPreviousColumn + 4, row, string.Create(CultureInfo.InvariantCulture, $"{selected + 1}/{count}"), UiColors.Normal);
+        canvas.Write(layout.TilesetNextColumn, row, " > ", UiColors.Button);
+        canvas.Write(layout.TilesetAddColumn, row, " + ", canAdd ? UiColors.Button : UiColors.ButtonDim);
+        canvas.Write(layout.TilesetAddColumn + 4, row, "sets", new CellStyle(UiColors.Dim, UiColors.Panel));
+    }
+
     private void DrawCommandLine(ScreenLayout layout)
     {
         var row = layout.CommandRow;
@@ -516,7 +499,7 @@ internal sealed partial class MonkApp
         if (_confirm is not null)
         {
             // The question is on the message line; the command line waits for the answer.
-            var end = canvas.Write(0, row, "Yes or no? (y/n) ", new CellStyle(UiColors.Black, UiColors.Accent));
+            var end = canvas.Write(0, row, "Yes or no? (y/n) ", UiColors.ButtonActive);
             canvas.SetCursor(end, row);
             canvas.CursorVisible = true;
             return;
@@ -525,7 +508,7 @@ internal sealed partial class MonkApp
         if (_hexInput)
         {
             // The color editor waits for a color code; the text typed is on the command line after this prompt.
-            var hexStart = canvas.Write(0, row, "Hex color: ", new CellStyle(UiColors.Black, UiColors.Accent));
+            var hexStart = canvas.Write(0, row, "Hex color: ", UiColors.ButtonActive);
             canvas.Write(hexStart, row, _commandLine.Text, UiColors.Normal);
             canvas.SetCursor(hexStart + CharWidth.Of(_commandLine.Text.AsSpan(0, _commandLine.Caret)), row);
             canvas.CursorVisible = true;

@@ -10,10 +10,7 @@ public sealed class TilesetStoreTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
-    public void Load_NoFolder_IsNull()
-    {
-        Assert.Null(TilesetStore.Load(Path.Combine(_root, "none")));
-    }
+    public void Load_NoFolder_IsNull() => Assert.Null(TilesetStore.Load(Path.Combine(_root, "none")));
 
     [Fact]
     public void Save_ThenLoad_GivesTilesetsAndSelectionBack()

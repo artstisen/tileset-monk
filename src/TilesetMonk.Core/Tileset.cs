@@ -1,16 +1,10 @@
 namespace TilesetMonk;
 
 /// <summary>
-/// The tiles a picture is built from. All tiles have the same size (3 x 5 by default). Immutable: the editing methods return a new tileset.
+/// The tiles a picture is built from. All tiles have the same size (3 x 5 for the built-in tiles). Immutable: the editing methods return a new tileset.
 /// </summary>
 public sealed class Tileset
 {
-    /// <summary>The default tile width in pixels.</summary>
-    public const int DefaultWidth = 3;
-
-    /// <summary>The default tile height in pixels.</summary>
-    public const int DefaultHeight = 5;
-
     /// <summary>The most tiles a tileset can hold.</summary>
     public const int MaxTiles = 256;
 

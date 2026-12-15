@@ -157,9 +157,7 @@ public static class ProjectFile
         };
         return settings.IsValid
             ? settings
-            : throw new InvalidDataException(
-                "A preprocessing tone or the saturation is outside -100 to 100, sharpening outside 0 to 100, or there are more than "
-                + $"{Preprocessing.MaxShifts} color changes or a range outside {ColorShift.MinRange} to {ColorShift.MaxRange}.");
+            : throw new InvalidDataException($"The preprocessing settings are out of range. {Preprocessing.Limits}");
     }
 
     private static string? ModeName(ColorMode mode) => mode switch
@@ -232,10 +230,8 @@ public static class ProjectFile
     private static uint ParseColor(string text) =>
         ColorMath.TryParseHex(text, out var color) ? color : throw new InvalidDataException($"'{text}' is not a #rrggbb color.");
 
-    private static void Write<T>(string path, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
-    {
+    private static void Write<T>(string path, T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type) =>
         SafeFile.Write(path, stream => JsonSerializer.Serialize(stream, value, type));
-    }
 
     private static T Read<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
     {

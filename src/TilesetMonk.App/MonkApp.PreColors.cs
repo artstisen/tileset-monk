@@ -53,15 +53,12 @@ internal sealed partial class MonkApp
     {
         var x0 = layout.PanelLeft;
         var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
-        var button = new CellStyle(UiColors.White, UiColors.Bar);
+        var button = UiColors.Button;
         var shifts = PreviewSettings().Shifts;
         var saved = _session.Preprocessing.Shifts.Length;
         canvas.Write(x0, layout.ShiftHeadingRow, "Color changes", new CellStyle(UiColors.Accent, UiColors.Panel));
         canvas.Write(x0 + 14, layout.ShiftHeadingRow, string.Create(CultureInfo.InvariantCulture, $"{saved}/{Preprocessing.MaxShifts}"), dim);
-        canvas.Write(x0, layout.ShiftRangeRow, "Range", UiColors.Normal);
-        canvas.Write(layout.PreMinusColumn, layout.ShiftRangeRow, " - ", button);
-        canvas.Write(layout.PreMinusColumn + 4, layout.ShiftRangeRow, ShiftRange().ToString(CultureInfo.InvariantCulture).PadLeft(4), UiColors.Normal);
-        canvas.Write(layout.PrePlusColumn, layout.ShiftRangeRow, " + ", button);
+        DrawStepper(layout, layout.ShiftRangeRow, "Range", ShiftRange().ToString(CultureInfo.InvariantCulture), UiColors.Normal);
         if (shifts.IsEmpty)
         {
             canvas.Write(x0, layout.ShiftRow(0), "Click a color in the", dim);
@@ -200,9 +197,6 @@ internal sealed partial class MonkApp
             _colorEditor = null;
         }
     }
-
-    private static uint HexArgument(string text) =>
-        ColorMath.TryParseHex(text, out var color) ? color : throw new FormatException($"'{text}' is not a #rrggbb color.");
 
     // The range Range shows and changes: of a new change while the color editor makes one, else of the selected change.
     private int ShiftRange()

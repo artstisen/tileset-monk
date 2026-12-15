@@ -100,7 +100,7 @@ public sealed class Session
         get;
         set => field = value.IsValid
             ? value
-            : throw new ArgumentOutOfRangeException(nameof(value), value, "A tone or the saturation is outside -100 to 100, or sharpening outside 0 to 100.");
+            : throw new ArgumentOutOfRangeException(nameof(value), value, Preprocessing.Limits);
     }
 
     /// <summary>
@@ -149,7 +149,7 @@ public sealed class Session
     /// conversion settings (<see cref="FileState"/>) before a change, for <see cref="Undo"/>. Call it once per user action (a whole
     /// paint stroke). <paramref name="markDirty"/> false for a change of the tilesets only, which leaves the document as saved.
     /// </summary>
-    public void Checkpoint(bool markDirty = true)
+    private void Checkpoint(bool markDirty = true)
     {
         _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, Files(), markDirty));
         if (_undo.Count > MaxUndo)
@@ -399,7 +399,7 @@ public sealed class Session
     /// The index of the document's copy of a tile (same name and pixels) that belongs to the tileset with id <paramref name="origin"/>,
     /// or that no tileset has claimed yet; -1 if there is none.
     /// </summary>
-    public int DocumentTileOf(Tile tile, Guid origin)
+    private int DocumentTileOf(Tile tile, Guid origin)
     {
         var tiles = Document.Tileset;
         for (var i = 0; i < tiles.Count; i++)
@@ -414,7 +414,7 @@ public sealed class Session
     }
 
     /// <summary>The id of the tileset that a document tile belongs to, or null when no tileset has claimed it yet.</summary>
-    public Guid? OriginOf(int documentTile) => documentTile < _origins.Length ? _origins[documentTile] : null;
+    private Guid? OriginOf(int documentTile) => documentTile < _origins.Length ? _origins[documentTile] : null;
 
     private void Claim(int documentTile, Guid origin)
     {
@@ -1002,7 +1002,7 @@ public sealed class Session
         AdjustPaletteFrom(Colors, new PaletteChange(saturation, hue, lightness, brightness, contrast), checkpoint: true);
 
     /// <summary>
-    /// Sets the palette to <paramref name="from"/> changed by the given amounts. A row of clicks on the sidebar's buttons passes
+    /// Sets the palette to <paramref name="from"/> changed by the given amounts. A row of clicks on the panel's buttons passes
     /// the palette from before the first click and the total so far, so the colors are computed once from it (no rounding builds
     /// up, and going back to 0 gives the colors back exactly), and only the first click is an undo step.
     /// </summary>
@@ -1205,7 +1205,7 @@ public sealed class Session
     /// Gives a drawing a new grid size by scaling the cells: each new cell takes the old cell at the same place, so cells repeat
     /// when the grid grows and some are left out when it shrinks. One undo step.
     /// </summary>
-    public void ScaleDocument(int columns, int rows)
+    private void ScaleDocument(int columns, int rows)
     {
         var old = Document;
         var scaled = new TileDocument(old.Tileset, old.Palette, columns, rows) { Outline = old.Outline };
@@ -1235,7 +1235,7 @@ public sealed class Session
         Replace(resized);
     }
 
-    public void ClampBrush()
+    private void ClampBrush()
     {
         var maxColor = (byte)(Colors.Count - 1);
         Brush = Brush with
@@ -1252,7 +1252,7 @@ public sealed class Session
     /// </summary>
     /// <exception cref="IOException">The picture cannot be read.</exception>
     /// <exception cref="InvalidDataException">The picture is not a picture the app reads.</exception>
-    public RgbImage? SourceSamples()
+    private RgbImage? SourceSamples()
     {
         if (SourceImage is null)
         {

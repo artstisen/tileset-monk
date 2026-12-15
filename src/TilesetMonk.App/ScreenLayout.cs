@@ -13,8 +13,8 @@ namespace TilesetMonk.App;
 /// </summary>
 public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount, int ColorCount)
 {
-    public const int PanelWidth = 26;
-    public const int TilesPerRow = 8;
+    private const int PanelWidth = 26;
+    private const int TilesPerRow = 8;
     public const int SwatchesPerRow = 12;
 
     public CellRect View => new(0, 1, Math.Max(1, Columns - PanelWidth - 1), Math.Max(1, Rows - 3));
@@ -66,28 +66,24 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// </summary>
     public int SwapColorsColumn => PanelLeft + 22;
 
-    public bool IsSwapColors(int column, int row) => row == PaletteHeaderRow && column >= SwapColorsColumn && column < SwapColorsColumn + 3;
+    public bool IsSwapColors(int column, int row) => row == PaletteHeaderRow && Within(column, SwapColorsColumn, 3);
 
     /// <summary>-1 for the tilesets' &lt; button, 1 for &gt;, 0 for +, or null.</summary>
     public int? TilesetButtonAt(int column, int row) =>
-        row != TilesetRow ? null
-        : column >= TilesetPreviousColumn && column < TilesetPreviousColumn + 3 ? -1
-        : column >= TilesetNextColumn && column < TilesetNextColumn + 3 ? 1
-        : column >= TilesetAddColumn && column < TilesetAddColumn + 3 ? 0
-        : null;
+        SetButtonAt(column, row, TilesetRow);
 
-    public bool IsRandomToggle(int column, int row) => row == RandomRow && column >= PanelLeft && column < PanelLeft + 8;
+    public bool IsRandomToggle(int column, int row) => row == RandomRow && Within(column, PanelLeft, 8);
 
     /// <summary>The first column of Render (" Render ", 8 wide) on the Random row: converts the picture with the tileset shown.</summary>
     public int RenderColumn => TilesetAddColumn;
 
-    public bool IsRender(int column, int row) => row == RandomRow && column >= RenderColumn && column < RenderColumn + 8;
+    public bool IsRender(int column, int row) => row == RandomRow && Within(column, RenderColumn, 8);
 
     /// <summary>The tab under a cell, or null.</summary>
     public PanelTab? TabAt(int column, int row) =>
         row != TabRow ? null
-        : column >= PreTabColumn && column < PreTabColumn + 5 ? PanelTab.Pre
-        : column >= TilesTabColumn && column < TilesTabColumn + 7 ? PanelTab.Tiles
+        : Within(column, PreTabColumn, 5) ? PanelTab.Pre
+        : Within(column, TilesTabColumn, 7) ? PanelTab.Tiles
         : null;
 
     /// <summary>The heading of the Pre tab.</summary>
@@ -137,16 +133,13 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int PreHintsTop => ShiftRow(Preprocessing.MaxShifts) + 1;
 
-    public bool IsPreInvert(int column, int row) => row == PreModeRow && column >= PanelLeft && column < PanelLeft + 8;
+    public bool IsPreInvert(int column, int row) => row == PreModeRow && Within(column, PanelLeft, 8);
 
-    public bool IsPreMode(int column, int row) => row == PreModeRow && column >= PreModeColumn && column < PreModeColumn + 7;
+    public bool IsPreMode(int column, int row) => row == PreModeRow && Within(column, PreModeColumn, 7);
 
     /// <summary>-1 for the - of the range row, 1 for +, or null.</summary>
     public int? ShiftRangeButtonAt(int column, int row) =>
-        row != ShiftRangeRow ? null
-        : column >= PreMinusColumn && column < PreMinusColumn + 3 ? -1
-        : column >= PrePlusColumn && column < PrePlusColumn + 3 ? 1
-        : null;
+        row == ShiftRangeRow ? MinusPlusAt(column, PreMinusColumn, PrePlusColumn, 3) : null;
 
     /// <summary>The color change row and the part of it under a cell, or null; the row may hold no change.</summary>
     public (int Index, ShiftPart Part)? ShiftAt(int column, int row)
@@ -165,12 +158,9 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     /// <summary>-1 for the - of a row (<see cref="GenerateCountRow"/> or <see cref="GenerateVarietyRow"/>), 1 for +, or null.</summary>
     public int? GenerateButtonAt(int column, int row) =>
-        row != GenerateCountRow && row != GenerateVarietyRow ? null
-        : column >= PreMinusColumn && column < PreMinusColumn + 3 ? -1
-        : column >= PrePlusColumn && column < PrePlusColumn + 3 ? 1
-        : null;
+        row == GenerateCountRow || row == GenerateVarietyRow ? MinusPlusAt(column, PreMinusColumn, PrePlusColumn, 3) : null;
 
-    public bool IsGenerate(int column, int row) => row == GenerateButtonRow && column >= PanelLeft && column < PanelLeft + 10;
+    public bool IsGenerate(int column, int row) => row == GenerateButtonRow && Within(column, PanelLeft, 10);
 
     private static PreSetting LastPreSetting => PreSetting.Sharpen;
 
@@ -183,14 +173,12 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
             return null;
         }
 
-        return column >= PreMinusColumn && column < PreMinusColumn + 3 ? ((PreSetting)index, -1)
-            : column >= PrePlusColumn && column < PrePlusColumn + 3 ? ((PreSetting)index, 1)
-            : null;
+        return MinusPlusAt(column, PreMinusColumn, PrePlusColumn, 3) is { } direction ? ((PreSetting)index, direction) : null;
     }
 
-    public bool IsPreReset(int column, int row) => row == PreActionRow && column >= PanelLeft && column < PanelLeft + 7;
+    public bool IsPreReset(int column, int row) => row == PreActionRow && Within(column, PanelLeft, 7);
 
-    public bool IsPreProcess(int column, int row) => row == PreActionRow && column >= PreProcessColumn && column < PreProcessColumn + 9;
+    public bool IsPreProcess(int column, int row) => row == PreActionRow && Within(column, PreProcessColumn, 9);
 
     /// <summary>Rows of help text the view shows, from the second row of the view down.</summary>
     public int HelpRows => Math.Max(1, View.Height - 1);
@@ -210,11 +198,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int PaletteSetRow => SwatchesTop + RowsFor(ColorCount, SwatchesPerRow);
 
     public int? PaletteButtonAt(int column, int row) =>
-        row != PaletteSetRow ? null
-        : column >= TilesetPreviousColumn && column < TilesetPreviousColumn + 3 ? -1
-        : column >= TilesetNextColumn && column < TilesetNextColumn + 3 ? 1
-        : column >= TilesetAddColumn && column < TilesetAddColumn + 3 ? 0
-        : null;
+        SetButtonAt(column, row, PaletteSetRow);
 
     public int BrushRow => PaletteSetRow + 2;
 
@@ -229,7 +213,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The row with the - and + buttons and the total between them.</summary>
     public int AdjustButtonRow => AdjustKindRow + 2;
 
-    /// <summary>The row with the Reset button and the three totals, one row below the buttons so they stand apart.</summary>
+    /// <summary>The row with the Reset button and the totals, one row below the buttons so they stand apart.</summary>
     public int AdjustResetRow => AdjustButtonRow + 2;
 
     public int OutlineHeadingRow => AdjustResetRow + 2;
@@ -245,7 +229,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int OutlineColorColumn => OutlinePlusColumn + 4;
 
     public bool IsOutlineColor(int column, int row) =>
-        row == OutlineControlRow && column >= OutlineColorColumn && column < OutlineColorColumn + 3;
+        row == OutlineControlRow && Within(column, OutlineColorColumn, 3);
 
     /// <summary>The Grid heading, with the size now and any size it will get from Resample.</summary>
     public int GridHeadingRow => OutlineControlRow + 2;
@@ -265,29 +249,23 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int HintsTop => CanvasControlRow + 2;
 
-    public bool IsCanvasColor(int column, int row) => row == CanvasControlRow && column >= PanelLeft && column < PanelLeft + 3;
+    public bool IsCanvasColor(int column, int row) => row == CanvasControlRow && Within(column, PanelLeft, 3);
 
     /// <summary>-1 for the grid's - button, 1 for its + button, or null.</summary>
     public int? GridButtonAt(int column, int row) =>
-        row != GridControlRow ? null
-        : column >= PanelLeft && column < PanelLeft + 3 ? -1
-        : column >= GridPlusColumn && column < GridPlusColumn + 3 ? 1
-        : null;
+        row == GridControlRow ? MinusPlusAt(column, PanelLeft, GridPlusColumn, 3) : null;
 
     public bool IsGridResample(int column, int row) =>
-        row == GridControlRow && column >= GridResampleColumn && column < GridResampleColumn + 10;
+        row == GridControlRow && Within(column, GridResampleColumn, 10);
 
-    public bool IsOutlineToggle(int column, int row) => row == OutlineControlRow && column >= PanelLeft && column < PanelLeft + 5;
+    public bool IsOutlineToggle(int column, int row) => row == OutlineControlRow && Within(column, PanelLeft, 5);
 
     /// <summary>-1 for the width's - button, 1 for its + button, or null.</summary>
     public int? OutlineButtonAt(int column, int row) =>
-        row != OutlineControlRow ? null
-        : column >= OutlineMinusColumn && column < OutlineMinusColumn + 3 ? -1
-        : column >= OutlinePlusColumn && column < OutlinePlusColumn + 3 ? 1
-        : null;
+        row == OutlineControlRow ? MinusPlusAt(column, OutlineMinusColumn, OutlinePlusColumn, 3) : null;
 
     /// <summary>The Reset button: 7 wide at the start of <see cref="AdjustResetRow"/>.</summary>
-    public bool IsAdjustReset(int column, int row) => row == AdjustResetRow && column >= PanelLeft && column < PanelLeft + 7;
+    public bool IsAdjustReset(int column, int row) => row == AdjustResetRow && Within(column, PanelLeft, 7);
 
     /// <summary>The first column and width of each kind's label in <see cref="AdjustKindRow"/>.</summary>
     public (int Column, int Width) AdjustKindCell(AdjustKind kind) => kind switch
@@ -312,7 +290,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         foreach (var kind in Enum.GetValues<AdjustKind>())
         {
             var (start, width) = AdjustKindCell(kind);
-            if (row == AdjustKindRowOf(kind) && column >= start && column < start + width)
+            if (row == AdjustKindRowOf(kind) && Within(column, start, width))
             {
                 return kind;
             }
@@ -323,10 +301,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     /// <summary>-1 for the - button, 1 for the + button, or null.</summary>
     public int? AdjustButtonAt(int column, int row) =>
-        row != AdjustButtonRow ? null
-        : column >= AdjustMinusColumn && column < AdjustMinusColumn + 5 ? -1
-        : column >= AdjustPlusColumn && column < AdjustPlusColumn + 5 ? 1
-        : null;
+        row == AdjustButtonRow ? MinusPlusAt(column, AdjustMinusColumn, AdjustPlusColumn, 5) : null;
 
     /// <summary>The cell of a tile's glyph in the panel; its brackets are one cell to each side.</summary>
     public (int Column, int Row) TileCell(int tile) => (PanelLeft + ((tile % TilesPerRow) * 3) + 1, TilesTop + ((tile / TilesPerRow) * 2));
@@ -378,4 +353,19 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     }
 
     private static int RowsFor(int count, int perRow) => (count + perRow - 1) / perRow;
+
+    // True for a column from start up to, but not including, start + width.
+    private static bool Within(int column, int start, int width) => column >= start && column < start + width;
+
+    // -1 for a - button, 1 for a + button, both of the same width, or null.
+    private static int? MinusPlusAt(int column, int minus, int plus, int width) =>
+        Within(column, minus, width) ? -1 : Within(column, plus, width) ? 1 : null;
+
+    // The row of the tilesets or the palettes: -1 for <, 1 for >, 0 for +, or null.
+    private int? SetButtonAt(int column, int row, int setRow) =>
+        row != setRow ? null
+        : Within(column, TilesetPreviousColumn, 3) ? -1
+        : Within(column, TilesetNextColumn, 3) ? 1
+        : Within(column, TilesetAddColumn, 3) ? 0
+        : null;
 }

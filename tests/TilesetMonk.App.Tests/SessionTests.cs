@@ -1,7 +1,11 @@
 namespace TilesetMonk.App.Tests;
 
-public sealed class SessionTests
+public sealed class SessionTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
     [Fact]
     public void Paint_ThenUndo_RestoresCell()
     {
@@ -207,31 +211,23 @@ public sealed class SessionTests
     [Fact]
     public void UsePaletteFrom_PictureWithoutSource_MovesCellsToNearestNewColors()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "two colors.png");
-            var image = new RgbImage(4, 1, 0x101010);
-            image[2, 0] = 0xF0F0F0;
-            image[3, 0] = 0xF0F0F0;
-            ImageFile.SavePng(image, picture);
-            var session = new Session();
-            session.ResizeDocument(2, 1);
-            session.Document[0, 0] = new TileCell(1, 1, 0);   // light on black
+        var picture = Path.Combine(_folder, "two colors.png");
+        var image = new RgbImage(4, 1, 0x101010);
+        image[2, 0] = 0xF0F0F0;
+        image[3, 0] = 0xF0F0F0;
+        ImageFile.SavePng(image, picture);
+        var session = new Session();
+        session.ResizeDocument(2, 1);
+        session.Document[0, 0] = new TileCell(1, 1, 0);   // light on black
 
-            var taken = session.UsePaletteFrom(picture);
+        var taken = session.UsePaletteFrom(picture);
 
-            Assert.Equal(2, taken);
-            Assert.True(session.Palettes.PictureSelected);
-            Assert.Equal([0x101010u, 0xF0F0F0u], session.Colors.Colors);
-            var cell = session.Document[0, 0];
-            Assert.Equal((0xF0F0F0u, 0x101010u), (session.Document.Palette[cell.Foreground], session.Document.Palette[cell.Background]));
-            Assert.True(session.KeepPalette);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(2, taken);
+        Assert.True(session.Palettes.PictureSelected);
+        Assert.Equal([0x101010u, 0xF0F0F0u], session.Colors.Colors);
+        var cell = session.Document[0, 0];
+        Assert.Equal((0xF0F0F0u, 0x101010u), (session.Document.Palette[cell.Foreground], session.Document.Palette[cell.Background]));
+        Assert.True(session.KeepPalette);
     }
 
     [Fact]
@@ -291,31 +287,23 @@ public sealed class SessionTests
     [Fact]
     public void UsePaletteFrom_DocumentFromPicture_KeepsTilesAndChangesOnlyColors()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            var image = new RgbImage(30, 50, 0x203040);
-            ImageFile.SavePng(image, picture);
-            var other = Path.Combine(folder, "other.png");
-            var colors = new RgbImage(2, 1, 0x101010);
-            colors[1, 0] = 0xF0F0F0;
-            ImageFile.SavePng(colors, other);
-            var session = new Session { Columns = 2 };
-            session.OpenPicture(picture);
-            session.Document[0, 0] = new TileCell(7, 0, 0);   // a tile placed by hand
-            var tiles = session.Document.Cells.ToArray().Select(c => c.Tile).ToArray();
+        var picture = Path.Combine(_folder, "picture.png");
+        var image = new RgbImage(30, 50, 0x203040);
+        ImageFile.SavePng(image, picture);
+        var other = Path.Combine(_folder, "other.png");
+        var colors = new RgbImage(2, 1, 0x101010);
+        colors[1, 0] = 0xF0F0F0;
+        ImageFile.SavePng(colors, other);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
+        session.Document[0, 0] = new TileCell(7, 0, 0);   // a tile placed by hand
+        var tiles = session.Document.Cells.ToArray().Select(c => c.Tile).ToArray();
 
-            session.UsePaletteFrom(other);
+        session.UsePaletteFrom(other);
 
-            Assert.Equal(tiles, session.Document.Cells.ToArray().Select(c => c.Tile));
-            Assert.Equal([0x101010u, 0xF0F0F0u], session.Colors.Colors);
-            Assert.All(session.Document.Cells.ToArray(), c => Assert.Contains(session.Document.Palette[c.Background], session.Colors.Colors));
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(tiles, session.Document.Cells.ToArray().Select(c => c.Tile));
+        Assert.Equal([0x101010u, 0xF0F0F0u], session.Colors.Colors);
+        Assert.All(session.Document.Cells.ToArray(), c => Assert.Contains(session.Document.Palette[c.Background], session.Colors.Colors));
     }
 
     [Fact]
@@ -335,27 +323,19 @@ public sealed class SessionTests
     [Fact]
     public void UsePaletteFrom_TwoColorsBecomeOne_GivesShapeDifferentForeground()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "two colors.png");
-            var image = new RgbImage(2, 1, 0x101010);
-            image[1, 0] = 0xF0F0F0;
-            ImageFile.SavePng(image, picture);
-            var session = new Session();
-            session.ResizeDocument(1, 1);
-            session.Document[0, 0] = new TileCell(7, 0, 3);   // checker in #101010 on #3c3c3c: both map to the new #101010
+        var picture = Path.Combine(_folder, "two colors.png");
+        var image = new RgbImage(2, 1, 0x101010);
+        image[1, 0] = 0xF0F0F0;
+        ImageFile.SavePng(image, picture);
+        var session = new Session();
+        session.ResizeDocument(1, 1);
+        session.Document[0, 0] = new TileCell(7, 0, 3);   // checker in #101010 on #3c3c3c: both map to the new #101010
 
-            session.UsePaletteFrom(picture);
+        session.UsePaletteFrom(picture);
 
-            var cell = session.Document[0, 0];
-            Assert.Equal(7, cell.Tile);
-            Assert.NotEqual(session.Document.Palette[cell.Foreground], session.Document.Palette[cell.Background]);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        var cell = session.Document[0, 0];
+        Assert.Equal(7, cell.Tile);
+        Assert.NotEqual(session.Document.Palette[cell.Foreground], session.Document.Palette[cell.Background]);
     }
 
     [Fact]
@@ -398,70 +378,46 @@ public sealed class SessionTests
     [Fact]
     public void SetColor_FittedPicturePalette_KeepsItAsEditedNotSampled()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x203040), picture);
-            var session = new Session { Columns = 2 };
-            session.OpenPicture(picture);
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203040), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
 
-            session.SetColor(0, 0x445566);
+        session.SetColor(0, 0x445566);
 
-            Assert.True(session.KeepPalette);
-            Assert.False(session.SampledPalette);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.True(session.KeepPalette);
+        Assert.False(session.SampledPalette);
     }
 
     [Fact]
     public void UsePaletteFrom_Picture_MarksPaletteSampled()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "colors.png");
-            ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
-            var session = new Session();
+        var picture = Path.Combine(_folder, "colors.png");
+        ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
+        var session = new Session();
 
-            session.UsePaletteFrom(picture);
-            session.SetColor(0, 0x112233);
+        session.UsePaletteFrom(picture);
+        session.SetColor(0, 0x112233);
 
-            Assert.True(session.SampledPalette);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.True(session.SampledPalette);
     }
 
     [Fact]
     public void Resample_Picture_ConvertsAtNewSizeWithRowsFromPicture()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "wide.png");
-            ImageFile.SavePng(new RgbImage(300, 100, 0x405060), picture);
-            var session = new Session { Columns = 10 };
-            session.OpenPicture(picture);
+        var picture = Path.Combine(_folder, "wide.png");
+        ImageFile.SavePng(new RgbImage(300, 100, 0x405060), picture);
+        var session = new Session { Columns = 10 };
+        session.OpenPicture(picture);
 
-            var predicted = session.RowsForColumns(20);
-            session.Resample(20);
+        var predicted = session.RowsForColumns(20);
+        session.Resample(20);
 
-            Assert.Equal(20, session.Document.Columns);
-            Assert.Equal(predicted, session.Document.Rows);
-            Assert.Equal(TileConverter.RowsFor(300, 100, 20, session.Document.Tileset), session.Document.Rows);
-            Assert.True(session.Undo());
-            Assert.Equal(10, session.Document.Columns);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(20, session.Document.Columns);
+        Assert.Equal(predicted, session.Document.Rows);
+        Assert.Equal(TileConverter.RowsFor(300, 100, 20, session.Document.Tileset), session.Document.Rows);
+        Assert.True(session.Undo());
+        Assert.Equal(10, session.Document.Columns);
     }
 
     [Fact]
@@ -497,71 +453,47 @@ public sealed class SessionTests
     [Fact]
     public void HasUnsavedEdits_PictureJustConverted_IsFalseUntilPainted()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "flat.png");
-            ImageFile.SavePng(new RgbImage(30, 20, 0x405060), picture);
-            var session = new Session { Columns = 6, Brush = new Brush(3, 1, 0, BrushMode.All) };
-            session.OpenPicture(picture);
-            var afterOpen = session.HasUnsavedEdits;
-            session.Resample(8);
-            var afterResample = session.HasUnsavedEdits;
+        var picture = Path.Combine(_folder, "flat.png");
+        ImageFile.SavePng(new RgbImage(30, 20, 0x405060), picture);
+        var session = new Session { Columns = 6, Brush = new Brush(3, 1, 0, BrushMode.All) };
+        session.OpenPicture(picture);
+        var afterOpen = session.HasUnsavedEdits;
+        session.Resample(8);
+        var afterResample = session.HasUnsavedEdits;
 
-            session.Paint(0, 0, checkpoint: true);
+        session.Paint(0, 0, checkpoint: true);
 
-            Assert.False(afterOpen);
-            Assert.False(afterResample);
-            Assert.True(session.IsDirty);
-            Assert.True(session.HasUnsavedEdits);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.False(afterOpen);
+        Assert.False(afterResample);
+        Assert.True(session.IsDirty);
+        Assert.True(session.HasUnsavedEdits);
     }
 
     [Fact]
     public void HasUnsavedEdits_EditedThenSaved_IsFalse()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var session = new Session { Brush = new Brush(3, 1, 0, BrushMode.All) };
-            session.Paint(0, 0, checkpoint: true);
-            var beforeSave = session.HasUnsavedEdits;
+        var session = new Session { Brush = new Brush(3, 1, 0, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var beforeSave = session.HasUnsavedEdits;
 
-            session.SaveProject(Path.Combine(folder, "drawing.tmonk"));
+        session.SaveProject(Path.Combine(_folder, "drawing.tmonk"));
 
-            Assert.True(beforeSave);
-            Assert.False(session.HasUnsavedEdits);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.True(beforeSave);
+        Assert.False(session.HasUnsavedEdits);
     }
 
     [Fact]
     public void HasUnsavedEdits_UndoAfterConversion_IsTrue()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "flat.png");
-            ImageFile.SavePng(new RgbImage(30, 20, 0x405060), picture);
-            var session = new Session { Columns = 6, Brush = new Brush(3, 1, 0, BrushMode.All) };
-            session.Paint(0, 0, checkpoint: true);
-            session.OpenPicture(picture);
+        var picture = Path.Combine(_folder, "flat.png");
+        ImageFile.SavePng(new RgbImage(30, 20, 0x405060), picture);
+        var session = new Session { Columns = 6, Brush = new Brush(3, 1, 0, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        session.OpenPicture(picture);
 
-            session.Undo();
+        session.Undo();
 
-            Assert.True(session.HasUnsavedEdits);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.True(session.HasUnsavedEdits);
     }
 
     [Fact]
@@ -986,25 +918,17 @@ public sealed class SessionTests
     [Fact]
     public void OpenPicture_Twice_KeepsOnePicturePaletteSelected()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x203040), picture);
-            var session = new Session { Columns = 2 };
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203040), picture);
+        var session = new Session { Columns = 2 };
 
-            session.OpenPicture(picture);
-            session.SelectPalette(0);
-            session.Reconvert();
+        session.OpenPicture(picture);
+        session.SelectPalette(0);
+        session.Reconvert();
 
-            Assert.Equal(2, session.Palettes.Count);
-            Assert.True(session.Palettes.PictureSelected);
-            Assert.Same(session.Document.Palette, session.Colors);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(2, session.Palettes.Count);
+        Assert.True(session.Palettes.PictureSelected);
+        Assert.Same(session.Document.Palette, session.Colors);
     }
 
     [Fact]
@@ -1013,71 +937,47 @@ public sealed class SessionTests
     [Fact]
     public void PreviewSamples_Picture_FollowsGridAndPreprocessing()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
-            var session = new Session { Columns = 2 };
-            session.OpenPicture(picture);
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
 
-            var plain = session.PreviewSamples()!;
-            session.Preprocessing = new Preprocessing(Mid: 50);
-            var lighter = session.PreviewSamples()!;
+        var plain = session.PreviewSamples()!;
+        session.Preprocessing = new Preprocessing(Mid: 50);
+        var lighter = session.PreviewSamples()!;
 
-            Assert.Equal(6, plain.Width);
-            Assert.Equal(10, plain.Height);
-            Assert.Same(lighter, session.PreviewSamples());
-            Assert.True(ColorMath.ToOklch(lighter.Pixels[0]).L > ColorMath.ToOklch(plain.Pixels[0]).L);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(6, plain.Width);
+        Assert.Equal(10, plain.Height);
+        Assert.Same(lighter, session.PreviewSamples());
+        Assert.True(ColorMath.ToOklch(lighter.Pixels[0]).L > ColorMath.ToOklch(plain.Pixels[0]).L);
     }
 
     [Fact]
     public void Reconvert_Preprocessing_ConvertsTheChangedSamples()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
-            var session = new Session { Columns = 2 };
-            session.OpenPicture(picture);
-            var before = session.Document.Palette[0];
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
+        var before = session.Document.Palette[0];
 
-            session.Preprocessing = new Preprocessing(Mid: 80);
-            session.Reconvert();
+        session.Preprocessing = new Preprocessing(Mid: 80);
+        session.Reconvert();
 
-            Assert.True(ColorMath.ToOklch(session.Document.Palette[0]).L > ColorMath.ToOklch(before).L);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.True(ColorMath.ToOklch(session.Document.Palette[0]).L > ColorMath.ToOklch(before).L);
     }
 
     [Fact]
     public void SaveProject_Preprocessing_ComesBackWithTheProject()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var path = Path.Combine(folder, "pre.tmonk");
-            var settings = new Preprocessing(Dark: 10, Sharpen: 40);
-            new Session { Preprocessing = settings }.SaveProject(path);
+        var path = Path.Combine(_folder, "pre.tmonk");
+        var settings = new Preprocessing(Dark: 10, Sharpen: 40);
+        new Session { Preprocessing = settings }.SaveProject(path);
 
-            var opened = new Session();
-            opened.OpenProject(path);
+        var opened = new Session();
+        opened.OpenProject(path);
 
-            Assert.Equal(settings, opened.Preprocessing);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(settings, opened.Preprocessing);
     }
 
     [Fact]
@@ -1087,34 +987,26 @@ public sealed class SessionTests
     [Fact]
     public void GenerateTileset_Picture_AddsAndSelectsIt()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
+        var picture = Path.Combine(_folder, "picture.png");
+        var image = new RgbImage(12, 10, 0xF0F0E0);
+        for (var y = 0; y < 10; y++)
         {
-            var picture = Path.Combine(folder, "picture.png");
-            var image = new RgbImage(12, 10, 0xF0F0E0);
-            for (var y = 0; y < 10; y++)
-            {
-                image[0, y] = 0x101010;
-                image[6, y] = 0x101010;
-            }
-
-            ImageFile.SavePng(image, picture);
-            var session = new Session { Columns = 4 };
-            session.OpenPicture(picture);
-            var sets = session.Library.Count;
-
-            var tileset = session.GenerateTileset(8, 2);
-
-            Assert.Equal(sets + 1, session.Library.Count);
-            Assert.Same(tileset, session.Tiles);
-            Assert.Contains(tileset.Tiles, tile => tile.Mask.Equals(TileMask.Parse("#..", "#..", "#..", "#..", "#..")));
-            Assert.True(session.Undo());
-            Assert.Equal(sets, session.Library.Count);
+            image[0, y] = 0x101010;
+            image[6, y] = 0x101010;
         }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+
+        ImageFile.SavePng(image, picture);
+        var session = new Session { Columns = 4 };
+        session.OpenPicture(picture);
+        var sets = session.Library.Count;
+
+        var tileset = session.GenerateTileset(8, 2);
+
+        Assert.Equal(sets + 1, session.Library.Count);
+        Assert.Same(tileset, session.Tiles);
+        Assert.Contains(tileset.Tiles, tile => tile.Mask.Equals(TileMask.Parse("#..", "#..", "#..", "#..", "#..")));
+        Assert.True(session.Undo());
+        Assert.Equal(sets, session.Library.Count);
     }
 
     [Fact]
@@ -1124,47 +1016,31 @@ public sealed class SessionTests
     [Fact]
     public void SourceColorAt_Preprocessing_GivesThePicturesOwnColor()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x8A6A5A), picture);
-            var session = new Session { Columns = 2 };
-            session.OpenPicture(picture);
-            session.Preprocessing = new Preprocessing(Invert: true);
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x8A6A5A), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
+        session.Preprocessing = new Preprocessing(Invert: true);
 
-            Assert.Equal(0x8A6A5Au, session.SourceColorAt(1, 2));
-            Assert.Equal(0x8A6A5Au ^ 0xFFFFFF, session.PreviewSamples()![1, 2]);
-            Assert.Null(session.SourceColorAt(6, 0));
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(0x8A6A5Au, session.SourceColorAt(1, 2));
+        Assert.Equal(0x8A6A5Au ^ 0xFFFFFF, session.PreviewSamples()![1, 2]);
+        Assert.Null(session.SourceColorAt(6, 0));
     }
 
     [Fact]
     public void PreviewSamples_OtherSettings_UsesThemAndKeepsTheSessions()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x8A6A5A), picture);
-            var session = new Session { Columns = 2 };
-            session.OpenPicture(picture);
-            var tried = new Preprocessing { Shifts = [new ColorShift(0x8A6A5A, 0x2050C0)] };
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x8A6A5A), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
+        var tried = new Preprocessing { Shifts = [new ColorShift(0x8A6A5A, 0x2050C0)] };
 
-            var samples = session.PreviewSamples(tried)!;
+        var samples = session.PreviewSamples(tried)!;
 
-            Assert.True(ColorMath.Distance(samples[0, 0], 0x2050C0) <= 12, ColorMath.ToHex(samples[0, 0]));
-            Assert.True(session.Preprocessing.IsNone);
-            Assert.Equal(0x8A6A5Au, session.PreviewSamples()![0, 0]);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.True(ColorMath.Distance(samples[0, 0], 0x2050C0) <= 12, ColorMath.ToHex(samples[0, 0]));
+        Assert.True(session.Preprocessing.IsNone);
+        Assert.Equal(0x8A6A5Au, session.PreviewSamples()![0, 0]);
     }
 
     [Fact]
@@ -1196,71 +1072,47 @@ public sealed class SessionTests
     [Fact]
     public void Undo_AfterOpeningAnotherProject_GivesTheEarlierFileBack()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var first = Path.Combine(folder, "first.tmonk");
-            var second = Path.Combine(folder, "second.tmonk");
-            new Session { Columns = 7 }.SaveProject(first);
-            new Session { Columns = 9 }.SaveProject(second);
-            var session = new Session();
-            session.OpenProject(first);
-            session.OpenProject(second);
+        var first = Path.Combine(_folder, "first.tmonk");
+        var second = Path.Combine(_folder, "second.tmonk");
+        new Session { Columns = 7 }.SaveProject(first);
+        new Session { Columns = 9 }.SaveProject(second);
+        var session = new Session();
+        session.OpenProject(first);
+        session.OpenProject(second);
 
-            session.Undo();
+        session.Undo();
 
-            Assert.Equal(first, session.ProjectPath);
-            Assert.Equal(7, session.Columns);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(first, session.ProjectPath);
+        Assert.Equal(7, session.Columns);
     }
 
     [Fact]
     public void Undo_AfterColorsFrom_KeepsNoPaletteAnyMore()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "colors.png");
-            ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
-            var session = new Session();
-            session.UsePaletteFrom(picture);
+        var picture = Path.Combine(_folder, "colors.png");
+        ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
+        var session = new Session();
+        session.UsePaletteFrom(picture);
 
-            session.Undo();
+        session.Undo();
 
-            Assert.False(session.KeepPalette);
-            Assert.False(session.SampledPalette);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.False(session.KeepPalette);
+        Assert.False(session.SampledPalette);
     }
 
     [Fact]
     public void OpenPicture_FullPaletteLibrary_KeepsEverySavedPalette()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
-            var session = new Session { Columns = 2 };
-            var saved = Enumerable.Range(0, PaletteLibrary.MaxSets).Select(i => new Palette([(uint)i])).ToArray();
-            session.StartWith(new PaletteLibrary(saved));
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+        var session = new Session { Columns = 2 };
+        var saved = Enumerable.Range(0, PaletteLibrary.MaxSets).Select(i => new Palette([(uint)i])).ToArray();
+        session.StartWith(new PaletteLibrary(saved));
 
-            session.OpenPicture(picture);
+        session.OpenPicture(picture);
 
-            Assert.Equal(saved, session.Palettes.Saved);
-            Assert.True(session.Palettes.PictureSelected);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(saved, session.Palettes.Saved);
+        Assert.True(session.Palettes.PictureSelected);
     }
 
     [Fact]
@@ -1278,45 +1130,29 @@ public sealed class SessionTests
     [Fact]
     public void Resample_PictureGone_KeepsTheGridSettings()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "picture.png");
-            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
-            var session = new Session { Columns = 2 };
-            session.OpenPicture(picture);
-            File.Delete(picture);
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
+        File.Delete(picture);
 
-            Assert.ThrowsAny<IOException>(() => session.Resample(4));
+        Assert.ThrowsAny<IOException>(() => session.Resample(4));
 
-            Assert.Equal(2, session.Columns);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(2, session.Columns);
     }
 
     [Fact]
     public void Undo_TilesetCopy_LeavesTheDocumentAsSaved()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var path = Path.Combine(folder, "saved.tmonk");
-            new Session().SaveProject(path);
-            var session = new Session();
-            session.OpenProject(path);
-            session.CopyTileset();
+        var path = Path.Combine(_folder, "saved.tmonk");
+        new Session().SaveProject(path);
+        var session = new Session();
+        session.OpenProject(path);
+        session.CopyTileset();
 
-            session.Undo();
+        session.Undo();
 
-            Assert.False(session.IsDirty);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.False(session.IsDirty);
     }
 
     [Fact]
@@ -1336,92 +1172,60 @@ public sealed class SessionTests
     [Fact]
     public void Erase_ProjectOpenedAgain_UsesTheSavedBlankTile()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var path = Path.Combine(folder, "erased.tmonk");
-            var first = new Session();
-            first.Erase(0, 0, 0, checkpoint: true);
-            first.SaveProject(path);
-            var session = new Session();
-            session.OpenProject(path);
-            var tiles = session.Document.Tileset.Count;
+        var path = Path.Combine(_folder, "erased.tmonk");
+        var first = new Session();
+        first.Erase(0, 0, 0, checkpoint: true);
+        first.SaveProject(path);
+        var session = new Session();
+        session.OpenProject(path);
+        var tiles = session.Document.Tileset.Count;
 
-            session.Erase(1, 0, 0, checkpoint: true);
+        session.Erase(1, 0, 0, checkpoint: true);
 
-            Assert.Equal(tiles, session.Document.Tileset.Count);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(tiles, session.Document.Tileset.Count);
     }
 
     [Fact]
     public void SetTile_TileNotInDrawing_LeavesTheDocumentAsSaved()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var path = Path.Combine(folder, "saved.tmonk");
-            new Session().SaveProject(path);
-            var session = new Session();
-            session.OpenProject(path);
-            var index = session.AddTile("new");
-            var tile = session.Tiles[index];
+        var path = Path.Combine(_folder, "saved.tmonk");
+        new Session().SaveProject(path);
+        var session = new Session();
+        session.OpenProject(path);
+        var index = session.AddTile("new");
+        var tile = session.Tiles[index];
 
-            session.SetTile(index, tile with { Mask = tile.Mask.With(0, 0, true) });
+        session.SetTile(index, tile with { Mask = tile.Mask.With(0, 0, true) });
 
-            Assert.False(session.IsDirty);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.False(session.IsDirty);
     }
 
     [Fact]
     public void DeletePalette_PicturePalette_KeepsNoPaletteAnyMore()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var picture = Path.Combine(folder, "colors.png");
-            ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
-            var session = new Session();
-            session.UsePaletteFrom(picture);
+        var picture = Path.Combine(_folder, "colors.png");
+        ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
+        var session = new Session();
+        session.UsePaletteFrom(picture);
 
-            session.DeletePalette();
+        session.DeletePalette();
 
-            Assert.False(session.KeepPalette);
-            Assert.False(session.SampledPalette);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.False(session.KeepPalette);
+        Assert.False(session.SampledPalette);
     }
 
     [Fact]
     public void OpenProject_WithoutConversion_TakesTheGridOfItsDrawing()
     {
-        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
-        try
-        {
-            var path = Path.Combine(folder, "drawing.tmonk");
-            ProjectFile.Save(new TileProject(new TileDocument(new Session().Tiles, new Palette([0x000000]), 12, 7)), path);
-            var session = new Session { Columns = 99, PaletteSize = 5, Preprocessing = new Preprocessing(Dark: 20) };
+        var path = Path.Combine(_folder, "drawing.tmonk");
+        ProjectFile.Save(new TileProject(new TileDocument(new Session().Tiles, new Palette([0x000000]), 12, 7)), path);
+        var session = new Session { Columns = 99, PaletteSize = 5, Preprocessing = new Preprocessing(Dark: 20) };
 
-            session.OpenProject(path);
+        session.OpenProject(path);
 
-            Assert.Equal(12, session.Columns);
-            Assert.Equal(32, session.PaletteSize);
-            Assert.True(session.Preprocessing.IsNone);
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        Assert.Equal(12, session.Columns);
+        Assert.Equal(32, session.PaletteSize);
+        Assert.True(session.Preprocessing.IsNone);
     }
 
     [Fact]

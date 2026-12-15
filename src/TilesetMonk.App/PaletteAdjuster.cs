@@ -19,7 +19,7 @@ public sealed class PaletteAdjuster
     public AdjustKind Kind { get; private set; } = AdjustKind.Saturation;
 
     /// <summary>All totals against the original.</summary>
-    public PaletteChange Totals { get; private set; }
+    private PaletteChange Totals { get; set; }
 
     /// <summary>The change of saturation against the original, in percent.</summary>
     public double Saturation => Totals.Saturation;
@@ -31,16 +31,16 @@ public sealed class PaletteAdjuster
     public double Lightness => Totals.Lightness;
 
     /// <summary>The change of brightness against the original, in percent.</summary>
-    public double Brightness => Totals.Brightness;
+    private double Brightness => Totals.Brightness;
 
     /// <summary>The change of contrast against the original, in percent.</summary>
-    public double Contrast => Totals.Contrast;
+    private double Contrast => Totals.Contrast;
 
     /// <summary>True when any total is not 0.</summary>
     public bool IsAdjusted => Totals.IsAny;
 
     /// <summary>One click: 5 percent of saturation, brightness or contrast, 4 degrees of hue or 2 points of lightness.</summary>
-    public static double StepOf(AdjustKind kind) => kind switch
+    private static double StepOf(AdjustKind kind) => kind switch
     {
         AdjustKind.Hue => 4,
         AdjustKind.Lightness => 2,
@@ -48,7 +48,7 @@ public sealed class PaletteAdjuster
     };
 
     /// <summary>The total of one kind.</summary>
-    public double TotalOf(AdjustKind kind) => kind switch
+    private double TotalOf(AdjustKind kind) => kind switch
     {
         AdjustKind.Saturation => Saturation,
         AdjustKind.Hue => Hue,

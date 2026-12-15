@@ -1,6 +1,6 @@
 namespace TilesetMonk.App;
 
-/// <summary>What the sidebar's palette buttons change.</summary>
+/// <summary>What the panel's palette buttons change.</summary>
 public enum AdjustKind
 {
     /// <summary>Saturation of every color, in percent.</summary>

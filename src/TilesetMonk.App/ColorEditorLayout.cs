@@ -9,9 +9,9 @@ namespace TilesetMonk.App;
 /// </summary>
 public readonly record struct ColorEditorLayout(int Left, int Top, int PaletteCount)
 {
-    public const int SwatchWidth = 4;
-    public const int SwatchHeight = 2;
-    public const int Side = (2 * ColorEditor.Reach) + 1;
+    private const int SwatchWidth = 4;
+    private const int SwatchHeight = 2;
+    private const int Side = (2 * ColorEditor.Reach) + 1;
 
     /// <summary>The box, frame included.</summary>
     public CellRect Box => new(Left - 2, Top - 1, (Side * SwatchWidth) + 4, HintsTop - Top + 4);
@@ -78,7 +78,7 @@ public readonly record struct ColorEditorLayout(int Left, int Top, int PaletteCo
     public int? SaturationAt(int column, int row)
     {
         var x = column - Left;
-        return row >= SaturationTop && row < SaturationTop + SwatchHeight && x >= 0 && x < Side * SwatchWidth
+        return row >= SaturationTop && row < SaturationTop + SwatchHeight && x is >= 0 and < Side * SwatchWidth
             ? (x / SwatchWidth) - ColorEditor.Reach
             : null;
     }

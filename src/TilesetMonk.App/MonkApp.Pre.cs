@@ -165,7 +165,7 @@ internal sealed partial class MonkApp
         var x0 = layout.PanelLeft;
         var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
         var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
-        var button = new CellStyle(UiColors.White, UiColors.Bar);
+        var button = UiColors.Button;
         var settings = _session.Preprocessing;
         var size = _previewSamples is { } samples && _session.SourceImage is not null
             ? string.Create(CultureInfo.InvariantCulture, $" {samples.Width}x{samples.Height}")
@@ -179,13 +179,10 @@ internal sealed partial class MonkApp
             var shown = setting == PreSetting.Sharpen || value <= 0
                 ? value.ToString(CultureInfo.InvariantCulture)
                 : string.Create(CultureInfo.InvariantCulture, $"+{value}");
-            canvas.Write(x0, row, setting == PreSetting.Saturation ? "Sat" : setting.ToString(), UiColors.Normal);
-            canvas.Write(layout.PreMinusColumn, row, " - ", button);
-            canvas.Write(layout.PreMinusColumn + 4, row, shown.PadLeft(4), value == 0 ? dim : UiColors.Normal);
-            canvas.Write(layout.PrePlusColumn, row, " + ", button);
+            DrawStepper(layout, row, setting == PreSetting.Saturation ? "Sat" : setting.ToString(), shown, value == 0 ? dim : UiColors.Normal);
         }
 
-        var on = new CellStyle(UiColors.Black, UiColors.Accent);
+        var on = UiColors.ButtonActive;
         canvas.Write(x0, layout.PreModeRow, " Invert ", settings.Invert ? on : button);
         canvas.Write(
             layout.PreModeColumn,
@@ -193,26 +190,23 @@ internal sealed partial class MonkApp
             settings.Mode switch { ColorMode.Gray => " Gray ", ColorMode.BlackWhite => " B&W ", _ => " Color " },
             settings.Mode == ColorMode.Color ? button : on);
         var hasPicture = _session.SourceImage is not null;
-        canvas.Write(x0, layout.PreActionRow, " Reset ", settings.IsNone ? new CellStyle(UiColors.Dim, UiColors.Bar) : button);
+        canvas.Write(x0, layout.PreActionRow, " Reset ", settings.IsNone ? UiColors.ButtonDim : button);
         canvas.Write(
             layout.PreProcessColumn,
             layout.PreActionRow,
             " Process ",
-            hasPicture ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
+            hasPicture ? UiColors.ButtonActive : UiColors.ButtonDim);
         canvas.Write(x0, layout.GenerateHeadingRow, "Generate tiles", heading);
         foreach (var (row, label, value) in new[] { (layout.GenerateCountRow, "Tiles", _generateCount), (layout.GenerateVarietyRow, "Variety", _generateVariety) })
         {
-            canvas.Write(x0, row, label, UiColors.Normal);
-            canvas.Write(layout.PreMinusColumn, row, " - ", button);
-            canvas.Write(layout.PreMinusColumn + 4, row, value.ToString(CultureInfo.InvariantCulture).PadLeft(4), UiColors.Normal);
-            canvas.Write(layout.PrePlusColumn, row, " + ", button);
+            DrawStepper(layout, row, label, value.ToString(CultureInfo.InvariantCulture), UiColors.Normal);
         }
 
         canvas.Write(
             x0,
             layout.GenerateButtonRow,
             " Generate ",
-            hasPicture ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
+            hasPicture ? UiColors.ButtonActive : UiColors.ButtonDim);
         DrawShifts(layout);
         if (!hasPicture)
         {
@@ -227,10 +221,19 @@ internal sealed partial class MonkApp
         }
     }
 
+    // A row of the Pre tab: a label, -, the value right-aligned in 4 columns, and +.
+    private void DrawStepper(ScreenLayout layout, int row, string label, string value, CellStyle valueStyle)
+    {
+        canvas.Write(layout.PanelLeft, row, label, UiColors.Normal);
+        canvas.Write(layout.PreMinusColumn, row, " - ", UiColors.Button);
+        canvas.Write(layout.PreMinusColumn + 4, row, value.PadLeft(4), valueStyle);
+        canvas.Write(layout.PrePlusColumn, row, " + ", UiColors.Button);
+    }
+
     private void DrawTabs(ScreenLayout layout)
     {
-        var active = new CellStyle(UiColors.Black, UiColors.Accent);
-        var inactive = new CellStyle(UiColors.White, UiColors.Bar);
+        var active = UiColors.ButtonActive;
+        var inactive = UiColors.Button;
         canvas.Write(layout.PreTabColumn, layout.TabRow, " Pre ", _tab == PanelTab.Pre ? active : inactive);
         canvas.Write(layout.TilesTabColumn, layout.TabRow, " Tiles ", _tab == PanelTab.Tiles ? active : inactive);
     }
@@ -351,14 +354,12 @@ internal sealed partial class MonkApp
             _ => throw new FormatException(
                 "Usage: pre dark|mid|bright|contrast|saturation|sharpen <n>, pre invert on|off, pre color|gray|bw, pre change, pre range <n>, pre reset."),
         };
-        var low = setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
-        SetPre(setting, Number(Arg(args, 1, $"pre {args[0].ToLowerInvariant()} <n>"), low, Preprocessing.MaxTone));
+        SetPre(setting, Number(Arg(args, 1, $"pre {args[0].ToLowerInvariant()} <n>"), LowestOf(setting), Preprocessing.MaxTone));
     }
 
     private void SetPre(PreSetting setting, int value)
     {
-        var low = setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
-        value = Math.Clamp(value, low, Preprocessing.MaxTone);
+        value = Math.Clamp(value, LowestOf(setting), Preprocessing.MaxTone);
         var settings = _session.Preprocessing;
         _session.Preprocessing = setting switch
         {
@@ -371,6 +372,9 @@ internal sealed partial class MonkApp
         };
         Say(string.Create(CultureInfo.InvariantCulture, $"{setting} {value}. Process converts the picture with it."));
     }
+
+    // Sharpening goes from 0; the tones, contrast and saturation from -100.
+    private static int LowestOf(PreSetting setting) => setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
 
     private static int ValueOf(Preprocessing settings, PreSetting setting) => setting switch
     {

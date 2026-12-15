@@ -34,7 +34,7 @@ internal static class UiColors
 
     public static CellColor Dim => Color(3);
 
-    public static CellColor Bar => Color(4);
+    private static CellColor Bar => Color(4);
 
     public static CellColor White => Color(5);
 
@@ -54,6 +54,15 @@ internal static class UiColors
     public static int OutlineOffset => Values.Length;
 
     public static CellStyle Normal => new(Text, Panel);
+
+    /// <summary>A button in the panel.</summary>
+    public static CellStyle Button => new(White, Bar);
+
+    /// <summary>A button that is on or chosen (a tab shown, Random on, a mode set), and the main action of a section.</summary>
+    public static CellStyle ButtonActive => new(Black, Accent);
+
+    /// <summary>A button that does nothing now (Reset with nothing to reset, Process without a picture).</summary>
+    public static CellStyle ButtonDim => new(Dim, Bar);
 
     private static CellColor Color(int offset) => CellColor.FromIndex((byte)(First + offset));
 }

@@ -37,7 +37,7 @@ public static class Preprocessor
             throw new ArgumentOutOfRangeException(
                 nameof(settings),
                 settings,
-                "A tone or the saturation is outside -100 to 100, sharpening outside 0 to 100, or a color change is not valid.");
+                Preprocessing.Limits);
         }
 
         if (settings.IsNone)

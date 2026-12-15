@@ -39,6 +39,11 @@ public readonly record struct Preprocessing(
     /// <summary>The most color changes.</summary>
     public const int MaxShifts = 8;
 
+    /// <summary>What <see cref="IsValid"/> checks, said for a message.</summary>
+    public const string Limits =
+        "Dark, Mid, Bright, Contrast and saturation are -100 to 100, sharpening 0 to 100, the mode color, gray or bw, and there are "
+        + "at most 8 color changes, with a range of 1 to 100.";
+
     /// <summary>The color changes, applied first, to the picture's own colors; empty by default.</summary>
     public ImmutableArray<ColorShift> Shifts
     {

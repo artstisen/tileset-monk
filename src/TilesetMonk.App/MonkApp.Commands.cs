@@ -100,8 +100,7 @@ internal sealed partial class MonkApp
         {
             return Run(command);
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-            or ArgumentException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (IsCommandFailure(ex))
         {
             Say(ex.Message, error: true);
             return true;
@@ -115,12 +114,15 @@ internal sealed partial class MonkApp
         {
             action();
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-            or ArgumentException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (IsCommandFailure(ex))
         {
             Say(ex.Message, error: true);
         }
     }
+
+    // The failures a command can expect (a file that cannot be read, a value out of range), shown as a message.
+    private static bool IsCommandFailure(Exception ex) =>
+        ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or FormatException;
 
     private bool Run(ParsedCommand parsed)
     {
@@ -277,11 +279,7 @@ internal sealed partial class MonkApp
                     break;
                 }
 
-                if (!ColorMath.TryParseHex(Arg(args, 1, "color <n> <#rrggbb>"), out var rgb))
-                {
-                    throw new FormatException($"'{args[1]}' is not a #rrggbb color.");
-                }
-
+                var rgb = HexArgument(Arg(args, 1, "color <n> <#rrggbb>"));
                 session.SetColor(colorIndex, rgb);
                 Say($"Color {colorIndex} set to {ColorMath.ToHex(rgb)}.");
                 break;
@@ -321,11 +319,11 @@ internal sealed partial class MonkApp
                 break;
             case "undo":
                 Say(session.Undo() ? "Undone." : "Nothing to undo.");
-                AfterHistory();
+                DocumentReplaced();
                 break;
             case "redo":
                 Say(session.Redo() ? "Redone." : "Nothing to redo.");
-                AfterHistory();
+                DocumentReplaced();
                 break;
             default:
                 Say($"Unknown command '{command}'. Type 'help'.", error: true);
@@ -517,7 +515,7 @@ internal sealed partial class MonkApp
             "color" => outline with
             {
                 Visible = true,
-                Color = ColorMath.TryParseHex(Arg(args, 1, usage), out var color) ? color : throw new FormatException($"'{args[1]}' is not a #rrggbb color."),
+                Color = HexArgument(Arg(args, 1, usage)),
             },
             "width" => outline with
             {
@@ -557,7 +555,7 @@ internal sealed partial class MonkApp
                 "radius" => options with { CornerRadius = Fraction(value) },
                 "grout" => options with
                 {
-                    GroutColor = ColorMath.TryParseHex(value, out var grout) ? grout : throw new FormatException($"'{value}' is not a #rrggbb color."),
+                    GroutColor = HexArgument(value),
                 },
                 _ => throw new FormatException($"Unknown export setting '{parts[0]}'."),
             };
@@ -608,12 +606,6 @@ internal sealed partial class MonkApp
         ClampView();
     }
 
-    private void AfterHistory()
-    {
-        DocumentReplaced();
-        ClampView();
-    }
-
     private string Describe()
     {
         var document = _session.Document;
@@ -630,6 +622,9 @@ internal sealed partial class MonkApp
 
     private static string Arg(string[] args, int index, string usage) =>
         index < args.Length ? args[index] : throw new FormatException($"Usage: {usage}");
+
+    private static uint HexArgument(string text) =>
+        ColorMath.TryParseHex(text, out var color) ? color : throw new FormatException($"'{text}' is not a #rrggbb color.");
 
     private static int Number(string text, int min, int max) =>
         int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value >= min && value <= max

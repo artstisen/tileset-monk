@@ -9,10 +9,7 @@ public sealed class CommandHistoryTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
-    public void Read_NoFile_ReturnsNone()
-    {
-        Assert.Empty(CommandHistory.Read(HistoryFile));
-    }
+    public void Read_NoFile_ReturnsNone() => Assert.Empty(CommandHistory.Read(HistoryFile));
 
     [Fact]
     public void Write_ThenRead_GivesCommandsBackOldestFirst()
