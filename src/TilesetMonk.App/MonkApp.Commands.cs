@@ -59,6 +59,10 @@ internal sealed partial class MonkApp
         "                              built-in tiles; Esc or Done closes it",
         "  tile move <n> <to>          move a tile of the tileset shown to another place",
         "  tile delete <n>             delete a tile of the tileset shown; the drawing keeps any copy of it",
+        "  tile duplicate <n>          put a copy of a tile right after it",
+        "  tile flip <n> h|v           mirror a tile left to right (h) or top to bottom (v)",
+        "  tile invert|clear <n>       swap a tile's set and clear pixels, or clear them all; as with the tile",
+        "                              editor, cells painted with the tile change too",
         "  use <n>|all                 convert and paint Random with the first n tiles of the tileset shown, or all",
         "                              (also the use button under the tiles: 8, 16, 24 or all); saved with the project",
         "  The tilesets are saved in the data folder next to the program, and come back at the next start.",
@@ -383,7 +387,7 @@ internal sealed partial class MonkApp
 
     private void TileCommand(string[] args)
     {
-        const string usage = "tile <n>, tile move <n> <to>, tile delete <n>";
+        const string usage = "tile <n>, tile move <n> <to>, tile delete|duplicate|invert|clear <n>, tile flip <n> h|v";
         var session = _session;
         var last = session.Tiles.Count - 1;
         switch (Arg(args, 0, usage).ToLowerInvariant())
@@ -402,10 +406,38 @@ internal sealed partial class MonkApp
                 EndTileEditing();
                 Say($"Tile {index} ('{name}') deleted; the drawing keeps any copy of it. Ctrl+Z brings it back.");
                 break;
+            case "duplicate":
+                var copied = session.DuplicateTile(Number(Arg(args, 1, usage), 0, last));
+                Say(string.Create(CultureInfo.InvariantCulture, $"Tile {copied - 1} copied to {copied}. Change the copy and the original stays as it was."));
+                break;
+            case "flip":
+                var flipped = Number(Arg(args, 1, usage), 0, last);
+                var horizontal = Arg(args, 2, usage).ToLowerInvariant() switch
+                {
+                    "h" => true,
+                    "v" => false,
+                    var other => throw new FormatException($"Unknown direction '{other}'; use h (left to right) or v (top to bottom)."),
+                };
+                ChangeTileMask(flipped, mask => horizontal ? mask.FlipHorizontal() : mask.FlipVertical(), horizontal ? "flipped left to right" : "flipped top to bottom");
+                break;
+            case "invert":
+                ChangeTileMask(Number(Arg(args, 1, usage), 0, last), mask => mask.Invert(), "inverted");
+                break;
+            case "clear":
+                ChangeTileMask(Number(Arg(args, 1, usage), 0, last), mask => mask.Cleared(), "cleared");
+                break;
             case var number:
                 session.Brush = session.Brush with { Tile = Number(number, 0, last) };
                 break;
         }
+    }
+
+    // Flip, invert and clear change a tile as the tile editor does: cells painted with it change too.
+    private void ChangeTileMask(int index, Func<TileMask, TileMask> change, string done)
+    {
+        var tile = _session.Tiles[index];
+        _session.SetTile(index, tile with { Mask = change(tile.Mask) });
+        Say(string.Create(CultureInfo.InvariantCulture, $"Tile {index} {done}; cells painted with it changed too. Ctrl+Z undoes it."));
     }
 
     private void TilesetCommand(string[] args)

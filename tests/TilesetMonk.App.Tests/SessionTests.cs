@@ -1341,4 +1341,23 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(expectedBrush, session.Brush.Tile);
         Assert.Same(brushTile, session.Tiles[session.Brush.Tile]);
     }
+
+    [Fact]
+    public void DuplicateTile_Tile_PutsANamedCopyRightAfterItAndSelectsIt()
+    {
+        var session = new Session();
+        var count = session.Tiles.Count;
+        var original = session.Tiles[3];
+        var next = session.Tiles[4];
+
+        var copy = session.DuplicateTile(3);
+
+        Assert.Equal(4, copy);
+        Assert.Equal(count + 1, session.Tiles.Count);
+        Assert.Equal(original.Mask, session.Tiles[4].Mask);
+        Assert.Equal($"{original.Name} copy", session.Tiles[4].Name);
+        Assert.Same(next, session.Tiles[5]);
+        Assert.Equal(4, session.Brush.Tile);
+        Assert.False(session.IsDirty);
+    }
 }

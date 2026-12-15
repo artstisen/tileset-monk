@@ -825,6 +825,27 @@ public sealed class Session
         AppearanceChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Puts a copy of a tile of the selected tileset right after it, named "&lt;name&gt; copy" so the two stay apart, and makes it the
+    /// brush tile, as one undo step.
+    /// </summary>
+    /// <returns>The index of the copy.</returns>
+    public int DuplicateTile(int index)
+    {
+        var tileset = Tiles;
+        if (tileset.Count >= Tileset.MaxTiles)
+        {
+            throw new InvalidOperationException($"A tileset holds at most {Tileset.MaxTiles} tiles.");
+        }
+
+        var tile = tileset[index];
+        Checkpoint(markDirty: false);
+        Library = Library.ReplaceCurrent(tileset.Add(tile with { Name = $"{tile.Name} copy" }).Move(tileset.Count, index + 1));
+        Brush = Brush with { Tile = index + 1 };
+        AppearanceChanged?.Invoke();
+        return index + 1;
+    }
+
     /// <summary>Moves a tile of the selected tileset to another place, as one undo step; the brush stays on its tile.</summary>
     public void MoveTile(int from, int to)
     {

@@ -19,6 +19,10 @@ internal sealed partial class MonkApp
     private int _managerTop;
     private int _managerSourceTop;
 
+    // A tile being dragged to another place in the tileset shown, and the tile it would take the place of.
+    private int? _managerDrag;
+    private int? _managerDropTarget;
+
     private Tileset ManagerSource =>
         _managerSource >= 0 && _managerSource < _session.Library.Count ? _session.Library.Sets[_managerSource] : _builtInTiles;
 
@@ -85,28 +89,29 @@ internal sealed partial class MonkApp
         DrawManagerGrid(layout, source, source: true, _managerSourceTop, selected: -1, used: source.Count);
 
         var brush = _session.Brush.Tile;
-        foreach (var (button, column, label) in layout.Buttons())
+        foreach (var (button, column, row, label) in layout.Buttons())
         {
             var enabled = button switch
             {
                 ManagerButton.MoveLeft => brush > 0,
                 ManagerButton.MoveRight => brush < tiles.Count - 1,
                 ManagerButton.Delete => tiles.Count > 1,
-                ManagerButton.AddEmpty => tiles.Count < Tileset.MaxTiles,
+                ManagerButton.AddEmpty or ManagerButton.Duplicate => tiles.Count < Tileset.MaxTiles,
                 ManagerButton.CopySet => library.Count < TilesetLibrary.MaxSets,
                 ManagerButton.DeleteSet => library.Count > 1,
                 _ => true,
             };
-            canvas.Write(column, layout.ButtonRow, label, enabled ? UiColors.Button : UiColors.ButtonDim);
+            canvas.Write(column, row, label, enabled ? UiColors.Button : UiColors.ButtonDim);
         }
 
-        canvas.Write(
-            layout.Left,
-            layout.HintRow,
-            string.Create(
+        var hint = _managerDrag is { } dragged
+            ? _managerDropTarget is { } target && target != dragged
+                ? string.Create(CultureInfo.InvariantCulture, $"Release to move tile {dragged} to {target}.")
+                : string.Create(CultureInfo.InvariantCulture, $"Drag tile {dragged} onto the tile whose place it takes.")
+            : string.Create(
                 CultureInfo.InvariantCulture,
-                $"Tile {brush}: {tiles[brush].Name}. Left/Right select, Delete deletes, wheel scrolls; Edit draws the tile."),
-            dim);
+                $"Tile {brush}: {tiles[brush].Name}. Drag a tile to move it; Left/Right select, Delete deletes, wheel scrolls.");
+        canvas.Write(layout.Left, layout.HintRow, hint, dim);
     }
 
     private void DrawManagerGrid(TilesetManagerLayout layout, Tileset tiles, bool source, int top, int selected, int used)
@@ -130,11 +135,13 @@ internal sealed partial class MonkApp
                 }
             }
 
+            // While a tile is dragged, the number of the tile whose place it would take is marked.
+            var target = !source && i == _managerDropTarget && i != _managerDrag;
             canvas.Write(
                 column,
                 row + mask.Height,
-                i.ToString(CultureInfo.InvariantCulture),
-                i == selected ? UiColors.ButtonActive : number);
+                target ? string.Create(CultureInfo.InvariantCulture, $"\u25B6{i}") : i.ToString(CultureInfo.InvariantCulture),
+                i == selected || target ? UiColors.ButtonActive : number);
         }
 
         // The grid scrolls when it holds more rows than show; the marks say there is more above or below.
@@ -170,6 +177,8 @@ internal sealed partial class MonkApp
                 else
                 {
                     _session.Brush = _session.Brush with { Tile = index };
+                    _managerDrag = index;
+                    _managerDropTarget = index;
                 }
             });
             return;
@@ -215,6 +224,21 @@ internal sealed partial class MonkApp
             case ManagerButton.AddEmpty:
                 Execute("newtile");
                 break;
+            case ManagerButton.Duplicate:
+                Execute(string.Create(CultureInfo.InvariantCulture, $"tile duplicate {brush}"));
+                break;
+            case ManagerButton.FlipHorizontal:
+                Execute(string.Create(CultureInfo.InvariantCulture, $"tile flip {brush} h"));
+                break;
+            case ManagerButton.FlipVertical:
+                Execute(string.Create(CultureInfo.InvariantCulture, $"tile flip {brush} v"));
+                break;
+            case ManagerButton.Invert:
+                Execute(string.Create(CultureInfo.InvariantCulture, $"tile invert {brush}"));
+                break;
+            case ManagerButton.Clear:
+                Execute(string.Create(CultureInfo.InvariantCulture, $"tile clear {brush}"));
+                break;
             case ManagerButton.Delete:
                 Execute(string.Create(CultureInfo.InvariantCulture, $"tile delete {brush}"));
                 break;
@@ -248,6 +272,33 @@ internal sealed partial class MonkApp
             default:
                 return false;
         }
+    }
+
+    // While a tile is dragged, the tile under the pointer in the tileset shown is where it would go.
+    private void DragInManager(MouseEvent mouse, ScreenLayout screen)
+    {
+        if (_managerDrag is null)
+        {
+            return;
+        }
+
+        var layout = ManagerLayout(screen);
+        if (layout.TileAt(mouse.Column, mouse.Row, _managerTop, _managerSourceTop) is (false, var index))
+        {
+            _managerDropTarget = index;
+        }
+    }
+
+    // Releasing a dragged tile on another tile moves it there, as one undo step.
+    private void DropInManager()
+    {
+        if (_managerDrag is { } from && _managerDropTarget is { } to && from != to)
+        {
+            Execute(string.Create(CultureInfo.InvariantCulture, $"tile move {from} {to}"));
+        }
+
+        _managerDrag = null;
+        _managerDropTarget = null;
     }
 
     // Scrolls the left grid so a tile chosen with the keys is in view.

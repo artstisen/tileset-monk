@@ -119,4 +119,25 @@ public sealed class TileMaskTests
     [InlineData(0.6)]
     public void Outline_WidthOutOfRange_Throws(double width) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => TileMask.Parse("#").Outline(width));
+
+    [Fact]
+    public void FlipHorizontal_Mask_MirrorsLeftToRight() =>
+        Assert.Equal(TileMask.Parse("..#", ".##", "..."), TileMask.Parse("#..", "##.", "...").FlipHorizontal());
+
+    [Fact]
+    public void FlipVertical_Mask_MirrorsTopToBottom() =>
+        Assert.Equal(TileMask.Parse("...", "##.", "#.."), TileMask.Parse("#..", "##.", "...").FlipVertical());
+
+    [Fact]
+    public void Invert_Mask_SwapsSetAndClearPixels() =>
+        Assert.Equal(TileMask.Parse(".##", "..#", "###"), TileMask.Parse("#..", "##.", "...").Invert());
+
+    [Fact]
+    public void Cleared_Mask_HasNoSetPixelsAndTheSameSize()
+    {
+        var cleared = TileMask.Parse("#..", "##.", "...").Cleared();
+
+        Assert.Equal(0, cleared.SetCount);
+        Assert.Equal((3, 3), (cleared.Width, cleared.Height));
+    }
 }

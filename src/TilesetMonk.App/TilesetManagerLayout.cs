@@ -14,6 +14,11 @@ public enum ManagerButton
     MoveRight,
     Edit,
     AddEmpty,
+    Duplicate,
+    FlipHorizontal,
+    FlipVertical,
+    Invert,
+    Clear,
     Delete,
     CopySet,
     DeleteSet,
@@ -22,7 +27,7 @@ public enum ManagerButton
 /// <summary>
 /// Where the tileset manager draws in the view: the tileset shown at the left and a tileset to take tiles from at the right, as
 /// two grids of large tiles (two columns and one row a tile pixel, so the pixels are about square) with the number under each,
-/// and a row of buttons under them. Each grid scrolls by rows on its own.
+/// and two rows of buttons under them: for the tile selected, then for the tileset. Each grid scrolls by rows on its own.
 /// </summary>
 /// <param name="View">The view the manager fills.</param>
 /// <param name="TileWidth">The width of a tile in pixels.</param>
@@ -31,13 +36,22 @@ public enum ManagerButton
 /// <param name="SourceCount">The tiles of the tileset to take tiles from.</param>
 public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth, int TileHeight, int Count, int SourceCount)
 {
-    private static readonly (ManagerButton Button, string Label)[] _buttons =
+    private static readonly (ManagerButton Button, string Label)[] _tileButtons =
     [
         (ManagerButton.MoveLeft, " < Move "),
         (ManagerButton.MoveRight, " Move > "),
         (ManagerButton.Edit, " Edit "),
         (ManagerButton.AddEmpty, " Add empty "),
+        (ManagerButton.Duplicate, " Duplicate "),
+        (ManagerButton.FlipHorizontal, " Flip H "),
+        (ManagerButton.FlipVertical, " Flip V "),
+        (ManagerButton.Invert, " Invert "),
+        (ManagerButton.Clear, " Clear "),
         (ManagerButton.Delete, " Delete "),
+    ];
+
+    private static readonly (ManagerButton Button, string Label)[] _setButtons =
+    [
         (ManagerButton.CopySet, " Copy set "),
         (ManagerButton.DeleteSet, " Delete set "),
     ];
@@ -63,11 +77,14 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
     /// <summary>The first row of the two grids.</summary>
     public int GridTop => HeadingRow + 2;
 
-    /// <summary>The row of the buttons under the grids.</summary>
-    public int ButtonRow => View.Y + View.Height - 3;
+    /// <summary>The row of the buttons for the tile selected, under the grids.</summary>
+    public int ButtonRow => View.Y + View.Height - 4;
+
+    /// <summary>The row of the buttons for the tileset, under the tile buttons.</summary>
+    public int SetButtonRow => ButtonRow + 1;
 
     /// <summary>The row of the hint under the buttons.</summary>
-    public int HintRow => ButtonRow + 1;
+    public int HintRow => SetButtonRow + 1;
 
     /// <summary>Columns from one tile to the next.</summary>
     public int StrideX => (2 * TileWidth) + 2;
@@ -124,14 +141,17 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
         return index < (source ? SourceCount : Count) ? (source, index) : null;
     }
 
-    /// <summary>The buttons of the button row, from the left, one column apart.</summary>
-    public IEnumerable<(ManagerButton Button, int Column, string Label)> Buttons()
+    /// <summary>The buttons of the two button rows, each row from the left with the buttons one column apart.</summary>
+    public IEnumerable<(ManagerButton Button, int Column, int Row, string Label)> Buttons()
     {
-        var column = Left;
-        foreach (var (button, label) in _buttons)
+        foreach (var (buttons, row) in new[] { (_tileButtons, ButtonRow), (_setButtons, SetButtonRow) })
         {
-            yield return (button, column, label);
-            column += label.Length + 1;
+            var column = Left;
+            foreach (var (button, label) in buttons)
+            {
+                yield return (button, column, row, label);
+                column += label.Length + 1;
+            }
         }
     }
 
@@ -158,14 +178,11 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
             };
         }
 
-        if (row == ButtonRow)
+        foreach (var (button, start, buttonRow, label) in Buttons())
         {
-            foreach (var (button, start, label) in Buttons())
+            if (row == buttonRow && column >= start && column < start + label.Length)
             {
-                if (column >= start && column < start + label.Length)
-                {
-                    return button;
-                }
+                return button;
             }
         }
 

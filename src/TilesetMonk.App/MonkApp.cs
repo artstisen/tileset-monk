@@ -538,11 +538,15 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 }
 
                 break;
+            case MouseAction.Move when _managerDrag is not null:
+                DragInManager(mouse, layout);
+                break;
             case MouseAction.Move:
                 DragTo(mouse, layout, docX, docY);
                 break;
             case MouseAction.Release:
                 _stroke = Stroke.None;
+                DropInManager();
                 break;
         }
     }
@@ -856,6 +860,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private void Recover(Exception error)
     {
         _managerOpen = false;
+        _managerDrag = null;
+        _managerDropTarget = null;
         _colorEditor = null;
         _editingTile = null;
         _hexInput = false;

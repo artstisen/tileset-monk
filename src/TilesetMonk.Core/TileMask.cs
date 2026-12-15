@@ -134,6 +134,22 @@ public sealed class TileMask : IEquatable<TileMask>
         return new TileMask(Width, Height, pixels);
     }
 
+    /// <summary>Returns the mask mirrored left to right.</summary>
+    /// <returns>The new mask.</returns>
+    public TileMask FlipHorizontal() => Map((x, y) => this[Width - 1 - x, y]);
+
+    /// <summary>Returns the mask mirrored top to bottom.</summary>
+    /// <returns>The new mask.</returns>
+    public TileMask FlipVertical() => Map((x, y) => this[x, Height - 1 - y]);
+
+    /// <summary>Returns the mask with set and clear pixels swapped.</summary>
+    /// <returns>The new mask.</returns>
+    public TileMask Invert() => Map((x, y) => !this[x, y]);
+
+    /// <summary>Returns a mask of the same size with no pixels set.</summary>
+    /// <returns>The new mask.</returns>
+    public TileMask Cleared() => new(Width, Height, new bool[Width * Height]);
+
     /// <summary>
     /// The inside outline of the shape: strips of <paramref name="width"/> along every edge where a set pixel meets a clear pixel
     /// or the edge of the tile, plus a small square in each inner corner, so the line turns corners without a notch.
@@ -223,5 +239,19 @@ public sealed class TileMask : IEquatable<TileMask>
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(x, Width);
         ArgumentOutOfRangeException.ThrowIfNegative(y);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, Height);
+    }
+
+    private TileMask Map(Func<int, int, bool> pixel)
+    {
+        var pixels = new bool[Width * Height];
+        for (var y = 0; y < Height; y++)
+        {
+            for (var x = 0; x < Width; x++)
+            {
+                pixels[(y * Width) + x] = pixel(x, y);
+            }
+        }
+
+        return new TileMask(Width, Height, pixels);
     }
 }

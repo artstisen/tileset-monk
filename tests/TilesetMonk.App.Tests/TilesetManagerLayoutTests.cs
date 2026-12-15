@@ -58,11 +58,13 @@ public sealed class TilesetManagerLayoutTests
     [Fact]
     public void ButtonAt_EachButton_FindsIt()
     {
-        foreach (var (button, column, label) in _layout.Buttons())
+        foreach (var (button, column, row, label) in _layout.Buttons())
         {
-            Assert.Equal(button, _layout.ButtonAt(column, _layout.ButtonRow));
-            Assert.Equal(button, _layout.ButtonAt(column + label.Length - 1, _layout.ButtonRow));
+            Assert.Equal(button, _layout.ButtonAt(column, row));
+            Assert.Equal(button, _layout.ButtonAt(column + label.Length - 1, row));
         }
+
+        Assert.Equal(Enum.GetValues<ManagerButton>().Length - 5, _layout.Buttons().Count());
 
         Assert.Equal(ManagerButton.Done, _layout.ButtonAt(_layout.DoneColumn, _layout.TitleRow));
         Assert.Equal(ManagerButton.PreviousSet, _layout.ButtonAt(_layout.Left, _layout.HeadingRow));
@@ -75,8 +77,6 @@ public sealed class TilesetManagerLayoutTests
     [Fact]
     public void Buttons_DefaultView_EndBeforeTheViewEnds()
     {
-        var (_, column, label) = _layout.Buttons().Last();
-
-        Assert.True(column + label.Length <= _layout.View.X + _layout.View.Width);
+        Assert.All(_layout.Buttons(), button => Assert.True(button.Column + button.Label.Length <= _layout.View.X + _layout.View.Width));
     }
 }
