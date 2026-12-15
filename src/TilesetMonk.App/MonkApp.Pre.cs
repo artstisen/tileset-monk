@@ -42,13 +42,28 @@ internal sealed partial class MonkApp
             return;
         }
 
-        // Each tab closes the other's editors; the view keeps showing about the same part of the picture (a cell is 3 samples wide
-        // and 2.5 screen cells high in the preview).
-        var tiles = _session.Tiles;
+        // Each tab closes the other's editors.
         _colorEditor = null;
         if (tab == PanelTab.Pre)
         {
             _editingTile = null;
+        }
+
+        ShowTab(tab);
+        Say(tab == PanelTab.Pre
+            ? _session.SourceImage is null
+                ? "Pre: open a picture first."
+                : "Pre: change the tones, or click the view to change a color; then Process. Ctrl+drag scrolls."
+            : "Tiles.");
+    }
+
+    // Shows a tab, with the view on about the same part of the picture (a cell is 3 samples wide and 2.5 screen cells high in the
+    // preview).
+    private void ShowTab(PanelTab tab)
+    {
+        var tiles = _session.Tiles;
+        if (tab == PanelTab.Pre)
+        {
             _viewX *= tiles.Width;
             _viewY = _viewY * tiles.Height / 2;
         }
@@ -60,11 +75,6 @@ internal sealed partial class MonkApp
 
         _tab = tab;
         ClampView();
-        Say(tab == PanelTab.Pre
-            ? _session.SourceImage is null
-                ? "Pre: open a picture first."
-                : "Pre: change the tones, or click the view to change a color; then Process. Ctrl+drag scrolls."
-            : "Tiles.");
     }
 
     // The preview's size on the screen, in cells, or null when there is none.
@@ -298,6 +308,7 @@ internal sealed partial class MonkApp
         switch (args[0].ToLowerInvariant())
         {
             case "reset":
+                ClosePictureColorEditor();
                 _session.Preprocessing = default;
                 Say("Preprocessing reset: nothing is changed. Process converts again.");
                 return;

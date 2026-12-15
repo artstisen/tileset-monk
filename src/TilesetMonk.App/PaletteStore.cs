@@ -68,7 +68,9 @@ public static class PaletteStore
             File.Delete(FileFor(folder, number));
         }
 
-        if (library.PictureSelected || (saved is not null && SavedSelected(saved) == SavedSelected(library)))
+        // The selection is written when it moves among the saved palettes, also from the picture palette to the one after it
+        // (whose position among the saved ones can equal the earlier one's).
+        if (library.PictureSelected || (saved is not null && !saved.PictureSelected && SavedSelected(saved) == SavedSelected(library)))
         {
             return;
         }

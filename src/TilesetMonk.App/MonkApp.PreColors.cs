@@ -162,6 +162,9 @@ internal sealed partial class MonkApp
     // pre change <#from> <#to> [range] | pre change delete <n>
     private void ChangeCommand(string[] args)
     {
+        // The list changes under an open picture color editor, whose index would then point at another change.
+        ClosePictureColorEditor();
+
         var shifts = _session.Preprocessing.Shifts;
         if (Arg(args, 1, "pre change <#from> <#to> [range], or pre change delete <n>").Equals("delete", StringComparison.OrdinalIgnoreCase))
         {
@@ -188,6 +191,14 @@ internal sealed partial class MonkApp
         _session.Preprocessing = _session.Preprocessing with { Shifts = shifts.Add(new ColorShift(from, to, range)) };
         _selectedShift = shifts.Length;
         Say($"{ColorMath.ToHex(from)} becomes {ColorMath.ToHex(to)} before the other steps. Process converts with it.");
+    }
+
+    private void ClosePictureColorEditor()
+    {
+        if (_colorEditor is { Target: ColorEditorTarget.PictureColor })
+        {
+            _colorEditor = null;
+        }
     }
 
     private static uint HexArgument(string text) =>

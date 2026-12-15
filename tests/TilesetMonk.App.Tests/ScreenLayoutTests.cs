@@ -281,4 +281,13 @@ public sealed class ScreenLayoutTests
         Assert.Equal(1, _layout.ShiftRangeButtonAt(_layout.PrePlusColumn, _layout.ShiftRangeRow));
         Assert.Equal(_layout.ShiftRow(Preprocessing.MaxShifts) + 1, _layout.PreHintsTop);
     }
+
+    [Fact]
+    public void IsBrushMode_ModeWordOnBrushRow_IsTrue()
+    {
+        Assert.True(_layout.IsBrushMode(_layout.PanelLeft + 10, _layout.BrushRow));
+        Assert.True(_layout.IsBrushMode(_layout.PanelLeft + 15, _layout.BrushRow));
+        Assert.False(_layout.IsBrushMode(_layout.PanelLeft + 16, _layout.BrushRow));
+        Assert.False(_layout.IsBrushMode(_layout.PanelLeft + 10, _layout.BrushRow + 1));
+    }
 }

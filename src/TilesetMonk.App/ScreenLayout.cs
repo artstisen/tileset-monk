@@ -218,6 +218,9 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int BrushRow => PaletteSetRow + 2;
 
+    /// <summary>The brush mode's word on the brush row (6 wide): a click goes to the next mode.</summary>
+    public bool IsBrushMode(int column, int row) => row == BrushRow && column >= PanelLeft + 10 && column < PanelLeft + 16;
+
     public int AdjustHeadingRow => BrushRow + 3;
 
     /// <summary>The row with Sat, Hue and Light, which choose what the buttons below change.</summary>

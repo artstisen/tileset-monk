@@ -19,6 +19,8 @@ public sealed class Session
     // The size of the source picture, from the last conversion; unknown for a project until it is converted again.
     private (int Width, int Height)? _sourceSize;
 
+    private const int DefaultPaletteSize = 32;
+
     // The source picture as last read, so the preview of the preprocessing does not read the file again for every change.
     private (string Path, RgbImage Picture)? _picture;
     private (RgbImage Picture, int Columns, int? Rows, int TileWidth, int TileHeight)? _sourceKey;
@@ -87,7 +89,7 @@ public sealed class Session
     /// <summary>The conversion rows, or null to follow the picture's proportions.</summary>
     public int? Rows { get; set; }
 
-    public int PaletteSize { get; set; } = 32;
+    public int PaletteSize { get; set; } = DefaultPaletteSize;
 
     /// <summary>
     /// Tone and sharpening changes made to the picture's samples before the tiles are fitted; used by every conversion and saved
@@ -149,7 +151,7 @@ public sealed class Session
     /// </summary>
     public void Checkpoint(bool markDirty = true)
     {
-        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, Files()));
+        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, Files(), markDirty));
         if (_undo.Count > MaxUndo)
         {
             _undo.RemoveAt(0);
@@ -172,7 +174,8 @@ public sealed class Session
     /// </summary>
     public bool Paint(int column, int row, bool checkpoint)
     {
-        if (column < 0 || row < 0 || column >= Document.Columns || row >= Document.Rows)
+        // An erasing brush paints nothing: the app erases with it (Erase).
+        if (Brush.Mode == BrushMode.Erase || column < 0 || row < 0 || column >= Document.Columns || row >= Document.Rows)
         {
             return false;
         }
@@ -353,6 +356,16 @@ public sealed class Session
 
         var tiles = Document.Tileset;
         var blank = Enumerable.Range(0, tiles.Count).FirstOrDefault(i => OriginOf(i) == _eraserOrigin && tiles[i].Mask.SetCount == 0, -1);
+        if (blank < 0)
+        {
+            // A project file keeps no owners: its blank tile from an earlier session is unclaimed, and is used again.
+            blank = Enumerable.Range(0, tiles.Count).FirstOrDefault(i => OriginOf(i) is null && tiles[i] is { Name: "blank", Mask.SetCount: 0 }, -1);
+            if (blank >= 0)
+            {
+                Claim(blank, _eraserOrigin);
+            }
+        }
+
         var cell = Document[column, row];
         if (blank >= 0 && cell == new TileCell(blank, color, color))
         {
@@ -568,6 +581,12 @@ public sealed class Session
             SampledPalette = conversion.SampledPalette;
             Preprocessing = conversion.Preprocessing;
         }
+        else
+        {
+            // A drawing saved without a picture: the settings of an earlier document do not belong to it.
+            (Columns, Rows, PaletteSize, KeepPalette, SampledPalette) = (Document.Columns, null, DefaultPaletteSize, false, false);
+            Preprocessing = default;
+        }
 
         IsDirty = false;
     }
@@ -680,6 +699,12 @@ public sealed class Session
     /// <returns>The tileset made.</returns>
     public Tileset GenerateTileset(int count, int variety)
     {
+        if (Tiles.Width * Tiles.Height > TileGenerator.MaxPixels)
+        {
+            throw new InvalidOperationException(
+                $"Tiles of {Tiles.Width} x {Tiles.Height} pixels are too large to generate; at most {TileGenerator.MaxPixels} pixels a tile.");
+        }
+
         var samples = PreviewSamples() ?? throw new InvalidOperationException("There is no picture to make tiles for; use 'open <picture>' first.");
         var palette = Options().Palette ?? PaletteFitter.Fit(samples.Pixels, Math.Min(PaletteSize, MaxColors));
         var tileset = TileGenerator.Generate(samples, Tiles.Width, Tiles.Height, palette, count, variety);
@@ -710,13 +735,14 @@ public sealed class Session
     {
         ArgumentNullException.ThrowIfNull(tile);
         var old = Tiles[index];
+        var copy = DocumentTileOf(old, Library.CurrentId);
         if (checkpoint)
         {
-            Checkpoint();
+            // A tile the drawing does not use changes the tileset only, which leaves the document as saved.
+            Checkpoint(markDirty: copy >= 0);
         }
 
         Library = Library.ReplaceCurrent(Tiles.Replace(index, tile));
-        var copy = DocumentTileOf(old, Library.CurrentId);
         if (copy >= 0)
         {
             Document.Tileset = Document.Tileset.Replace(copy, tile);
@@ -1116,6 +1142,13 @@ public sealed class Session
     {
         var palettes = Palettes.RemoveCurrent();
         Checkpoint(markDirty: false);
+        if (Palettes.PictureSelected)
+        {
+            // Without a picture palette there is nothing to keep: the next conversion fits a palette.
+            KeepPalette = false;
+            SampledPalette = false;
+        }
+
         Palettes = palettes;
         ClampBrush();
         AppearanceChanged?.Invoke();
@@ -1153,10 +1186,19 @@ public sealed class Session
             return;
         }
 
-        var explicitRows = Rows is not null;
+        var (columnsBefore, rowsBefore) = (Columns, Rows);
         Columns = columns;
-        Rows = explicitRows ? rows : null;
-        Reconvert();
+        Rows = rowsBefore is not null ? rows : null;
+        try
+        {
+            Reconvert();
+        }
+        catch
+        {
+            // The picture could not be converted (moved or deleted): the grid settings go back with the drawing they belong to.
+            (Columns, Rows) = (columnsBefore, rowsBefore);
+            throw;
+        }
     }
 
     /// <summary>
@@ -1293,26 +1335,55 @@ public sealed class Session
             return false;
         }
 
-        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files()));
         var snapshot = from[^1];
+        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty));
         (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, _sourceSize) = snapshot.Files;
         Document = snapshot.Document;
-        Library = snapshot.Library.Select(Library.Selected);
+
+        // The set shown stays shown when both libraries hold it; when the step added or deleted a set, the selection of the
+        // snapshot comes back (so undoing a delete shows the set deleted).
+        Library = snapshot.Library.Ids.Contains(Library.CurrentId) && Library.Ids.Contains(snapshot.Library.CurrentId)
+            ? snapshot.Library.Select(IndexOf(snapshot.Library.Ids, Library.CurrentId))
+            : snapshot.Library;
+        Palettes = snapshot.Palettes.Ids.Contains(Palettes.CurrentId) && Palettes.Ids.Contains(snapshot.Palettes.CurrentId)
+            ? snapshot.Palettes.Select(IndexOf(snapshot.Palettes.Ids, Palettes.CurrentId))
+            : snapshot.Palettes;
         _origins = snapshot.Origins;
-        Palettes = snapshot.Palettes.Select(Palettes.Selected);
         _colorOrigins = snapshot.ColorOrigins;
         from.RemoveAt(from.Count - 1);
-        IsDirty = true;
+        if (snapshot.MarkDirty)
+        {
+            IsDirty = true;
+        }
         ClampBrush();
         AppearanceChanged?.Invoke();
         return true;
+    }
+
+    private static int IndexOf(IReadOnlyList<Guid> ids, Guid id)
+    {
+        for (var i = 0; i < ids.Count; i++)
+        {
+            if (ids[i] == id)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, _sourceSize);
 
     // The document, the tilesets, the palettes and the owners of the document's tiles and colors as they were before a change.
     private sealed record Snapshot(
-        TileDocument Document, TilesetLibrary Library, Guid?[] Origins, PaletteLibrary Palettes, ColorOrigin?[] ColorOrigins, FileState Files);
+        TileDocument Document,
+        TilesetLibrary Library,
+        Guid?[] Origins,
+        PaletteLibrary Palettes,
+        ColorOrigin?[] ColorOrigins,
+        FileState Files,
+        bool MarkDirty);
 
     // The file and the conversion settings that go with a document, so undo after opening another file gives the earlier file
     // back (a save then writes the file shown). The preprocessing is the user's setting and stays.

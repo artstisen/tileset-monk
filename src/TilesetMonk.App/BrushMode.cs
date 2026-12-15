@@ -11,4 +11,7 @@ public enum BrushMode
 
     /// <summary>Only the colors; the cell keeps its tile.</summary>
     Colors,
+
+    /// <summary>Painting erases (as Alt+left drag does), for desktops that move windows with Alt+drag.</summary>
+    Erase,
 }

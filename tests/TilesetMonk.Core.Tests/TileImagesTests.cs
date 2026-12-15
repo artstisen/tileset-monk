@@ -36,4 +36,22 @@ public sealed class TileImagesTests
 
         Assert.Throws<InvalidDataException>(() => TileImages.ReadMask(stream));
     }
+
+    [Fact]
+    public void ReadFolder_UpperCaseExtension_FindsTheTiles()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-tiles-").FullName;
+        try
+        {
+            File.Copy(TestData.File("tile-example1.png"), Path.Combine(folder, "TILE1.PNG"));
+
+            var tileset = TileImages.ReadFolder(folder);
+
+            Assert.Equal(1, tileset.Count);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

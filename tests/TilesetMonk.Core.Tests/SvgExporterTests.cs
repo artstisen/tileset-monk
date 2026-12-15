@@ -86,4 +86,22 @@ public sealed class SvgExporterTests
         Assert.Contains("""<g stroke="#101010">""", svg, StringComparison.Ordinal);
         Assert.Contains("""fill="none" stroke-width="0.15"/>""", svg, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Save_AnySystem_UsesLineFeedsOnly()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-svg-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "lines.svg");
+
+            SvgExporter.Save(TestData.SampleDocument(), path);
+
+            Assert.DoesNotContain('\r', File.ReadAllText(path));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

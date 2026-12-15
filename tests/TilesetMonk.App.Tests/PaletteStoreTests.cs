@@ -52,4 +52,16 @@ public sealed class PaletteStoreTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => PaletteStore.Read(path));
     }
+
+    [Fact]
+    public void Save_FromPictureToTheCopyAfterIt_WritesTheSelection()
+    {
+        var picture = new PaletteLibrary([_a, _b]).WithPicture(new Palette([0x777777]));
+        PaletteStore.Save(_root, picture, saved: null);
+
+        var copied = picture.Add(picture.Current);
+        PaletteStore.Save(_root, copied, picture);
+
+        Assert.Equal(2, PaletteStore.Load(_root)!.Selected);
+    }
 }

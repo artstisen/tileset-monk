@@ -52,7 +52,7 @@ public static class ProjectFile
             document.Columns,
             document.Rows,
             rows,
-            project.SourceImage is null ? null : Path.GetRelativePath(folder, project.SourceImage).Replace('\\', '/'),
+            project.SourceImage is null ? null : PortablePath(Path.GetRelativePath(folder, project.SourceImage)),
             project.Conversion is not { } c
                 ? null
                 : new ConversionDto(
@@ -202,6 +202,9 @@ public static class ProjectFile
             .ToList();
         return Guard(() => new Tileset(tiles));
     }
+
+    // Forward slashes work on every system; on Linux a backslash is part of a file name and stays.
+    private static string PortablePath(string path) => OperatingSystem.IsWindows() ? path.Replace('\\', '/') : path;
 
     // The items of a list read from a file, which must all be there (a null item makes the file invalid).
     private static List<T> Required<T>(List<T?> items, string message)

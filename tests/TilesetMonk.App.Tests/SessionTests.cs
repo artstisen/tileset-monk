@@ -1274,4 +1274,163 @@ public sealed class SessionTests
         Assert.True(session.Document.Outline.Visible);
         Assert.Equal(0.3, session.Document.Outline.Width);
     }
+
+    [Fact]
+    public void Resample_PictureGone_KeepsTheGridSettings()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+            var session = new Session { Columns = 2 };
+            session.OpenPicture(picture);
+            File.Delete(picture);
+
+            Assert.ThrowsAny<IOException>(() => session.Resample(4));
+
+            Assert.Equal(2, session.Columns);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Undo_TilesetCopy_LeavesTheDocumentAsSaved()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "saved.tmonk");
+            new Session().SaveProject(path);
+            var session = new Session();
+            session.OpenProject(path);
+            session.CopyTileset();
+
+            session.Undo();
+
+            Assert.False(session.IsDirty);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Undo_TilesetDeleted_ShowsTheDeletedTilesetAgain()
+    {
+        var session = new Session();
+        session.CopyTileset();
+        session.CopyTileset();
+        var deleted = session.Library.CurrentId;
+        session.DeleteTileset();
+
+        session.Undo();
+
+        Assert.Equal(deleted, session.Library.CurrentId);
+    }
+
+    [Fact]
+    public void Erase_ProjectOpenedAgain_UsesTheSavedBlankTile()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "erased.tmonk");
+            var first = new Session();
+            first.Erase(0, 0, 0, checkpoint: true);
+            first.SaveProject(path);
+            var session = new Session();
+            session.OpenProject(path);
+            var tiles = session.Document.Tileset.Count;
+
+            session.Erase(1, 0, 0, checkpoint: true);
+
+            Assert.Equal(tiles, session.Document.Tileset.Count);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void SetTile_TileNotInDrawing_LeavesTheDocumentAsSaved()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "saved.tmonk");
+            new Session().SaveProject(path);
+            var session = new Session();
+            session.OpenProject(path);
+            var index = session.AddTile("new");
+            var tile = session.Tiles[index];
+
+            session.SetTile(index, tile with { Mask = tile.Mask.With(0, 0, true) });
+
+            Assert.False(session.IsDirty);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DeletePalette_PicturePalette_KeepsNoPaletteAnyMore()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "colors.png");
+            ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
+            var session = new Session();
+            session.UsePaletteFrom(picture);
+
+            session.DeletePalette();
+
+            Assert.False(session.KeepPalette);
+            Assert.False(session.SampledPalette);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void OpenProject_WithoutConversion_TakesTheGridOfItsDrawing()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "drawing.tmonk");
+            ProjectFile.Save(new TileProject(new TileDocument(new Session().Tiles, new Palette([0x000000]), 12, 7)), path);
+            var session = new Session { Columns = 99, PaletteSize = 5, Preprocessing = new Preprocessing(Dark: 20) };
+
+            session.OpenProject(path);
+
+            Assert.Equal(12, session.Columns);
+            Assert.Equal(32, session.PaletteSize);
+            Assert.True(session.Preprocessing.IsNone);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Paint_EraseBrush_PaintsNothing()
+    {
+        var session = new Session();
+        session.Brush = session.Brush with { Mode = BrushMode.Erase };
+
+        Assert.False(session.Paint(0, 0, checkpoint: true));
+        Assert.False(session.Undo());
+    }
 }

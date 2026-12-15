@@ -119,7 +119,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     {
         bool? yes = input switch
         {
-            KeyEvent { Key: Key.Y or Key.Enter } => true,
+            KeyEvent { Key: Key.Y or Key.Enter } answer when (answer.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Alt)) == 0 => true,
             KeyEvent { Key: Key.N or Key.Escape } => false,
             MouseEvent { Action: MouseAction.Press } => false,
             _ => null,
@@ -362,6 +362,28 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return true;
         }
 
+        // A color code waits only while its editor is open.
+        if (_hexInput && _colorEditor is null)
+        {
+            _hexInput = false;
+            _commandLine.Clear();
+        }
+
+        // The help is on top: Esc closes it and PageUp/PageDown scroll it, before any editor below gets the key.
+        if (_showHelp && key.Key is Key.Escape or Key.PageUp or Key.PageDown)
+        {
+            if (key.Key == Key.Escape)
+            {
+                _showHelp = false;
+            }
+            else
+            {
+                _helpTop += (key.Key == Key.PageDown ? 1 : -1) * Math.Max(1, Layout.HelpRows - 2);
+            }
+
+            return true;
+        }
+
         if (_hexInput && _colorEditor is { } hexEditor && HandleHexKey(hexEditor, key.Key))
         {
             return true;
@@ -385,9 +407,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                     return Execute(line);
                 }
             case Key.Escape:
-                if (_showHelp)
+                if (_commandLine.Text.Length > 0)
                 {
-                    _showHelp = false;
+                    _commandLine.Clear();
                 }
                 else if (_editingTile is not null)
                 {
@@ -475,8 +497,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 }
 
                 break;
-            case MouseAction.Press:
+            case MouseAction.Press when _showHelp:
+                // A click closes the help and does nothing else, so it cannot paint or press a button unseen.
                 _showHelp = false;
+                break;
+            case MouseAction.Press:
                 if (inView)
                 {
                     PressInView(mouse, layout, docX, docY);
@@ -761,8 +786,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 _stroke = Stroke.Pan;
                 _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
                 break;
-            case MouseButton.Left when (mouse.Modifiers & KeyModifiers.Alt) != 0:
-                // Alt+left erases: a blank tile in the canvas color, taken once for the whole stroke.
+            case MouseButton.Left when (mouse.Modifiers & KeyModifiers.Alt) != 0 || _session.Brush.Mode == BrushMode.Erase:
+                // Alt+left (or the brush in erase mode, for desktops that keep Alt+drag to move windows) erases: a blank tile in the
+                // canvas color, taken once for the whole stroke.
                 _stroke = Stroke.Erase;
                 _strokeChanged = false;
                 _eraseColor = _session.EraseColor();
@@ -813,6 +839,18 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void PressInPanel(MouseEvent mouse, ScreenLayout layout)
     {
+        // Rows of a long panel can run below it, behind the message and command lines: only clicks in the panel count.
+        if (!layout.Panel.Contains(mouse.Column, mouse.Row))
+        {
+            return;
+        }
+
+        if (layout.IsBrushMode(mouse.Column, mouse.Row))
+        {
+            Execute($"brush {NextBrushMode(_session.Brush.Mode)}");
+            return;
+        }
+
         if (layout.TabAt(mouse.Column, mouse.Row) is { } tab)
         {
             Execute(tab == PanelTab.Pre ? "tab pre" : "tab tiles");
@@ -833,6 +871,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         if (layout.AdjustButtonAt(mouse.Column, mouse.Row) is { } direction)
         {
+            // The editor's old color would no longer match the palette it changes.
+            if (_colorEditor is { Target: ColorEditorTarget.PaletteColor })
+            {
+                _colorEditor = null;
+            }
+
             _adjuster.Step(_session, direction);
             Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe(_adjuster.Kind)}; Reset goes back to the original.");
             return;
@@ -959,6 +1003,14 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void DragTo(MouseEvent mouse, ScreenLayout layout, int docX, int docY)
     {
+        // A paint or erase stroke stops at the edge of the view: cells beyond it are not seen.
+        if (_stroke is Stroke.Paint or Stroke.Erase)
+        {
+            var view = layout.View;
+            docX = Math.Clamp(docX, _viewX, _viewX + view.Width - 1);
+            docY = Math.Clamp(docY, _viewY, _viewY + view.Height - 1);
+        }
+
         switch (_stroke)
         {
             case Stroke.Paint when mouse.Button == MouseButton.Left:

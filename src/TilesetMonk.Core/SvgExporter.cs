@@ -17,7 +17,9 @@ public static class SvgExporter
     {
         SafeFile.Write(path, stream =>
         {
+            // Line feeds on every system, so the same drawing gives the same file on Windows and Linux.
             using var writer = new StreamWriter(stream, leaveOpen: true);
+            writer.NewLine = "\n";
             Write(document, writer, options);
         });
     }

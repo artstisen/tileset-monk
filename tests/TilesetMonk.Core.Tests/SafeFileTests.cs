@@ -1,3 +1,5 @@
+using System.Runtime.Versioning;
+
 namespace TilesetMonk.Tests;
 
 public sealed class SafeFileTests : IDisposable
@@ -42,5 +44,43 @@ public sealed class SafeFileTests : IDisposable
 
         Assert.Equal("keep me", File.ReadAllText(path));
         Assert.Equal([path], Directory.GetFiles(_folder));
+    }
+
+    // The test is skipped on Windows; the attribute tells the analyzer the Unix calls below run elsewhere only.
+    [Fact]
+    [UnsupportedOSPlatform("windows")]
+    public void Write_UnixFileMode_KeepsIt()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Unix file modes exist on Linux and macOS only.");
+        }
+
+        var path = Path.Combine(_folder, "private.txt");
+        File.WriteAllText(path, "old");
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+
+        SafeFile.Write(path, stream => stream.Write("new"u8));
+
+        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(path));
+    }
+
+    [Fact]
+    public void Write_SymbolicLink_WritesTheFileItPointsTo()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Making symbolic links on Windows needs extra rights.");
+        }
+
+        var real = Path.Combine(_folder, "real.txt");
+        var link = Path.Combine(_folder, "link.txt");
+        File.WriteAllText(real, "old");
+        File.CreateSymbolicLink(link, real);
+
+        SafeFile.Write(link, stream => stream.Write("new"u8));
+
+        Assert.Equal("new", File.ReadAllText(real));
+        Assert.NotNull(new FileInfo(link).LinkTarget);
     }
 }

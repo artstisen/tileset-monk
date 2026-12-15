@@ -59,6 +59,8 @@ public static class TileImages
     {
         ArgumentException.ThrowIfNullOrEmpty(folder);
         ArgumentException.ThrowIfNullOrEmpty(searchPattern);
-        return ReadTileset(Directory.GetFiles(folder, searchPattern).Order(StringComparer.Ordinal));
+        // Case-insensitive on every system, so *.png also finds TILE1.PNG on Linux.
+        var files = Directory.GetFiles(folder, searchPattern, new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive });
+        return ReadTileset(files.Order(StringComparer.Ordinal));
     }
 }

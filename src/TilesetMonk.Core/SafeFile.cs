@@ -13,7 +13,7 @@ public static class SafeFile
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(write);
-        var target = Path.GetFullPath(path);
+        var target = RealPath(Path.GetFullPath(path));
         var folder = Path.GetDirectoryName(target) ?? throw new ArgumentException($"'{path}' is not a file path.", nameof(path));
 
         // The temporary file is in the same folder, so the move is a rename on the same volume and happens in one step.
@@ -27,6 +27,7 @@ public static class SafeFile
                 stream.Flush(flushToDisk: true);
             }
 
+            KeepUnixMode(target, temporary);
             File.Move(temporary, target, overwrite: true);
             moved = true;
         }
@@ -36,6 +37,22 @@ public static class SafeFile
             {
                 DeleteQuietly(temporary);
             }
+        }
+    }
+
+    // A symbolic link is followed, so the file it points to is written and the link stays.
+    private static string RealPath(string path)
+    {
+        var info = new FileInfo(path);
+        return info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } real ? real.FullName : path;
+    }
+
+    // On Linux and macOS the new file gets the permissions of the file it replaces (a file kept private stays private).
+    private static void KeepUnixMode(string target, string temporary)
+    {
+        if (!OperatingSystem.IsWindows() && File.Exists(target))
+        {
+            File.SetUnixFileMode(temporary, File.GetUnixFileMode(target));
         }
     }
 

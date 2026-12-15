@@ -11,7 +11,8 @@ internal sealed partial class MonkApp
         "  convert, render             convert the picture again, with the tileset shown (also Render under the",
         "                              tiles, which asks y/n first when unsaved changes would be lost)",
         "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing); or Grid in the panel:",
-        "                              - and + choose a size (Shift: half or double), Resample asks y/n",
+        "                              - and + choose a size (Shift: half or double); Resample asks y/n when",
+        "                              unsaved changes would be lost",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
         "  colors from <file>          take the palette of another picture or project as the picture palette, and",
         "                              keep it; tiles stay, cells of that palette get the nearest new colors",
@@ -63,13 +64,14 @@ internal sealed partial class MonkApp
         "  tile <n>, fg <n>, bg <n>    choose the brush (or click the panel: left fg, right bg)",
         "  swap                        swap the brush's fg and bg colors (also / by the palette)",
         "  random on|off               paint random tiles (not empty ones) to fill an area; also Random in the panel",
-        "  brush all|tile|colors       what painting changes",
+        "  brush all|tile|colors|erase   what painting changes; erase makes cells blank, as Alt+left drag does",
+        "                              (also click the mode by Brush in the panel)",
         "  color <n> [#rrggbb]         change a palette color; without a color, open the color editor",
         "                              (also Ctrl+click a color in the panel)",
         "  empty <color> [<old color>] give every empty cell (no tile shape shown) a color: a palette number",
         "                              or #rrggbb; with an old color, only the empty cells in that color",
         "  canvas [color]              the canvas color: the empty cells in the color most of them show; a",
-        "                              palette number or #rrggbb, or none to open the color editor (also",
+        "                              palette number or #rrggbb; without one, open the color editor (also",
         "                              the color button under Canvas in the panel)",
         "  outline on|off              a line inside the edge of every tile's shape",
         "  outline color [#rrggbb]     the color of the outline; without a color, open the color editor",
@@ -254,14 +256,18 @@ internal sealed partial class MonkApp
             case "brush":
                 session.Brush = session.Brush with
                 {
-                    Mode = Arg(args, 0, "brush all|tile|colors").ToLowerInvariant() switch
+                    Mode = Arg(args, 0, "brush all|tile|colors|erase").ToLowerInvariant() switch
                     {
                         "all" => BrushMode.All,
                         "tile" => BrushMode.Tile,
                         "colors" or "color" => BrushMode.Colors,
-                        var other => throw new FormatException($"Unknown brush mode '{other}'; use all, tile or colors."),
+                        "erase" => BrushMode.Erase,
+                        var other => throw new FormatException($"Unknown brush mode '{other}'; use all, tile, colors or erase."),
                     },
                 };
+                Say(session.Brush.Mode == BrushMode.Erase
+                    ? "Brush erase: painting makes cells blank in the canvas color."
+                    : $"Brush {session.Brush.Mode.ToString().ToLowerInvariant()}.");
                 break;
             case "color":
                 var colorIndex = Number(Arg(args, 0, "color <n> [#rrggbb]"), 0, session.Colors.Count - 1);
@@ -416,6 +422,14 @@ internal sealed partial class MonkApp
 
     // The tile editor shows a tile of the tileset in the panel, so it closes when another tileset is shown.
     private void EndTileEditing() => _editingTile = null;
+
+    private static string NextBrushMode(BrushMode mode) => mode switch
+    {
+        BrushMode.All => "tile",
+        BrushMode.Tile => "colors",
+        BrushMode.Colors => "erase",
+        _ => "all",
+    };
 
     // The tile editor takes the view, so a color editor open over it closes (it would take clicks and keys unseen).
     private void EditTile(int tile)
@@ -582,15 +596,9 @@ internal sealed partial class MonkApp
 
     private void DocumentReplaced()
     {
-        if (_gridColumns == _session.Document.Columns)
-        {
-            _gridColumns = null;
-        }
-
-        if (_colorEditor is { Target: ColorEditorTarget.PaletteColor } editor && editor.Index >= _session.Colors.Count)
-        {
-            _colorEditor = null;
-        }
+        // A size chosen with - and + and the colors in an open editor belonged to the document before.
+        _gridColumns = null;
+        _colorEditor = null;
 
         if (_editingTile >= _session.Tiles.Count)
         {

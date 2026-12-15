@@ -157,4 +157,14 @@ public sealed class ProjectFileTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => ProjectFile.LoadTileset(path));
     }
+
+    [Fact]
+    public void Save_AnySystem_UsesLineFeedsOnly()
+    {
+        var path = Path.Combine(_folder, "lines.tmonk");
+
+        ProjectFile.Save(new TileProject(TestData.SampleDocument()), path);
+
+        Assert.DoesNotContain('\r', File.ReadAllText(path));
+    }
 }

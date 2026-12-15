@@ -41,7 +41,7 @@ internal sealed partial class MonkApp
         // shows that tab.
         if (_tab == PanelTab.Pre && (_editingTile is not null || _colorEditor is { Target: not ColorEditorTarget.PictureColor }))
         {
-            _tab = PanelTab.Tiles;
+            ShowTab(PanelTab.Tiles);
         }
 
         if (_tab == PanelTab.Tiles && _colorEditor is { Target: ColorEditorTarget.PictureColor })

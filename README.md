@@ -34,7 +34,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `palette add`, `palette delete` | Add a copy of the palette shown (also + under the palette), to change its colors and keep the original; or delete the palette shown |
 | `grid <columns> [rows\|auto]`, `colors <n>` | Grid size and palette size; the picture is converted again. In the panel, Grid: - and + choose a size (Shift+click halves or doubles), and Resample converts again (a drawing without a picture is scaled instead). When there are unsaved changes, which converting again would lose, Resample asks y/n first |
 | `edit [n]`, `newtile [name]` | Edit a tile's pixels (or right-click a tile in the panel) |
-| `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors` | Choose the brush |
+| `tile <n>`, `fg <n>`, `bg <n>`, `brush all\|tile\|colors\|erase` | Choose the brush; in erase mode painting makes cells blank, as Alt+left drag does (for desktops that move windows with Alt+drag). A click on the mode by Brush goes to the next mode |
 | `swap` | Swap the brush's foreground and background colors; also the `/` button by the palette |
 | `random on\|off` | Paint a random tile in each cell, never an empty one, to fill an area; also the Random button under the tiles |
 | `color <n> [#rrggbb]` | Change a color of the palette shown, in the cells painted with it; without a color, or with Ctrl+click on a color in the panel, open the color editor |
@@ -88,7 +88,7 @@ and click a variation (or use the arrow keys and PageUp/PageDown) to go there; t
 choose. Hex, next to New, takes a color code typed on the command line (`#rrggbb`; Enter takes it, Esc stops typing and keeps the editor open). Enter or a click on New uses the color, Esc cancels. The color button by Outline (or `outline color` without a color) opens
 the editor for the outline color, and using a color there switches the outline on.
 
-Mouse: left paints, Alt+left erases (a blank tile in the canvas color), right picks a cell's tile and colors, middle drag, Ctrl+left drag or the wheel scrolls. In the panel, left-click a tile to
+Mouse: left paints, Alt+left (or the brush in erase mode) erases (a blank tile in the canvas color), right picks a cell's tile and colors, middle drag, Ctrl+left drag or the wheel scrolls. In the panel, left-click a tile to
 paint with it and right-click it to edit it; left-click a color for the foreground, right-click for the background.
 
 ## How a picture becomes tiles
