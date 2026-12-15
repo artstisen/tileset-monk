@@ -1,7 +1,8 @@
-"""Draws the icon of Tileset Monk: a bald monk with closed eyes and hands together, in pixels, in a teal robe with a yellow
-collar and belt, on a dark terminal square. The colors and the square are the same as in Beeline's icon (Windows
-Terminal "Campbell" colors), with a warm skin for the face. The monk is drawn on a grid of 32 pixels (and a simpler one
-of 16 for the smallest sizes), without smoothing, and made bigger without smoothing, so the pixels stay sharp.
+"""Draws the icon of Tileset Monk: a monk with a bare crown, a band of dark curly hair, closed eyes and a full brown beard, his
+hood on his shoulders, in pixels, on a dark square. The browns of the habit, the hair and the beard and the warm skin come from
+a painting of a monk; the dark square and its lighter edge are those of the earlier icon. The monk is drawn on a grid of 32
+pixels (and a simpler one of 16 for the smallest sizes), without smoothing, and made bigger without smoothing, so the pixels
+stay sharp.
 
     python tools/icon.py [directory]
 
@@ -22,72 +23,77 @@ if OUT:
 BG = (16, 20, 24, 255)
 BG_EDGE = (52, 62, 70, 255)
 COLORS = {
-    'c': (97, 214, 214, 255),    # teal: the robe
-    'C': (160, 236, 236, 255),   # light teal: light on the robe
-    'd': (40, 150, 160, 255),    # dark teal: the edge and folds of the robe
-    'y': (249, 241, 165, 255),   # yellow: the collar
-    'Y': (214, 196, 96, 255),    # dark yellow: the belt
-    'h': (62, 76, 86, 255),      # slate: the closed eyes
-    'H': (98, 116, 128, 255),    # light slate: the beads at the collar
-    's': (236, 190, 146, 255),   # skin
-    'l': (250, 220, 186, 255),   # light skin: light on the head
-    'S': (190, 128, 92, 255),    # skin shade: the edge of the head, the mouth, the hands
+    '.': BG,                     # the square
+    '+': BG_EDGE,                # the edge of the square
+    'D': (43, 26, 9, 255),       # habit, deepest fold
+    'd': (70, 44, 18, 255),      # habit, dark edge
+    'c': (103, 73, 36, 255),     # habit
+    'C': (134, 96, 47, 255),     # habit, light
+    'L': (163, 124, 71, 255),    # habit, highlight
+    'h': (46, 31, 14, 255),      # hair, dark
+    'H': (78, 53, 25, 255),      # hair, light curls
+    'e': (58, 32, 12, 255),      # beard, dark
+    'b': (92, 52, 24, 255),      # beard
+    'B': (127, 76, 34, 255),     # beard, reddish light
+    'S': (145, 96, 50, 255),     # skin, shade
+    's': (193, 141, 74, 255),    # skin
+    'l': (219, 164, 106, 255),   # skin, light
 }
 
-# The monk on 32 pixels, the left half: each row is mirrored to the right
+# The monk on 32 pixels, square and edge included (a space is outside the square), drawn as it is: not mirrored
 MONK_32 = [
-    "................",
-    "................",
-    "................",
-    "............SSSS",
-    "..........SSssss",
-    ".........Sssllll",
-    ".........Ssslsss",
-    "........SSssssss",
-    "........Sssshhss",
-    "........SSssssss",
-    ".........SsssssS",
-    "..........SSssss",
-    "............SSSS",
-    "...........dyyyy",
-    ".........ddcHyyy",
-    "........dcccCHyy",
-    ".......dcccccCHs",
-    "......dcccCccdss",
-    "......dccCcccdss",
-    ".....dccCccccdss",
-    ".....dcCcccccdss",
-    ".....dcCccccccdS",
-    "......dcccccccdd",
-    "......dYYYYYYYYY",
-    "......dcccccccYy",
-    "......dccccccccY",
-    "......dcccccccdc",
-    "......dccccccdcc",
-    ".......dccccdccc",
-    ".......dddddddd.",
-    "................",
-    "................",
+    "   ++++++++++++++++++++++++++   ",
+    "  +..........................+  ",
+    " +...........slllss...........+ ",
+    "+.......HH.sllllllsss..........+",
+    "+........hslSsSslssSssh........+",
+    "+.......hHhHhhHhhhHhhhHh.......+",
+    "+......hHhhHhhhhhhhhHhhHh......+",
+    "+......hhhSlllllllllSShhhH.....+",
+    "+....HhHhSHhHllllllHhhhhHhH.H..+",
+    "+....hhhhSssssssssssssShhhHh...+",
+    "+.....hHhSsDDssssssDDsShHhh....+",
+    "+...hH.hhSssssslssssssShh......+",
+    "+...h..hhSsssssSSsslsSShh......+",
+    "+.......hbBlsssssssssBbh.......+",
+    "+.......eBBBssSSSSssBBbe.......+",
+    "+.......ebeBBssssssBBbbe.......+",
+    "+........eBeBbBssBbBbbe........+",
+    "+.....dd.ebbbBbbBBBbbBe.dd.....+",
+    "+...ddCc.ebBbbBbbBebbbe.cCdd...+",
+    "+..dcCLcd.eebBbbBebbbe.ecLCcd..+",
+    "+.dcCLCcd.ebbbbBBbbbbe.dcCLCcd.+",
+    "+.dcLCcccd.eBbbbbbBbe.dDccCLcd.+",
+    "+dcCLccccdd.ebBbbbbe.dccCccLCcd+",
+    "+dcLCccCccDd.eebBee.eDcccdcCCcd+",
+    "+dcLccccccccd.eeee.edcccccccCcd+",
+    "+dcLcccccccccdDddDdcccccccccCcd+",
+    "+dcCcccCccccccdcddccccccccccccd+",
+    "+dcCcccccccccccccccccccccCdcCcd+",
+    "+dcCccccccCcccccccccccccccccCcd+",
+    " +ddccccccccccccccccccccccccdd+ ",
+    "  +dddddddddddddddddddddddddd+  ",
+    "   ++++++++++++++++++++++++++   ",
 ]
 
-# The same monk on 16 pixels, simpler: head, closed eyes, collar, hands together, belt
+# The same monk on 16 pixels, simpler: crown, hair band, closed eyes, beard and hood; the square is drawn under it
 MONK_16 = [
-    "........",
-    "........",
-    ".....SSS",
-    "....Ssll",
-    "....Ssss",
-    "....Sshs",
-    "....SssS",
-    ".....SSS",
-    "....dcyy",
-    "...dcCcs",
-    "...dCccs",
-    "..dcCcdS",
-    "..dYYYYY",
-    "...dcccc",
-    "...ddddd",
-    "........",
+    "................",
+    "......llss......",
+    ".....lllssS.....",
+    "....hHhhhhHh....",
+    "....hSllllSh....",
+    "...HhsDssDshH...",
+    "....hssssssh....",
+    ".....bBssBb.....",
+    ".....eBBBBe.....",
+    "..dd.ebBBbe.dd..",
+    ".dcCd.ebbe.dCcd.",
+    ".dcLcd.ee.dcLcd.",
+    ".dcLccdDDdccCcd.",
+    ".dcCcccccccccCd.",
+    ".dccccccccccccd.",
+    "..dddddddddddd..",
 ]
 
 
@@ -111,13 +117,15 @@ def square(n):
 
 
 def monk(rows):
-    """The monk on the square: the rows are the left half, mirrored to the right"""
+    """The monk on the square: each character a pixel of COLORS; a space, or a pixel left out, keeps the square"""
     n = len(rows)
     img = square(n)
     for y, row in enumerate(rows):
-        assert len(row) == n // 2, (y, row)
-        for x, ch in enumerate(row + row[::-1]):
-            if ch in COLORS:
+        assert len(row) == n, (y, row)
+        for x, ch in enumerate(row):
+            if ch == ' ':
+                img.putpixel((x, y), (0, 0, 0, 0))
+            elif ch in COLORS:
                 img.putpixel((x, y), COLORS[ch])
     return img
 

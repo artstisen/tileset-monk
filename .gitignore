@@ -37,3 +37,4 @@ out/
 # Third-party pictures kept for local testing only, never committed
 test-data/Sk*rmbillede*
 test-data/mosaic2.png
+test-data/monk*
