@@ -28,6 +28,16 @@ compared with AsciiCanvas there; the small fixes listed below were made here aft
   the next `Present()` (`FrameInfo.Palette`), so cells drawn for a palette and the palette appear together. Tileset Monk
   sets a palette for every frame; the host only follows the window background, and only when that color changes.
 - **Glyph outline**: `CellCanvas.GlyphOutline` draws a line along the inside edge of every custom glyph's shape.
+- **Picture layer**: `CellCanvas.PictureLayer` (`PictureLayer`, `CanvasPicture`) shows an image under the cells of an area
+  of the grid, scaled (screen pixels per picture pixel, fractions allowed) with sharp pixel edges and scrolled by an offset
+  in picture pixels. It is published with `Present()` (`FrameInfo.PictureLayer`). The host draws it on the default
+  background before the cells; inside the area, cells with the default background are not painted (nor the texture), so the
+  picture shows through, and cells with another background and all text are drawn over it. The host keeps a bitmap of the
+  picture and makes it again only for a new `CanvasPicture` object.
+- **Pixel positions**: `MouseEvent.PixelX` and `PixelY` give the pointer's distance from the grid's top-left corner in
+  device-independent pixels, and the host reports the size of a cell (`CellCanvas.CellSize`, `ReportCellSize`), so a program
+  can place things in finer steps than cells (`PictureLayer.PictureAt`). With `CellCanvas.ReportsPixelMoves` the host posts
+  every pointer move, not only those into another cell.
 - **Plus and minus keys**: `Key.OemPlus`, `Key.OemMinus`, `Key.Add` and `Key.Subtract`, for the zoom shortcuts.
 - **Small fixes after copying**: an unused variable, a hidden variable name and an assignment ReSharper found, and three test
   files moved into the `AsciiCanvas.Tests` namespace.

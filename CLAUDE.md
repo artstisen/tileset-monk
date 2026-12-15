@@ -118,6 +118,7 @@ the canvas needs beyond them:
 - **Fonts**: Cascadia Mono (default) and JetBrains Mono are embedded and reached through `CanvasFonts` by family name; a wrong name crashes at the first render. Do not change the font files, and keep the OFL texts and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) with them.
 - **The window runs on an STA thread on Windows** (`CanvasApp.Run`), which the clipboard needs; the Avalonia `Application` is made on that thread.
 - **The `Key` enum members are not documented one by one** (CS1591 is suppressed for that enum only): the names are the keys.
+- **Picture layer and pixel positions** (`CellCanvas.PictureLayer`, `CanvasPicture`, `MouseEvent.PixelX`/`PixelY`, `CellCanvas.CellSize`, `ReportsPixelMoves`): an image under an area of cells, published with `Present()`; see [docs/ASCIICANVAS.md](docs/ASCIICANVAS.md). Tileset Monk does not use it yet (step 4 of the plan to zoom the drawing on its own).
 - **ReSharper**: each canvas project has a `*.csproj.DotSettings` that hides the kinds of findings that come from ReSharper seeing only this solution (public API Tileset Monk does not use, record members no one reads here, default values stated on purpose, and closures in the tests). Fix anything else.
 
 ## Publishing safety

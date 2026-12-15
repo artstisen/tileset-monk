@@ -43,6 +43,8 @@ public sealed class CellCanvas(int columns = 80, int rows = 25) : IDisposable
     private bool _glyphsChanged;
     private ColorPalette? _palette;
     private GlyphOutline? _glyphOutline;
+    private PictureLayer? _pictureLayer;
+    private CellSize _cellSize;
     private FrozenDictionary<Rune, CellBitmap> _presentedGlyphs = FrozenDictionary<Rune, CellBitmap>.Empty;
     private string _title = string.Empty;
     private ReadOnlyMemory<byte> _icon;
@@ -824,6 +826,83 @@ public sealed class CellCanvas(int columns = 80, int rows = 25) : IDisposable
     }
 
     /// <summary>
+    /// A picture shown under the cells of an area of the grid, or null (the default) for none; see <see cref="AsciiCanvas.PictureLayer"/>.
+    /// Like drawing, a change is shown from the next <see cref="Present"/>, so the picture never disagrees with the cells over it.
+    /// </summary>
+    public PictureLayer? PictureLayer
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _pictureLayer;
+            }
+        }
+
+        set
+        {
+            if (value is not null && !(value.Scale > 0 && double.IsFinite(value.Scale)))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value.Scale, "The scale of a picture must be more than 0.");
+            }
+
+            lock (_gate)
+            {
+                if (_pictureLayer != value)
+                {
+                    _pictureLayer = value;
+                    _changed = true;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// True to get a <see cref="MouseEvent"/> for every move of the pointer, not only when it enters another cell: for a program
+    /// that places things in finer steps than cells (a zoomed <see cref="PictureLayer"/>). False by default.
+    /// </summary>
+    public bool ReportsPixelMoves
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return field;
+            }
+        }
+
+        set
+        {
+            lock (_gate)
+            {
+                field = value;
+            }
+        }
+    }
+
+    /// <summary>The size of a cell on the screen as the host last drew the grid; (0, 0) before the first frame or without a host.</summary>
+    public CellSize CellSize
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _cellSize;
+            }
+        }
+    }
+
+    /// <summary>Called by the host when it draws the grid with cells of another size.</summary>
+    /// <param name="size">The size of a cell, in device-independent pixels.</param>
+    public void ReportCellSize(CellSize size)
+    {
+        lock (_gate)
+        {
+            _cellSize = size;
+        }
+    }
+
+    /// <summary>
     /// An outline drawn along the inside edge of the shape of every custom glyph (<see cref="SetGlyph"/>), or null (the default)
     /// for none. Like drawing, a change is shown from the next <see cref="Present"/>.
     /// </summary>
@@ -1006,6 +1085,7 @@ public sealed class CellCanvas(int columns = 80, int rows = 25) : IDisposable
                 Glyphs = _presentedGlyphs,
                 Palette = _palette,
                 GlyphOutline = _glyphOutline,
+                PictureLayer = _pictureLayer,
             };
             PublishScrollback();
         }

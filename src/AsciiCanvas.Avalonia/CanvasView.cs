@@ -1,12 +1,15 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
+using Avalonia.Platform;
 using Avalonia.Rendering;
 using Avalonia.Threading;
 
@@ -78,6 +81,10 @@ public sealed class CanvasView : Control
     // The colors of the texture, one per cell, kept until the texture, the grid, the pinned rows or the background change:
     // the pattern costs a few sines per cell, and most renders only follow typing.
     private uint[] _textureColors = [];
+
+    // The picture of the PictureLayer on the screen, made again only for a new picture.
+    private CanvasPicture? _pictureSource;
+    private WriteableBitmap? _pictureBitmap;
     private (CanvasTexture? Texture, int Columns, int Rows, int PinnedRows, uint Background) _textureKey;
     private int _invalidatePending;
     private bool _blinkOn = true;
@@ -276,6 +283,9 @@ public sealed class CanvasView : Control
         Canvas.Presented -= OnPresented;
         Canvas.Clipboard = null;
         _blinkTimer.Stop();
+        _pictureBitmap?.Dispose();
+        _pictureBitmap = null;
+        _pictureSource = null;
     }
 
     /// <inheritdoc/>
@@ -484,7 +494,7 @@ public sealed class CanvasView : Control
         }
 
         var cell = CellAt(point.Position);
-        if (cell == _lastMouseCell)
+        if (cell == _lastMouseCell && !Canvas.ReportsPixelMoves)
         {
             return;
         }
@@ -495,7 +505,8 @@ public sealed class CanvasView : Control
             : properties.IsMiddleButtonPressed ? MouseButton.Middle
             : properties.IsRightButtonPressed ? MouseButton.Right
             : MouseButton.None;
-        Canvas.Input.Post(new MouseEvent(cell.Column, cell.Row, button, MouseAction.Move, 0, InputMapping.MapModifiers(e.KeyModifiers)));
+        var (pixelX, pixelY) = PixelAt(point.Position);
+        Canvas.Input.Post(new MouseEvent(cell.Column, cell.Row, button, MouseAction.Move, 0, InputMapping.MapModifiers(e.KeyModifiers), pixelX, pixelY));
     }
 
     // The buttons that are no longer held, though no release came for them: the program gets those of the presses it got
@@ -720,6 +731,15 @@ public sealed class CanvasView : Control
             return;
         }
 
+        Canvas.ReportCellSize(new CellSize(layout.CellWidth, layout.CellHeight));
+
+        // The picture goes on the default background, under the cells: those with the default background leave it to be seen.
+        var picture = info.PictureLayer;
+        if (picture is not null)
+        {
+            DrawPicture(context, picture, layout);
+        }
+
         var renderer = new CellRenderer(_resources, context, palette, layout, FontFamily, fontSize, RenderScaling, info.Glyphs, info.GlyphOutline);
         var texture = TextureColors(palette, columns, rows);
 
@@ -729,7 +749,8 @@ public sealed class CanvasView : Control
             {
                 var row = _frame.Row(y);
                 var textureRow = texture.IsEmpty ? texture : texture.Slice(y * columns, columns);
-                FillBackgrounds(renderer, palette, row, y, textureRow);
+                var pictureColumns = picture is { Area: var area } && y >= area.Y && y < area.Bottom ? (area.X, area.Right) : (0, 0);
+                FillBackgrounds(renderer, palette, row, y, textureRow, pictureColumns);
                 renderer.DrawRow(row, y);
             }
 
@@ -867,16 +888,18 @@ public sealed class CanvasView : Control
         return colors;
     }
 
-    private static void FillBackgrounds(CellRenderer renderer, ColorPalette palette, ReadOnlySpan<Cell> row, int y, ReadOnlySpan<uint> texture)
+    private static void FillBackgrounds(
+        CellRenderer renderer, ColorPalette palette, ReadOnlySpan<Cell> row, int y, ReadOnlySpan<uint> texture, (int Start, int End) picture = default)
     {
-        // Runs of equal background are painted as one rectangle. Cells with the default background show the texture, if any.
+        // Runs of equal background are painted as one rectangle. Cells with the default background show the texture, if any, or
+        // in the picture's columns the picture.
         for (var x = 0; x < row.Length;)
         {
-            var background = BackgroundAt(palette, row, texture, x);
+            var background = BackgroundAt(palette, row, texture, x, picture);
             var end = x + 1;
             while (end < row.Length)
             {
-                var next = BackgroundAt(palette, row, texture, end);
+                var next = BackgroundAt(palette, row, texture, end, picture);
                 if (next != background)
                 {
                     break;
@@ -894,10 +917,11 @@ public sealed class CanvasView : Control
         }
     }
 
-    private static uint BackgroundAt(ColorPalette palette, ReadOnlySpan<Cell> row, ReadOnlySpan<uint> texture, int x)
+    private static uint BackgroundAt(ColorPalette palette, ReadOnlySpan<Cell> row, ReadOnlySpan<uint> texture, int x, (int Start, int End) picture)
     {
         RenderResources.ResolveColors(palette, row[x].Style, out _, out var background);
-        return background == palette.DefaultBackground && x < texture.Length ? texture[x] : background;
+        var underPicture = x >= picture.Start && x < picture.End;
+        return background == palette.DefaultBackground && x < texture.Length && !underPicture ? texture[x] : background;
     }
 
     // An event handler cannot await, so this is async void; it must not throw.
@@ -1025,10 +1049,68 @@ public sealed class CanvasView : Control
         return layout.CellAt(point.X, point.Y, canvas.Columns, canvas.Rows);
     }
 
+    // The point's distance from the grid's top-left corner, in device-independent pixels (MouseEvent.PixelX and PixelY).
+    private (double X, double Y) PixelAt(Point point)
+    {
+        var canvas = Canvas;
+        var layout = ComputeLayout(canvas.Columns, canvas.Rows, out _);
+        return (point.X - layout.OffsetX, point.Y - layout.OffsetY);
+    }
+
     private void PostMouse(Point point, MouseButton button, MouseAction action, int wheel, global::Avalonia.Input.KeyModifiers modifiers)
     {
         var (column, row) = CellAt(point);
+        var (x, y) = PixelAt(point);
         _lastMouseCell = (column, row);
-        Canvas.Input.Post(new MouseEvent(column, row, button, action, wheel, InputMapping.MapModifiers(modifiers)));
+        Canvas.Input.Post(new MouseEvent(column, row, button, action, wheel, InputMapping.MapModifiers(modifiers), x, y));
+    }
+
+    // The picture of the PictureLayer, scaled with sharp pixel edges and clipped to its area.
+    private void DrawPicture(DrawingContext context, PictureLayer layer, GridLayout layout)
+    {
+        var area = new Rect(
+            layout.OffsetX + (layer.Area.X * layout.CellWidth),
+            layout.OffsetY + (layer.Area.Y * layout.CellHeight),
+            layer.Area.Width * layout.CellWidth,
+            layer.Area.Height * layout.CellHeight);
+        var picture = layer.Picture;
+        var bitmap = PictureBitmap(picture);
+        var destination = new Rect(
+            area.X - (layer.OffsetX * layer.Scale), area.Y - (layer.OffsetY * layer.Scale), picture.Width * layer.Scale, picture.Height * layer.Scale);
+        using (context.PushClip(area))
+        using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+        {
+            context.DrawImage(bitmap, new Rect(0, 0, picture.Width, picture.Height), destination);
+        }
+    }
+
+    private WriteableBitmap PictureBitmap(CanvasPicture picture)
+    {
+        if (_pictureBitmap is not null && ReferenceEquals(picture, _pictureSource))
+        {
+            return _pictureBitmap;
+        }
+
+        _pictureBitmap?.Dispose();
+        var bitmap = new WriteableBitmap(new PixelSize(picture.Width, picture.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
+        using (var buffer = bitmap.Lock())
+        {
+            // 0xRRGGBB with an opaque alpha is BGRA in memory on little-endian machines (all .NET hosts Avalonia runs on).
+            var pixels = picture.Pixels;
+            var line = new int[picture.Width];
+            for (var y = 0; y < picture.Height; y++)
+            {
+                for (var x = 0; x < picture.Width; x++)
+                {
+                    line[x] = unchecked((int)(0xFF000000u | pixels[(y * picture.Width) + x]));
+                }
+
+                Marshal.Copy(line, 0, buffer.Address + (y * buffer.RowBytes), picture.Width);
+            }
+        }
+
+        _pictureBitmap = bitmap;
+        _pictureSource = picture;
+        return bitmap;
     }
 }

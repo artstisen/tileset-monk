@@ -595,4 +595,43 @@ public class CellCanvasTests
         Assert.Equal(["JetBrains Mono", string.Empty], names);
         Assert.Throws<ArgumentNullException>(() => canvas.FontName = null!);
     }
+
+    [Fact]
+    public void PictureLayer_SetBeforePresent_IsPublishedWithNextFrame()
+    {
+        using var canvas = new CellCanvas(4, 2);
+        var layer = new PictureLayer(new CanvasPicture(1, 1, [0xFF0000]), new CellRect(0, 0, 4, 2), 8);
+
+        canvas.PictureLayer = layer;
+        var before = canvas.CopyFrame(new CellGrid(4, 2));
+        canvas.Present();
+        var after = canvas.CopyFrame(new CellGrid(4, 2));
+
+        Assert.Null(before.PictureLayer);
+        Assert.Same(layer, after.PictureLayer);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void PictureLayer_ScaleNotPositive_Throws(double scale)
+    {
+        using var canvas = new CellCanvas(4, 2);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => canvas.PictureLayer = new PictureLayer(new CanvasPicture(1, 1, [0]), new CellRect(0, 0, 1, 1), scale));
+    }
+
+    [Fact]
+    public void ReportCellSize_Size_IsTheCellSize()
+    {
+        using var canvas = new CellCanvas(4, 2);
+
+        canvas.ReportCellSize(new CellSize(8.5, 17));
+
+        Assert.Equal(new CellSize(8.5, 17), canvas.CellSize);
+        Assert.False(canvas.ReportsPixelMoves);
+    }
 }

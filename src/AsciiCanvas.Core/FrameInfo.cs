@@ -32,4 +32,7 @@ public readonly record struct FrameInfo(
 
     /// <summary>The outline of custom glyphs presented with the frame (<see cref="CellCanvas.GlyphOutline"/>), or null for none.</summary>
     public GlyphOutline? GlyphOutline { get; init; }
+
+    /// <summary>The picture shown under the cells, or null for none (<see cref="CellCanvas.PictureLayer"/>).</summary>
+    public PictureLayer? PictureLayer { get; init; }
 }
