@@ -1287,7 +1287,7 @@ public sealed class SessionTests : IDisposable
         var index = session.AddTile(tile);
 
         Assert.Equal(count, index);
-        Assert.Same(tile, session.Tiles[index]);
+        Assert.Equal(tile, session.Tiles[index]);
         Assert.Equal(index, session.Brush.Tile);
         Assert.False(session.IsDirty);
         Assert.True(session.Undo());
@@ -1359,5 +1359,69 @@ public sealed class SessionTests : IDisposable
         Assert.Same(next, session.Tiles[5]);
         Assert.Equal(4, session.Brush.Tile);
         Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void AddTile_TileAlreadyInTheTileset_EditingTheCopyLeavesCellsOfTheOriginal()
+    {
+        var session = new Session { Brush = new Brush(3, 1, 0, BrushMode.All) };
+        session.Paint(0, 0, checkpoint: true);
+        var painted = session.Document.Tileset[session.Document[0, 0].Tile];
+
+        var copy = session.AddTile(session.Tiles[3]);
+        session.SetTile(copy, session.Tiles[copy] with { Mask = session.Tiles[copy].Mask.Invert() });
+
+        Assert.Equal(painted, session.Document.Tileset[session.Document[0, 0].Tile]);
+    }
+
+    [Fact]
+    public void AddTile_NameInTheTileset_GetsANumberAdded()
+    {
+        var session = new Session();
+        var name = session.Tiles[3].Name;
+
+        var first = session.AddTile(session.Tiles[3]);
+        var second = session.AddTile(session.Tiles[3]);
+
+        Assert.Equal($"{name} 2", session.Tiles[first].Name);
+        Assert.Equal($"{name} 3", session.Tiles[second].Name);
+    }
+
+    [Fact]
+    public void AddTileByName_NameInTheTileset_GetsANumberAdded()
+    {
+        var session = new Session();
+        session.AddTile("mine");
+
+        var index = session.AddTile("mine");
+
+        Assert.Equal("mine 2", session.Tiles[index].Name);
+    }
+
+    [Fact]
+    public void DuplicateTile_Twice_GivesEachCopyAnotherName()
+    {
+        var session = new Session();
+        var name = session.Tiles[3].Name;
+
+        session.DuplicateTile(3);
+        session.DuplicateTile(3);
+
+        Assert.Equal($"{name} copy", session.Tiles[5].Name);
+        Assert.Equal($"{name} copy 2", session.Tiles[4].Name);
+    }
+
+    [Fact]
+    public void Undo_AfterOpeningAProject_BringsTheTileCountBack()
+    {
+        var other = new Session { TileCount = 8 };
+        var path = Path.Combine(_folder, "eight.tmonk");
+        other.SaveProject(path);
+        var session = new Session();
+
+        session.OpenProject(path);
+        session.Undo();
+
+        Assert.Null(session.TileCount);
     }
 }

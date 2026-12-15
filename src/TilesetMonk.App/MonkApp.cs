@@ -398,7 +398,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return true;
         }
 
-        if (_managerOpen && _editingTile is null && _colorEditor is null && _commandLine.Text.Length == 0 && HandleManagerKey(key.Key))
+        // The help covers the manager, so its keys wait until the help is closed.
+        if (_managerOpen && !_showHelp && _editingTile is null && _colorEditor is null && _commandLine.Text.Length == 0 && HandleManagerKey(key.Key))
         {
             return true;
         }

@@ -26,6 +26,10 @@ internal sealed partial class MonkApp
     private RgbImage? _previewSamples;
     private CanvasPicture? _previewPicture;
     private RgbImage? _shownSamples;
+
+    // The samples the preview picture holds: all of them, or for samples wider or higher than a picture can be, a part around
+    // the view.
+    private (int Column, int Row, int Columns, int Rows) _previewRegion;
     private string? _previewError;
 
     private void SwitchTab(PanelTab tab)
@@ -60,6 +64,27 @@ internal sealed partial class MonkApp
         ClampView();
     }
 
+    // A part of the samples small enough for a picture: at most CanvasPicture.MaxSize a side from its corner.
+    private static (int Column, int Row, int Columns, int Rows) FitPicture((int Column, int Row, int Columns, int Rows) region) =>
+        (region.Column, region.Row, Math.Min(region.Columns, CanvasPicture.MaxSize), Math.Min(region.Rows, CanvasPicture.MaxSize));
+
+    private static CanvasPicture PictureOf(RgbImage samples, (int Column, int Row, int Columns, int Rows) region)
+    {
+        if (region == (0, 0, samples.Width, samples.Height))
+        {
+            return new CanvasPicture(samples.Width, samples.Height, samples.Pixels);
+        }
+
+        var pixels = new uint[region.Columns * region.Rows];
+        var source = samples.Pixels;
+        for (var y = 0; y < region.Rows; y++)
+        {
+            source.Slice(((region.Row + y) * samples.Width) + region.Column, region.Columns).CopyTo(pixels.AsSpan(y * region.Columns));
+        }
+
+        return new CanvasPicture(region.Columns, region.Rows, pixels);
+    }
+
     private RgbImage? UpdatePreview()
     {
         try
@@ -89,13 +114,22 @@ internal sealed partial class MonkApp
             return;
         }
 
-        if (_previewPicture is null || !ReferenceEquals(samples, _shownSamples))
+        var all = (0, 0, samples.Width, samples.Height);
+        var fits = samples.Width <= CanvasPicture.MaxSize && samples.Height <= CanvasPicture.MaxSize;
+        var visible = _drawing.VisibleCells(view, CellSizeNow(), 1, 1, samples.Width, samples.Height);
+        if (_previewPicture is null || !ReferenceEquals(samples, _shownSamples) || !Holds(_previewRegion, fits ? all : visible))
         {
-            _previewPicture = new CanvasPicture(samples.Width, samples.Height, samples.Pixels);
+            _previewRegion = fits ? all : FitPicture(AroundView(visible, samples.Width, samples.Height));
+            _previewPicture = PictureOf(samples, _previewRegion);
             _shownSamples = samples;
         }
 
-        canvas.PictureLayer = new PictureLayer(_previewPicture, view, _drawing.Zoom, _drawing.ScrollX, _drawing.ScrollY);
+        canvas.PictureLayer = new PictureLayer(
+            _previewPicture,
+            view,
+            _drawing.Zoom,
+            _drawing.ScrollX - _previewRegion.Column,
+            _drawing.ScrollY - _previewRegion.Row);
     }
 
     private void DrawPrePanel(ScreenLayout layout)

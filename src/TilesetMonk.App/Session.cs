@@ -400,7 +400,7 @@ public sealed class Session
         if (blank < 0)
         {
             blank = tiles.Count;
-            Document.Tileset = tiles.Add(new Tile("blank", new TileMask(tiles.Width, tiles.Height, new bool[tiles.Width * tiles.Height])));
+            Document.Tileset = tiles.Add(new Tile("blank", TileMask.Empty(tiles.Width, tiles.Height)));
             Claim(blank, _eraserOrigin);
             AppearanceChanged?.Invoke();
         }
@@ -774,13 +774,9 @@ public sealed class Session
     public int AddTile(string name)
     {
         var tileset = Tiles;
-        if (tileset.Count >= Tileset.MaxTiles)
-        {
-            throw new InvalidOperationException($"A tileset holds at most {Tileset.MaxTiles} tiles.");
-        }
-
+        EnsureRoomForTile();
         Checkpoint(markDirty: false);
-        Library = Library.ReplaceCurrent(tileset.Add(new Tile(name, new TileMask(tileset.Width, tileset.Height, new bool[tileset.Width * tileset.Height]))));
+        Library = Library.ReplaceCurrent(tileset.Add(new Tile(UniqueTileName(name), TileMask.Empty(tileset.Width, tileset.Height))));
         AppearanceChanged?.Invoke();
         return Tiles.Count - 1;
     }
@@ -794,11 +790,7 @@ public sealed class Session
     {
         ArgumentNullException.ThrowIfNull(tile);
         var tileset = Tiles;
-        if (tileset.Count >= Tileset.MaxTiles)
-        {
-            throw new InvalidOperationException($"A tileset holds at most {Tileset.MaxTiles} tiles.");
-        }
-
+        EnsureRoomForTile();
         if (tile.Mask.Width != tileset.Width || tile.Mask.Height != tileset.Height)
         {
             throw new InvalidOperationException(
@@ -806,7 +798,7 @@ public sealed class Session
         }
 
         Checkpoint(markDirty: false);
-        Library = Library.ReplaceCurrent(tileset.Add(tile));
+        Library = Library.ReplaceCurrent(tileset.Add(tile with { Name = UniqueTileName(tile.Name) }));
         Brush = Brush with { Tile = Tiles.Count - 1 };
         AppearanceChanged?.Invoke();
         return Tiles.Count - 1;
@@ -826,21 +818,17 @@ public sealed class Session
     }
 
     /// <summary>
-    /// Puts a copy of a tile of the selected tileset right after it, named "&lt;name&gt; copy" so the two stay apart, and makes it the
-    /// brush tile, as one undo step.
+    /// Puts a copy of a tile of the selected tileset right after it, named "&lt;name&gt; copy" (with a number when that name is taken)
+    /// so the two stay apart, and makes it the brush tile, as one undo step.
     /// </summary>
     /// <returns>The index of the copy.</returns>
     public int DuplicateTile(int index)
     {
         var tileset = Tiles;
-        if (tileset.Count >= Tileset.MaxTiles)
-        {
-            throw new InvalidOperationException($"A tileset holds at most {Tileset.MaxTiles} tiles.");
-        }
-
+        EnsureRoomForTile();
         var tile = tileset[index];
         Checkpoint(markDirty: false);
-        Library = Library.ReplaceCurrent(tileset.Add(tile with { Name = $"{tile.Name} copy" }).Move(tileset.Count, index + 1));
+        Library = Library.ReplaceCurrent(tileset.Add(tile with { Name = UniqueTileName($"{tile.Name} copy") }).Move(tileset.Count, index + 1));
         Brush = Brush with { Tile = index + 1 };
         AppearanceChanged?.Invoke();
         return index + 1;
@@ -866,6 +854,28 @@ public sealed class Session
                 : brush,
         };
         AppearanceChanged?.Invoke();
+    }
+
+    private void EnsureRoomForTile()
+    {
+        if (Tiles.Count >= Tileset.MaxTiles)
+        {
+            throw new InvalidOperationException($"A tileset holds at most {Tileset.MaxTiles} tiles.");
+        }
+    }
+
+    // The drawing tells tiles apart by name and pixels, so a tile added to a tileset gets a name no tile of it has: the name
+    // given, or with " 2", " 3", ... added. Two equal tiles would share the drawing's copy, and editing one would change the other.
+    private string UniqueTileName(string name)
+    {
+        var names = Tiles.Tiles.Select(tile => tile.Name).ToHashSet(StringComparer.Ordinal);
+        var unique = name;
+        for (var number = 2; names.Contains(unique); number++)
+        {
+            unique = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {number}");
+        }
+
+        return unique;
     }
 
     /// <summary>Changes the outline of the tiles (one undo step).</summary>
@@ -1439,7 +1449,7 @@ public sealed class Session
 
         var snapshot = from[^1];
         to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty));
-        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, _sourceSize) = snapshot.Files;
+        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, _sourceSize) = snapshot.Files;
         Document = snapshot.Document;
 
         // The set shown stays shown when both libraries hold it; when the step added or deleted a set, the selection of the
@@ -1475,7 +1485,7 @@ public sealed class Session
         return -1;
     }
 
-    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, _sourceSize);
+    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, _sourceSize);
 
     // The document, the tilesets, the palettes and the owners of the document's tiles and colors as they were before a change.
     private sealed record Snapshot(
@@ -1497,6 +1507,7 @@ public sealed class Session
         int PaletteSize,
         bool KeepPalette,
         bool SampledPalette,
+        int? TileCount,
         (int Width, int Height)? SourceSize);
 
     // A color of a palette: the palette's id and the index in it.

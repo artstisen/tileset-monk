@@ -148,7 +148,13 @@ public sealed class TileMask : IEquatable<TileMask>
 
     /// <summary>Returns a mask of the same size with no pixels set.</summary>
     /// <returns>The new mask.</returns>
-    public TileMask Cleared() => new(Width, Height, new bool[Width * Height]);
+    public TileMask Cleared() => Empty(Width, Height);
+
+    /// <summary>Returns a mask with no pixels set.</summary>
+    /// <param name="width">The width, 1 to <see cref="MaxSize"/>.</param>
+    /// <param name="height">The height, 1 to <see cref="MaxSize"/>.</param>
+    /// <returns>The new mask.</returns>
+    public static TileMask Empty(int width, int height) => new(width, height, new bool[width * height]);
 
     /// <summary>
     /// The inside outline of the shape: strips of <paramref name="width"/> along every edge where a set pixel meets a clear pixel
