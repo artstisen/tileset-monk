@@ -36,9 +36,9 @@ public sealed class TileGeneratorTests
     [Theory]
     [InlineData(16, 1)]
     [InlineData(12, 3)]
-    public void Generate_Mosaic_KeepsCountAndVariety(int count, int variety)
+    public void Generate_Picture_KeepsCountAndVariety(int count, int variety)
     {
-        var (samples, palette) = Mosaic();
+        var (samples, palette) = DrawnPicture();
 
         var tileset = TileGenerator.Generate(samples, 3, 5, palette, count, variety);
 
@@ -55,7 +55,7 @@ public sealed class TileGeneratorTests
     [Fact]
     public void Generate_SameInput_GivesSameTileset()
     {
-        var (samples, palette) = Mosaic();
+        var (samples, palette) = DrawnPicture();
 
         var first = TileGenerator.Generate(samples, 3, 5, palette, 16, 2);
         var second = TileGenerator.Generate(samples, 3, 5, palette, 16, 2);
@@ -64,9 +64,9 @@ public sealed class TileGeneratorTests
     }
 
     [Fact]
-    public void Generate_Mosaic_FitsBetterThanExampleTiles()
+    public void Generate_Picture_FitsBetterThanExampleTiles()
     {
-        var (samples, palette) = Mosaic();
+        var (samples, palette) = DrawnPicture();
 
         var generated = TileGenerator.Generate(samples, 3, 5, palette, 8, 2);
 
@@ -95,9 +95,9 @@ public sealed class TileGeneratorTests
         return picture;
     }
 
-    private static (RgbImage Samples, Palette Palette) Mosaic()
+    private static (RgbImage Samples, Palette Palette) DrawnPicture()
     {
-        var picture = ImageFile.Load(TestData.File("mosaic.png"));
+        var picture = TestData.Picture();
         var tiles = TestData.ExampleTiles();
         var samples = TileConverter.Samples(picture, tiles, new ConversionOptions { Columns = 40 });
         return (samples, PaletteFitter.Fit(samples.Pixels, 16));

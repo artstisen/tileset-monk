@@ -22,7 +22,6 @@
 
   <ItemGroup>
     <None Include="..\..\test-data\tile-example*.png" Link="test-data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\test-data\mosaic.png" Link="test-data\mosaic.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

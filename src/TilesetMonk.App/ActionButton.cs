@@ -20,4 +20,7 @@ public enum ActionButton
 
     /// <summary>Opens the help, as F1 does.</summary>
     Help,
+
+    /// <summary>Starts again with an empty drawing, as at start (asks first when unsaved changes would be lost).</summary>
+    Clear,
 }

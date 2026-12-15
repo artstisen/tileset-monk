@@ -64,4 +64,7 @@ public sealed class ButtonSuggestionsTests
 
         Assert.Equal($"open {root}", suggestion);
     }
+
+    [Fact]
+    public void For_Clear_IsEmpty() => Assert.Empty(ButtonSuggestions.For(ActionButton.Clear, ["clear"], null, null));
 }

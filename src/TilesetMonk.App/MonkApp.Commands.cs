@@ -13,6 +13,8 @@ internal sealed partial class MonkApp
         "",
         "Pictures and projects",
         "  open <file>                 a project (.tmonk) or a picture to convert",
+        "  clear                       start again with an empty drawing, as at start (also Clear below the",
+        "                              view, which asks y/n first when unsaved changes would be lost)",
         "  convert, render             convert the picture again, with the tileset shown (also Render under the",
         "                              tiles, which asks y/n first when unsaved changes would be lost)",
         "  grid <columns> [rows|auto]  grid size (converts again, or resizes a drawing); or Grid in the panel:",
@@ -177,6 +179,9 @@ internal sealed partial class MonkApp
 
                 DocumentReplaced();
                 Say($"{Path.GetFileName(file)}: {Describe()}");
+                break;
+            case "clear":
+                ClearAll();
                 break;
             case "tab":
                 SwitchTab(Arg(args, 0, "tab pre|tiles").ToLowerInvariant() switch
@@ -665,6 +670,40 @@ internal sealed partial class MonkApp
         _session.Reconvert();
         DocumentReplaced();
         Say($"{what}: {Describe()}");
+    }
+
+    // The Clear button: starts again as at start, asking first when there are unsaved changes it would lose (the typed clear does not).
+    private void AskClear()
+    {
+        if (!_session.HasUnsavedEdits)
+        {
+            RunSafely(ClearAll);
+            return;
+        }
+
+        Ask("Clear everything and start with an empty drawing? Any unsaved changes are lost (Ctrl+Z brings them back). y/n", ClearAll, "Not cleared.");
+    }
+
+    // Starts again as when the program starts: an empty drawing, the editors, manager and help closed, the Tiles tab, the zoom at
+    // its default and the Pre tab's generate settings back at the start values. The saved tilesets and palettes stay.
+    private void ClearAll()
+    {
+        _session.Clear();
+        _managerOpen = false;
+        _managerDrag = null;
+        _managerDropTarget = null;
+        _editingTile = null;
+        _hexInput = false;
+        _showHelp = false;
+        _tileTop = 0;
+        _shownBrushTile = -1;
+        _generateCount = 16;
+        _generateVariety = 2;
+        _drawing = new DrawingView(DefaultZoom());
+        _zoomChosen = false;
+        DocumentReplaced();
+        SwitchTab(PanelTab.Tiles);
+        Say("Cleared: an empty drawing, as at start. Ctrl+Z brings the earlier one back.");
     }
 
     private void DocumentReplaced()

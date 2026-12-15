@@ -6,7 +6,7 @@ namespace TilesetMonk.App;
 /// </summary>
 public static class ButtonSuggestions
 {
-    /// <summary>The suggestions for <paramref name="button"/>, best first; empty for <see cref="ActionButton.Help"/>.</summary>
+    /// <summary>The suggestions for <paramref name="button"/>, best first; empty for <see cref="ActionButton.Help"/> and <see cref="ActionButton.Clear"/>, which write nothing.</summary>
     /// <param name="button">The button clicked.</param>
     /// <param name="earlier">Commands done or typed before, newest first.</param>
     /// <param name="projectPath">The project file open, if any.</param>
@@ -14,7 +14,7 @@ public static class ButtonSuggestions
     public static IReadOnlyList<string> For(ActionButton button, IEnumerable<string> earlier, string? projectPath, string? sourceImage)
     {
         ArgumentNullException.ThrowIfNull(earlier);
-        if (button == ActionButton.Help)
+        if (button is ActionButton.Help or ActionButton.Clear)
         {
             return [];
         }

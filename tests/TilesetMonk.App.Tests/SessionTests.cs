@@ -1603,4 +1603,44 @@ public sealed class SessionTests : IDisposable
         Assert.True(session.KeepPalette);
         Assert.Contains(0x445566u, session.Document.Palette.Colors);
     }
+
+    [Fact]
+    public void Clear_AfterAConvertedAndPaintedPicture_StartsWithAnEmptyDrawing()
+    {
+        var picture = Path.Combine(_folder, "blue.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203080), picture);
+        var session = new Session { Columns = 2, TileCount = 8, RandomTiles = true };
+        session.OpenPicture(picture);
+        session.SetColor(0, 0x445566);
+        session.Preprocessing = session.Preprocessing with { Dark = 20 };
+
+        session.Clear();
+
+        Assert.Equal((80, 30), (session.Document.Columns, session.Document.Rows));
+        Assert.Null(session.SourceImage);
+        Assert.Null(session.ProjectPath);
+        Assert.Null(session.Palettes.Picture);
+        Assert.Null(session.TileCount);
+        Assert.False(session.KeepPalette);
+        Assert.False(session.RandomTiles);
+        Assert.False(session.IsDirty);
+        Assert.Equal(120, session.Columns);
+        Assert.Equal(default, session.Preprocessing);
+        Assert.Equal(session.Colors, session.Document.Palette);
+    }
+
+    [Fact]
+    public void Undo_AfterClear_BringsThePictureBack()
+    {
+        var picture = Path.Combine(_folder, "blue.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203080), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
+        session.Clear();
+        session.Undo();
+
+        Assert.Equal((2, 2), (session.Document.Columns, session.Document.Rows));
+        Assert.Equal(Path.GetFullPath(picture), session.SourceImage);
+        Assert.NotNull(session.Palettes.Picture);
+    }
 }

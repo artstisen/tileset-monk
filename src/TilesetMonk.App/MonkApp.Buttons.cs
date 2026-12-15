@@ -26,6 +26,12 @@ internal sealed partial class MonkApp
             return;
         }
 
+        if (button == ActionButton.Clear)
+        {
+            AskClear();
+            return;
+        }
+
         (ActionButton Button, IReadOnlyList<string> Suggestions, int Index) cycle = _buttonCycle is { } last && last.Button == button && _commandLine.Text == last.Suggestions[last.Index]
             ? last with { Index = (last.Index + 1) % last.Suggestions.Count }
             : (button, ButtonSuggestions.For(button, Earlier(), _session.ProjectPath, _session.SourceImage), 0);

@@ -31,6 +31,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         (ActionButton.ExportSvg, " Export SVG "),
         (ActionButton.ColorsFrom, " Colors from "),
         (ActionButton.Help, " Help "),
+        (ActionButton.Clear, " Clear "),
     ];
 
     public CellRect View => new(0, 1, Math.Max(1, Columns - PanelWidth - 1), Math.Max(1, Rows - 4));

@@ -6,7 +6,7 @@ Runs on Windows and Linux (.NET 10). The window is drawn with AsciiCanvas, which
 Tileset Monk ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md); licenses in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
 ```powershell
-dotnet run --project src/TilesetMonk.App -- test-data/mosaic.png
+dotnet run --project src/TilesetMonk.App -- path/to/picture.jpg
 ```
 
 ## Use the app
@@ -18,6 +18,8 @@ empty tile if the tileset has one; without one, they show a tile's shape in two 
 The buttons above the message line (Open, Save, Export PNG, Export SVG, Colors from) write a command on the command line, to run
 with Enter or change first: the last one of its kind you ran (also after a restart), else one made from the file open (its
 folder, or a name next to it), else an example. A click again on the same button writes an earlier one. Help opens the help.
+Clear starts again with an empty drawing, as when the program starts (the saved tilesets and palettes stay); it asks y/n first
+when unsaved changes would be lost, and Ctrl+Z brings the drawing back. The typed `clear` does the same without asking.
 Tab completes file and folder names on the command line, as a terminal does; with several matches it completes as far as they
 agree and lists them, and Tab again goes through them.
 

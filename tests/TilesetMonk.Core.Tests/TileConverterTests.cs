@@ -87,9 +87,9 @@ public sealed class TileConverterTests
     }
 
     [Fact]
-    public void Convert_MosaicPicture_FillsGridWithinPaletteSize()
+    public void Convert_DrawnPicture_FillsGridWithinPaletteSize()
     {
-        var picture = ImageFile.Load(TestData.File("mosaic.png"));
+        var picture = TestData.Picture();
         var tiles = TestData.ExampleTiles();
 
         var document = TileConverter.Convert(picture, tiles, new ConversionOptions { Columns = 120, PaletteSize = 24 });

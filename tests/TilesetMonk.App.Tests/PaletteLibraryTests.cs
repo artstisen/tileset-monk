@@ -59,4 +59,37 @@ public sealed class PaletteLibraryTests
         Assert.NotEqual(picture.CurrentId, added.CurrentId);
         Assert.Equal([_a, _b], added.Saved);
     }
+
+    [Fact]
+    public void WithoutPicture_PictureSelected_RemovesItAndSelectsASavedPalette()
+    {
+        var library = new PaletteLibrary([_a, _b]).WithPicture(_c);
+
+        var cleared = library.WithoutPicture();
+
+        Assert.Equal([_a, _b], cleared.Sets);
+        Assert.Null(cleared.Picture);
+        Assert.Equal(1, cleared.Selected);
+    }
+
+    [Fact]
+    public void WithoutPicture_NoPicture_IsTheSameLibrary()
+    {
+        var library = new PaletteLibrary([_a, _b], 1);
+
+        Assert.Same(library, library.WithoutPicture());
+    }
+
+    [Fact]
+    public void WithoutPicture_OnlyThePicture_GivesTheBuiltInPalette()
+    {
+        var library = new PaletteLibrary([_a]).WithPicture(_b).Select(0).RemoveCurrent();
+
+        var cleared = library.WithoutPicture();
+
+        Assert.True(library.PictureSelected);
+        Assert.Equal(1, cleared.Count);
+        Assert.Null(cleared.Picture);
+        Assert.NotSame(_b, cleared.Current);
+    }
 }

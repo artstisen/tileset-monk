@@ -105,6 +105,26 @@ public sealed class PaletteLibrary
         return new PaletteLibrary([.. Sets, palette], [.. Ids, Guid.NewGuid()], Count, Picture);
     }
 
+    /// <summary>
+    /// The library without any picture palette, as it is at start: the saved palettes only. When the picture palette was selected,
+    /// the saved palette in its place (or the last one) is selected; a library with no saved palette gets the built-in palette.
+    /// </summary>
+    public PaletteLibrary WithoutPicture()
+    {
+        if (Picture is not { } picture)
+        {
+            return this;
+        }
+
+        if (Count == 1)
+        {
+            return new PaletteLibrary([BuiltInTiles.DefaultPalette()]);
+        }
+
+        var selected = Selected < picture ? Selected : Math.Min(Selected == picture ? picture : Selected - 1, Count - 2);
+        return new PaletteLibrary([.. Sets.Where((_, i) => i != picture)], [.. Ids.Where((_, i) => i != picture)], selected, null);
+    }
+
     /// <summary>The library without the selected palette; the one after it (or the new last one) is selected.</summary>
     /// <exception cref="InvalidOperationException">The library has only one palette.</exception>
     public PaletteLibrary RemoveCurrent()

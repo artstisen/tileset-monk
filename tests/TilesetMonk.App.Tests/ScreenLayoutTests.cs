@@ -327,10 +327,10 @@ public sealed class ScreenLayoutTests
 
         var buttons = small.ActionButtons().ToList();
 
-        Assert.True(buttons.Count < 6);
+        Assert.True(buttons.Count < 7);
         Assert.All(buttons, button => Assert.True(button.Column + button.Label.Length < small.ZoomMinusColumn));
         Assert.Null(small.ActionButtonAt(small.ZoomMinusColumn - 1, small.ButtonRow));
-        Assert.Equal(6, _layout.ActionButtons().Count());
+        Assert.Equal(7, _layout.ActionButtons().Count());
     }
 
     [Fact]

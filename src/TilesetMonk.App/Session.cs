@@ -1242,6 +1242,36 @@ public sealed class Session
         AppearanceChanged?.Invoke();
     }
 
+    /// <summary>
+    /// Starts again as at start, in one undo step: an empty drawing in the tileset and palette shown, no project or picture, the
+    /// picture palette gone (the saved tilesets and palettes stay), and the grid, palette size, tile count, preprocessing, Random
+    /// and brush back to their start values. The preprocessing is not part of undo, as always. Nothing is unsaved afterwards.
+    /// </summary>
+    public void Clear()
+    {
+        Checkpoint();
+        Palettes = Palettes.WithoutPicture();
+        Document = new TileDocument(Tiles, Colors, 80, 30);
+        _origins = [];
+        OwnAllColors();
+        ProjectPath = null;
+        SourceImage = null;
+        Columns = 120;
+        Rows = null;
+        PaletteSize = DefaultPaletteSize;
+        TileCount = null;
+        KeepPalette = false;
+        SampledPalette = false;
+        _sourceSize = null;
+        Preprocessing = default;
+        RandomTiles = false;
+        Brush = new Brush(1, 1, 0, BrushMode.All);
+        ClampBrush();
+        IsDirty = false;
+        _freshConversion = false;
+        AppearanceChanged?.Invoke();
+    }
+
     /// <summary>Selects another palette (no undo step: only what the panel offers changes).</summary>
     public void SelectPalette(int index)
     {
