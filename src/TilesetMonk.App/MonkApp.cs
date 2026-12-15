@@ -17,8 +17,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private ColorEditor? _colorEditor;
 
     // Set by each Draw: the canvas slot of each color of the panel's palette, and the first slot of the color editor's swatches.
-    private int[] _colorSlots = [];
     private int _editorFirst;
+
+    // The canvas slot of the canvas color's swatch in the panel.
+    private int _canvasSlot;
     private readonly PaletteAdjuster _adjuster = new();
     private bool _outlineRow;
     private int? _gridColumns;
@@ -629,9 +631,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     {
         var document = _session.Document;
         var needed = EditorColorCount(target);
-        if (document.Palette.Count + needed > Session.MaxColors)
+        if (_session.Colors.Count + needed > Session.MaxColors)
         {
-            Say($"The color editor needs {needed} free colors; the drawing uses {document.Palette.Count} of {Session.MaxColors}.", error: true);
+            Say($"The color editor needs {needed} free colors; the palette shown has {_session.Colors.Count} of {Session.MaxColors}.", error: true);
             return;
         }
 
@@ -705,10 +707,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     // The color editor shows the palette to start from, but for a picture color: the Pre tab's canvas palette holds the preview.
     private int EditorPaletteCount(ColorEditor editor) => editor.Target == ColorEditorTarget.PictureColor ? 0 : _session.Colors.Count;
 
-    // The canvas colors the editor needs after the document's: its swatches, and for the canvas color one more, in which the empty
-    // cells are shown while the color is chosen.
-    private static int EditorColorCount(ColorEditorTarget target) =>
-        ColorEditor.ColorCount + (target == ColorEditorTarget.Canvas ? 1 : 0);
+    // The canvas colors the editor needs after the panel's palette: the canvas color's swatch and the editor's swatches.
+    private static int EditorColorCount(ColorEditorTarget target) => target == ColorEditorTarget.PictureColor ? ColorEditor.ColorCount : ColorEditor.ColorCount + 1;
 
     // A click in the color editor's box: a swatch makes that color the current one; other clicks in the box do nothing.
     private bool PressInColorEditor(MouseEvent mouse, ScreenLayout layout)
