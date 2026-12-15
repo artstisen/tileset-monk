@@ -100,7 +100,9 @@ choose. Hex, next to New, takes a color code typed on the command line (`#rrggbb
 the editor for the outline color, and using a color there switches the outline on.
 
 Mouse: left paints, Alt+left (or the brush in erase mode) erases (a blank tile in the canvas color), right picks a cell's tile and colors, middle drag, Ctrl+left drag or the wheel scrolls. In the panel, left-click a tile to
-paint with it and right-click it to edit it; left-click a color for the foreground, right-click for the background.
+paint with it and right-click it to edit it; left-click a color for the foreground, right-click for the background. The panel
+shows three rows of tiles: a larger tileset scrolls with the wheel over the tiles or the ▲ and ▼ at their right, and the brush
+tile is always scrolled into view. The tileset manager shows all tiles at once.
 
 ## How a picture becomes tiles
 

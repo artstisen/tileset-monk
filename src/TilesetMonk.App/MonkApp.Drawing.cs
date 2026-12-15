@@ -65,6 +65,7 @@ internal sealed partial class MonkApp
             : BuildCanvasPalette(document, editor is { Target: ColorEditorTarget.PictureColor } ? null : editor);
 
         canvas.Title = $"Tileset Monk - {DocumentName()}{(_session.IsDirty ? "*" : string.Empty)}";
+        KeepBrushTileShown();
         var layout = Layout;
         ClampDrawing();
         canvas.PictureLayer = null;
@@ -308,7 +309,11 @@ internal sealed partial class MonkApp
         var used = _session.UsedTiles;
         for (var i = 0; i < tiles.Count; i++)
         {
-            var (column, row) = layout.TileCell(i);
+            if (layout.TileCell(i) is not var (column, row))
+            {
+                continue;
+            }
+
             canvas.SetCell(column, row, CanvasMapping.RuneFor(i), i < used ? glyphStyle : unusedStyle);
             if (i == brush.Tile)
             {
@@ -316,6 +321,17 @@ internal sealed partial class MonkApp
                 canvas.SetCell(column - 1, row, marker.Item1, heading);
                 canvas.SetCell(column + 1, row, marker.Item2, heading);
             }
+        }
+
+        // A tileset of more rows than the panel shows scrolls: ▲ and ▼ right of the first and last row, dimmed at the ends.
+        if (layout.MaxTileTop > 0)
+        {
+            canvas.Write(layout.TileScrollColumn, layout.TilesTop, "\u25B2 ", layout.TileTop > 0 ? UiColors.Button : UiColors.ButtonDim);
+            canvas.Write(
+                layout.TileScrollColumn,
+                layout.TilesTop + ((layout.TileRows - 1) * 2),
+                "\u25BC ",
+                layout.TileTop < layout.MaxTileTop ? UiColors.Button : UiColors.ButtonDim);
         }
 
         var info = $"#{brush.Tile} {tiles[brush.Tile].Name}";
@@ -424,9 +440,12 @@ internal sealed partial class MonkApp
             canvas.Write(x0 + 4, layout.CanvasControlRow, "empty cells", dim);
         }
 
-        for (var i = 0; i < _hints.Length; i++)
+        // Hint lines the panel has no room for are left out; the last line shown then points to the help, which has them all.
+        var room = layout.Panel.Y + layout.Panel.Height - layout.HintsTop;
+        for (var i = 0; i < Math.Min(room, _hints.Length); i++)
         {
-            canvas.Write(x0, layout.HintsTop + i, _hints[i], dim);
+            var hint = room < _hints.Length && i == room - 1 ? "F1: help with all keys" : _hints[i];
+            canvas.Write(x0, layout.HintsTop + i, hint, dim);
         }
     }
 

@@ -12,8 +12,11 @@ namespace TilesetMonk.App;
 /// row R-1      command line
 /// </code>
 /// </summary>
-public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount, int ColorCount)
+public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount, int ColorCount, int TileTop = 0)
 {
+    /// <summary>The most tile rows the panel shows at once; a larger tileset scrolls (<see cref="TileTop"/>).</summary>
+    public const int TileRowsShown = 3;
+
     // A blank column after the separator (which is the view's last column), 26 columns of controls and an empty column on the
     // right, so nothing touches the window's edge.
     private const int PanelWidth = 28;
@@ -113,8 +116,28 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int TilesTop => TilesHeadingRow + 1;
 
+    /// <summary>The tile rows shown: those of the tileset, at most <see cref="TileRowsShown"/>.</summary>
+    public int TileRows => Math.Clamp(RowsFor(TileCount, TilesPerRow), 1, TileRowsShown);
+
+    /// <summary>The highest first tile row the panel scrolls to.</summary>
+    public int MaxTileTop => Math.Max(0, RowsFor(TileCount, TilesPerRow) - TileRowsShown);
+
     // Tile rows are two apart: glyphs fill their cells, so rows right below each other would merge into one picture.
-    public int TileInfoRow => TilesTop + (RowsFor(TileCount, TilesPerRow) * 2) - 1;
+    public int TileInfoRow => TilesTop + (TileRows * 2) - 1;
+
+    /// <summary>The column of the tiles' scroll marks (▲ at the first tile row, ▼ at the last), right of the tiles, 2 wide.</summary>
+    public int TileScrollColumn => PanelLeft + (TilesPerRow * 3);
+
+    /// <summary>-1 for the ▲ mark (scroll up), 1 for ▼ (scroll down), or null; the marks are there only when the tiles scroll.</summary>
+    public int? TileScrollAt(int column, int row) =>
+        MaxTileTop == 0 || !Within(column, TileScrollColumn, 2) ? null
+        : row == TilesTop ? -1
+        : row == TilesTop + ((TileRows - 1) * 2) ? 1
+        : null;
+
+    /// <summary>True for a cell of the tile area (the tile rows and the rows between them), where the wheel scrolls the tiles.</summary>
+    public bool InTiles(int column, int row) =>
+        row >= TilesTop && row < TileInfoRow && Within(column, PanelLeft, (TilesPerRow * 3) + 2);
 
     /// <summary>
     /// The first column of the use button (" use 16 ", at most 9 wide) at the right of the tile info row: how many tiles converting
@@ -386,8 +409,21 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int? AdjustButtonAt(int column, int row) =>
         row == AdjustButtonRow ? MinusPlusAt(column, AdjustMinusColumn, AdjustPlusColumn, 5) : null;
 
-    /// <summary>The cell of a tile's glyph in the panel; its brackets are one cell to each side.</summary>
-    public (int Column, int Row) TileCell(int tile) => (PanelLeft + ((tile % TilesPerRow) * 3) + 1, TilesTop + ((tile / TilesPerRow) * 2));
+    /// <summary>
+    /// The cell of a tile's glyph in the panel, or null when its row is scrolled out of view; its brackets are one cell to each side.
+    /// </summary>
+    public (int Column, int Row)? TileCell(int tile)
+    {
+        var row = (tile / TilesPerRow) - TileTop;
+        return row >= 0 && row < TileRows ? (PanelLeft + ((tile % TilesPerRow) * 3) + 1, TilesTop + (row * 2)) : null;
+    }
+
+    /// <summary>The first tile row to show so that <paramref name="tile"/> is in view, moving <see cref="TileTop"/> as little as it can.</summary>
+    public int TileTopShowing(int tile)
+    {
+        var row = tile / TilesPerRow;
+        return Math.Clamp(Math.Clamp(TileTop, row - TileRows + 1, row), 0, MaxTileTop);
+    }
 
     /// <summary>The first of a swatch's two cells.</summary>
     public (int Column, int Row) SwatchCell(int color) => (PanelLeft + ((color % SwatchesPerRow) * 2), SwatchesTop + (color / SwatchesPerRow));
@@ -406,7 +442,12 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
             return null;
         }
 
-        var tile = (y / 2 * TilesPerRow) + (x / 3);
+        if (y / 2 >= TileRows)
+        {
+            return null;
+        }
+
+        var tile = (((y / 2) + TileTop) * TilesPerRow) + (x / 3);
         return tile < TileCount ? tile : null;
     }
 

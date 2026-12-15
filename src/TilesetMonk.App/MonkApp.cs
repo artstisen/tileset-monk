@@ -14,6 +14,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private double _startFontSize;
     private int? _editingTile;
+
+    // The first tile row the panel shows, and the brush tile it last scrolled to (a new brush tile is scrolled into view).
+    private int _tileTop;
+    private int _shownBrushTile = -1;
     private ColorEditor? _colorEditor;
 
     // Set by each Draw: the first canvas slot of the color editor's swatches (the panel's palette comes first, color i in slot i).
@@ -64,7 +68,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     }
 
     private ScreenLayout Layout =>
-        new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Colors.Count);
+        new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Colors.Count, _tileTop);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -501,6 +505,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             case MouseAction.Press when _showHelp && _helpLines.Length > layout.HelpRows && layout.HelpButtonAt(mouse.Column, mouse.Row) is { } direction:
                 _helpTop += direction * Math.Max(1, layout.HelpRows / 2);
                 break;
+            case MouseAction.Wheel when _tab == PanelTab.Tiles && layout.InTiles(mouse.Column, mouse.Row):
+                ScrollTiles(-Math.Sign(mouse.WheelDelta));
+                break;
             case MouseAction.Wheel when inView && _editingTile is null && _managerOpen && _tab == PanelTab.Tiles:
                 ScrollManager(mouse, layout);
                 break;
@@ -858,6 +865,23 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
+    // Scrolls the panel's tiles by rows, within the tileset.
+    private void ScrollTiles(int rows) => _tileTop = Math.Clamp(_tileTop + rows, 0, Layout.MaxTileTop);
+
+    // A brush tile chosen anywhere (a command, a pick, the manager) is scrolled into view in the panel; a scroll by the user stays
+    // until the brush tile changes.
+    private void KeepBrushTileShown()
+    {
+        var brush = _session.Brush.Tile;
+        if (brush != _shownBrushTile)
+        {
+            _tileTop = Layout.TileTopShowing(brush);
+            _shownBrushTile = brush;
+        }
+
+        _tileTop = Math.Clamp(_tileTop, 0, Layout.MaxTileTop);
+    }
+
     private void Recover(Exception error)
     {
         _managerOpen = false;
@@ -880,6 +904,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         // Rows of a long panel can run below it, behind the message and command lines: only clicks in the panel count.
         if (!layout.Panel.Contains(mouse.Column, mouse.Row))
         {
+            return;
+        }
+
+        if (_tab == PanelTab.Tiles && layout.TileScrollAt(mouse.Column, mouse.Row) is { } tileScroll)
+        {
+            ScrollTiles(tileScroll * ScreenLayout.TileRowsShown);
             return;
         }
 

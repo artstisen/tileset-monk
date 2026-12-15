@@ -9,7 +9,7 @@ public sealed class ScreenLayoutTests
     {
         for (var tile = 0; tile < 16; tile++)
         {
-            var (column, row) = _layout.TileCell(tile);
+            var (column, row) = _layout.TileCell(tile)!.Value;
 
             Assert.Equal(tile, _layout.TileAt(column, row));
         }
@@ -18,7 +18,7 @@ public sealed class ScreenLayoutTests
     [Fact]
     public void TileAt_RowBetweenTileRows_IsNothing()
     {
-        var (column, row) = _layout.TileCell(0);
+        var (column, row) = _layout.TileCell(0)!.Value;
 
         Assert.Null(_layout.TileAt(column, row + 1));
     }
@@ -350,5 +350,80 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsManage(_layout.ManageColumn - 1, _layout.TilesetRow));
         Assert.Null(_layout.TilesetButtonAt(_layout.ManageColumn, _layout.TilesetRow));
         Assert.Equal(_layout.Columns - 1, _layout.ManageColumn + 8);
+    }
+
+    [Fact]
+    public void TileRows_MoreThan24Tiles_StayAtThree() =>
+        Assert.Equal(ScreenLayout.TileRowsShown, (_layout with { TileCount = 64 }).TileRows);
+
+    [Fact]
+    public void TileInfoRow_MoreThan24Tiles_IsWhereItIsFor24() =>
+        Assert.Equal((_layout with { TileCount = 24 }).TileInfoRow, (_layout with { TileCount = 200 }).TileInfoRow);
+
+    [Fact]
+    public void HintsTop_MoreThan24Tiles_IsWhereItIsFor24() =>
+        Assert.Equal((_layout with { TileCount = 24 }).HintsTop, (_layout with { TileCount = 200 }).HintsTop);
+
+    [Fact]
+    public void MaxTileTop_TilesThatFit_IsZero() =>
+        Assert.Equal(0, (_layout with { TileCount = 24 }).MaxTileTop);
+
+    [Fact]
+    public void MaxTileTop_FiveRowsOfTiles_ScrollsTwoRows() =>
+        Assert.Equal(2, (_layout with { TileCount = 40 }).MaxTileTop);
+
+    [Fact]
+    public void TileAt_TilesScrolled_CountsTheRowsScrolled()
+    {
+        var scrolled = _layout with { TileCount = 40, TileTop = 2 };
+
+        var (column, row) = scrolled.TileCell(17)!.Value;
+
+        Assert.Equal(17, scrolled.TileAt(column, row));
+        Assert.Equal(scrolled.TilesTop, row);
+    }
+
+    [Fact]
+    public void TileCell_RowScrolledAway_IsNull() =>
+        Assert.Null((_layout with { TileCount = 40, TileTop = 1 }).TileCell(3));
+
+    [Fact]
+    public void TileAt_BelowTheRowsShown_IsNull()
+    {
+        var layout = _layout with { TileCount = 40 };
+
+        Assert.Null(layout.TileAt(layout.PanelLeft + 1, layout.TilesTop + (ScreenLayout.TileRowsShown * 2)));
+    }
+
+    [Fact]
+    public void TileScrollAt_Marks_ScrollUpAndDown()
+    {
+        var layout = _layout with { TileCount = 40 };
+
+        Assert.Equal(-1, layout.TileScrollAt(layout.TileScrollColumn, layout.TilesTop));
+        Assert.Equal(1, layout.TileScrollAt(layout.TileScrollColumn + 1, layout.TilesTop + 4));
+        Assert.Null(layout.TileScrollAt(layout.TileScrollColumn, layout.TilesTop + 2));
+    }
+
+    [Fact]
+    public void TileScrollAt_TilesThatFit_HasNoMarks() =>
+        Assert.Null(_layout.TileScrollAt(_layout.TileScrollColumn, _layout.TilesTop));
+
+    [Theory]
+    [InlineData(0, 30, 1)]
+    [InlineData(2, 10, 1)]
+    [InlineData(1, 20, 1)]
+    [InlineData(0, 39, 2)]
+    public void TileTopShowing_Tile_ScrollsAsLittleAsItCan(int top, int tile, int expected) =>
+        Assert.Equal(expected, (_layout with { TileCount = 40, TileTop = top }).TileTopShowing(tile));
+
+    [Fact]
+    public void InTiles_TileRowsAndTheMarks_AreTheTileArea()
+    {
+        var layout = _layout with { TileCount = 40 };
+
+        Assert.True(layout.InTiles(layout.PanelLeft, layout.TilesTop + 1));
+        Assert.True(layout.InTiles(layout.TileScrollColumn + 1, layout.TilesTop));
+        Assert.False(layout.InTiles(layout.PanelLeft, layout.TileInfoRow));
     }
 }
