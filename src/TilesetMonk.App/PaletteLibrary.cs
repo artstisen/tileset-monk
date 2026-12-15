@@ -9,7 +9,7 @@ namespace TilesetMonk.App;
 /// </summary>
 public sealed class PaletteLibrary
 {
-    /// <summary>The most palettes kept.</summary>
+    /// <summary>The most saved palettes kept; the picture palette comes on top of them.</summary>
     public const int MaxSets = 99;
 
     /// <summary>Makes a library of saved palettes (1 to <see cref="MaxSets"/>), without a picture palette.</summary>
@@ -22,9 +22,9 @@ public sealed class PaletteLibrary
 
     private PaletteLibrary(Palette[] sets, Guid[]? ids, int selected, int? picture)
     {
-        if (sets.Length is 0 or > MaxSets)
+        if (sets.Length == 0 || sets.Length - (picture is null ? 0 : 1) > MaxSets)
         {
-            throw new ArgumentException($"A library holds 1 to {MaxSets} palettes; got {sets.Length}.", nameof(sets));
+            throw new ArgumentException($"A library holds 1 to {MaxSets} saved palettes and any picture palette; got {sets.Length}.", nameof(sets));
         }
 
         Sets = sets;
@@ -54,6 +54,9 @@ public sealed class PaletteLibrary
 
     public int Count => Sets.Count;
 
+    /// <summary>The number of saved palettes: all but the picture palette.</summary>
+    public int SavedCount => Picture is null ? Count : Count - 1;
+
     /// <summary>The palettes kept in the data folder: all but the picture palette, in order.</summary>
     public IEnumerable<Palette> Saved => Sets.Where((_, i) => i != Picture);
 
@@ -74,7 +77,7 @@ public sealed class PaletteLibrary
 
     /// <summary>
     /// The library with <paramref name="palette"/> as the picture palette, selected: it replaces the picture palette there is (which
-    /// keeps its id), or is added at the end.
+    /// keeps its id), or is added at the end, also to a library with <see cref="MaxSets"/> saved palettes.
     /// </summary>
     public PaletteLibrary WithPicture(Palette palette)
     {
@@ -86,25 +89,15 @@ public sealed class PaletteLibrary
             return new PaletteLibrary(sets, [.. Ids], index, index);
         }
 
-        if (Count >= MaxSets)
-        {
-            // A full library gives the last palette's place to the picture.
-            var sets = Sets.ToArray();
-            sets[^1] = palette;
-            Guid[] ids = [.. Ids];
-            ids[^1] = Guid.NewGuid();
-            return new PaletteLibrary(sets, ids, Count - 1, Count - 1);
-        }
-
         return new PaletteLibrary([.. Sets, palette], [.. Ids, Guid.NewGuid()], Count, Count);
     }
 
     /// <summary>The library with <paramref name="palette"/> added at the end and selected, as a saved palette.</summary>
-    /// <exception cref="InvalidOperationException">The library already holds <see cref="MaxSets"/> palettes.</exception>
+    /// <exception cref="InvalidOperationException">The library already holds <see cref="MaxSets"/> saved palettes.</exception>
     public PaletteLibrary Add(Palette palette)
     {
         ArgumentNullException.ThrowIfNull(palette);
-        if (Count >= MaxSets)
+        if (SavedCount >= MaxSets)
         {
             throw new InvalidOperationException($"There are {MaxSets} palettes already, the most kept.");
         }

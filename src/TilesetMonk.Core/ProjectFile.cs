@@ -26,7 +26,7 @@ public static class ProjectFile
         ArgumentException.ThrowIfNullOrEmpty(path);
         var document = project.Document;
         var folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
-        var rows = new List<string>(document.Rows);
+        var rows = new List<string?>(document.Rows);
         var text = new StringBuilder();
         for (var row = 0; row < document.Rows; row++)
         {
@@ -87,13 +87,15 @@ public static class ProjectFile
         Expect(dto.Format == ProjectFormat, $"Not a Tileset Monk project (format '{dto.Format}').");
         Expect(dto.Columns is >= 1 and <= TileDocument.MaxSize && dto.Rows is >= 1 and <= TileDocument.MaxSize, "The grid size is out of range.");
         Expect(dto.Cells.Count == dto.Rows, $"Expected {dto.Rows} rows of cells, found {dto.Cells.Count}.");
+        var cellRows = Required(dto.Cells, "A row of cells is missing.");
+        var colors = Required(dto.Palette, "A palette color is missing.");
 
         var tileset = FromDto(dto.Tileset);
-        var palette = Guard(() => new Palette(dto.Palette.Select(ParseColor)));
+        var palette = Guard(() => new Palette(colors.Select(ParseColor)));
         var cells = new TileCell[dto.Columns * dto.Rows];
         for (var row = 0; row < dto.Rows; row++)
         {
-            var parts = dto.Cells[row].Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            var parts = cellRows[row].Split(' ', StringSplitOptions.RemoveEmptyEntries);
             Expect(parts.Length == dto.Columns, $"Row {row} has {parts.Length} cells; expected {dto.Columns}.");
             for (var column = 0; column < dto.Columns; column++)
             {
@@ -111,16 +113,25 @@ public static class ProjectFile
         var source = dto.SourceImage is null ? null : Path.GetFullPath(Path.Combine(folder, dto.SourceImage));
         var conversion = dto.Conversion is null
             ? null
-            : new ConversionOptions
-            {
-                Columns = dto.Conversion.Columns,
-                Rows = dto.Conversion.Rows,
-                PaletteSize = dto.Conversion.PaletteSize,
-                KeepPalette = dto.Conversion.KeepPalette,
-                SampledPalette = dto.Conversion.SampledPalette,
-                Preprocessing = PreprocessingOf(dto.Conversion),
-            };
+            : ConversionOf(dto.Conversion);
         return new TileProject(document, source, conversion);
+    }
+
+    private static ConversionOptions ConversionOf(ConversionDto conversion)
+    {
+        Expect(
+            conversion.Columns is >= 1 and <= TileDocument.MaxSize && conversion.Rows is null or (>= 1 and <= TileDocument.MaxSize),
+            "The conversion grid size is out of range.");
+        Expect(conversion.PaletteSize is >= 1 and <= Palette.MaxColors, "The conversion palette size is out of range.");
+        return new ConversionOptions
+        {
+            Columns = conversion.Columns,
+            Rows = conversion.Rows,
+            PaletteSize = conversion.PaletteSize,
+            KeepPalette = conversion.KeepPalette,
+            SampledPalette = conversion.SampledPalette,
+            Preprocessing = PreprocessingOf(conversion),
+        };
     }
 
     private static Preprocessing PreprocessingOf(ConversionDto conversion)
@@ -142,7 +153,7 @@ public static class ProjectFile
             mode,
             conversion.Contrast)
         {
-            Shifts = [.. (conversion.Shifts ?? []).Select(shift => new ColorShift(ParseColor(shift.From), ParseColor(shift.To), shift.Range))],
+            Shifts = [.. Required(conversion.Shifts ?? [], "A color change is missing.").Select(shift => new ColorShift(ParseColor(shift.From), ParseColor(shift.To), shift.Range))],
         };
         return settings.IsValid
             ? settings
@@ -186,7 +197,19 @@ public static class ProjectFile
     private static Tileset FromDto(TilesetDto? dto)
     {
         Expect(dto is not null, "The tileset is missing.");
-        return Guard(() => new Tileset(dto.Tiles.Select(t => new Tile(t.Name, TileMask.Parse([.. t.Rows])))));
+        var tiles = Required(dto.Tiles, "A tile is missing.")
+            .Select(tile => new Tile(tile.Name, Guard(() => TileMask.Parse([.. Required(tile.Rows, $"A row of tile '{tile.Name}' is missing.")]))))
+            .ToList();
+        return Guard(() => new Tileset(tiles));
+    }
+
+    // The items of a list read from a file, which must all be there (a null item makes the file invalid).
+    private static List<T> Required<T>(List<T?> items, string message)
+        where T : class
+    {
+        var present = items.OfType<T>().ToList();
+        Expect(present.Count == items.Count, message);
+        return present;
     }
 
     private static TileCell ParseCell(string text, int row, int column)

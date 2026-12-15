@@ -143,12 +143,13 @@ public sealed class Session
     public event Action? AppearanceChanged;
 
     /// <summary>
-    /// Remembers the document and the tilesets before a change, for <see cref="Undo"/>. Call it once per user action (a whole
+    /// Remembers the document, the tilesets, the palettes, the owners of the document's tiles and colors, and the file and
+    /// conversion settings (<see cref="FileState"/>) before a change, for <see cref="Undo"/>. Call it once per user action (a whole
     /// paint stroke). <paramref name="markDirty"/> false for a change of the tilesets only, which leaves the document as saved.
     /// </summary>
     public void Checkpoint(bool markDirty = true)
     {
-        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins));
+        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, Files()));
         if (_undo.Count > MaxUndo)
         {
             _undo.RemoveAt(0);
@@ -1180,7 +1181,7 @@ public sealed class Session
     /// <summary>Gives a document without a source picture a new size, keeping the cells at the top-left; new cells are tile 0.</summary>
     public void ResizeDocument(int columns, int rows)
     {
-        var resized = new TileDocument(Document.Tileset, Document.Palette, columns, rows);
+        var resized = new TileDocument(Document.Tileset, Document.Palette, columns, rows) { Outline = Document.Outline };
         for (var y = 0; y < Math.Min(rows, Document.Rows); y++)
         {
             for (var x = 0; x < Math.Min(columns, Document.Columns); x++)
@@ -1292,8 +1293,9 @@ public sealed class Session
             return false;
         }
 
-        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins));
+        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files()));
         var snapshot = from[^1];
+        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, _sourceSize) = snapshot.Files;
         Document = snapshot.Document;
         Library = snapshot.Library.Select(Library.Selected);
         _origins = snapshot.Origins;
@@ -1306,9 +1308,23 @@ public sealed class Session
         return true;
     }
 
+    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, _sourceSize);
+
     // The document, the tilesets, the palettes and the owners of the document's tiles and colors as they were before a change.
     private sealed record Snapshot(
-        TileDocument Document, TilesetLibrary Library, Guid?[] Origins, PaletteLibrary Palettes, ColorOrigin?[] ColorOrigins);
+        TileDocument Document, TilesetLibrary Library, Guid?[] Origins, PaletteLibrary Palettes, ColorOrigin?[] ColorOrigins, FileState Files);
+
+    // The file and the conversion settings that go with a document, so undo after opening another file gives the earlier file
+    // back (a save then writes the file shown). The preprocessing is the user's setting and stays.
+    private readonly record struct FileState(
+        string? ProjectPath,
+        string? SourceImage,
+        int Columns,
+        int? Rows,
+        int PaletteSize,
+        bool KeepPalette,
+        bool SampledPalette,
+        (int Width, int Height)? SourceSize);
 
     // A color of a palette: the palette's id and the index in it.
     private readonly record struct ColorOrigin(Guid Palette, int Index);

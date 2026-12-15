@@ -128,4 +128,15 @@ public sealed class TileConverterTests
 
         Assert.Equal(8, document[0, 0].Tile);
     }
+
+    [Fact]
+    public void Samples_GridTooLarge_ThrowsArgumentException()
+    {
+        var picture = new RgbImage(100, 100, 0x808080);
+
+        var error = Assert.Throws<ArgumentException>(
+            () => TileConverter.Samples(picture, TestData.ExampleTiles(), new ConversionOptions { Columns = TileDocument.MaxSize, Rows = TileDocument.MaxSize }));
+
+        Assert.Contains("samples", error.Message, StringComparison.Ordinal);
+    }
 }

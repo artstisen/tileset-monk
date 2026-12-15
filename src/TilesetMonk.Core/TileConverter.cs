@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace TilesetMonk;
 
 /// <summary>
@@ -8,6 +10,12 @@ namespace TilesetMonk;
 /// </summary>
 public static class TileConverter
 {
+    /// <summary>
+    /// The most samples a conversion works with (columns x tile width x rows x tile height), so a large grid of large tiles cannot
+    /// overflow or take gigabytes of memory; 25 million is a 4096 x 1220 grid of 3 x 5 tiles.
+    /// </summary>
+    public const int MaxSamples = 25_000_000;
+
     /// <summary>
     /// The number of rows that keeps a picture's proportions with square tile pixels: a cell is as wide as the tile width and as
     /// high as the tile height.
@@ -102,6 +110,19 @@ public static class TileConverter
         var rows = options.Rows ?? RowsFor(image.Width, image.Height, options.Columns, tileset);
         ArgumentOutOfRangeException.ThrowIfLessThan(rows, 1, nameof(options));
         ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, TileDocument.MaxSize, nameof(options));
+
+        // The scaling also keeps every picture row at the new width, in three floats a sample.
+        long width = (long)options.Columns * tileset.Width;
+        var samples = width * rows * tileset.Height;
+        if (samples > MaxSamples || image.Height * width * 3 > int.MaxValue)
+        {
+            throw new ArgumentException(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"A grid of {options.Columns} x {rows} cells needs {samples:N0} samples; at most {MaxSamples:N0} fit. Choose fewer columns or rows."),
+                nameof(options));
+        }
+
         return (options.Columns, rows);
     }
 

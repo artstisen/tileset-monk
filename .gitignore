@@ -14,6 +14,7 @@ artifacts/
 # Test and analysis output
 TestResults/
 inspect.xml
+rider-report.xml
 *.trx
 *.coverage
 coverage*.xml

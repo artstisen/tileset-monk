@@ -32,7 +32,7 @@ public sealed class Tileset
             throw new ArgumentException($"A tileset holds at most {MaxTiles} tiles; got {_tiles.Length}.", nameof(tiles));
         }
 
-        Width = _tiles[0].Mask.Width;
+        Width = (_tiles[0] ?? throw new ArgumentNullException(nameof(tiles), "A tile is missing.")).Mask.Width;
         Height = _tiles[0].Mask.Height;
         foreach (var tile in _tiles)
         {

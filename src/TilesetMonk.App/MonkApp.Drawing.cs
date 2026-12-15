@@ -28,6 +28,8 @@ internal sealed partial class MonkApp
             _appearanceChanged = false;
         }
 
+        CloseStaleEditors();
+
         // A palette grown too large for the editor's colors (a color added while it is open) closes the editor.
         if (_colorEditor is { Target: not ColorEditorTarget.PictureColor } open
             && document.Palette.Count + EditorColorCount(open.Target) > Session.MaxColors)
@@ -53,10 +55,10 @@ internal sealed partial class MonkApp
         }
 
         var editor = _colorEditor;
-        var preview = _tab == PanelTab.Pre && !_showHelp && UpdatePreview() is not null ? _previewPalette : null;
+        var preview = _tab == PanelTab.Pre && UpdatePreview() is not null ? _previewPalette : null;
         canvas.Palette = preview is not null
             ? PreCanvasPalette(preview, document.Outline.Color)
-            : BuildCanvasPalette(document, editor);
+            : BuildCanvasPalette(document, editor is { Target: ColorEditorTarget.PictureColor } ? null : editor);
 
         // While the outline color is edited, the outline is shown in it, also when the outline is off.
         var showOutline = _tab == PanelTab.Tiles && (document.Outline.Visible || editor is { Target: ColorEditorTarget.Outline });
@@ -430,7 +432,7 @@ internal sealed partial class MonkApp
             layout.TilesetAddColumn,
             layout.PaletteSetRow,
             " + ",
-            palettes.Count < PaletteLibrary.MaxSets ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
+            palettes.SavedCount < PaletteLibrary.MaxSets ? button : new CellStyle(UiColors.Dim, UiColors.Bar));
         canvas.Write(layout.TilesetAddColumn + 4, layout.PaletteSetRow, "sets", dim);
 
         var brushText = string.Create(

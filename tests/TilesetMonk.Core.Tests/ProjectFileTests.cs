@@ -118,4 +118,43 @@ public sealed class ProjectFileTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
     }
+
+    [Fact]
+    public void Load_ToneAtSmallestInt_ThrowsInvalidData()
+    {
+        var path = Path.Combine(_folder, "min.tmonk");
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: new ConversionOptions { Columns = 8 }), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"dark\": 0", "\"dark\": -2147483648", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
+
+    [Theory]
+    [InlineData("\"columns\": 77", "\"columns\": 0")]
+    [InlineData("\"columns\": 77", "\"columns\": 5000")]
+    [InlineData("\"paletteSize\": 32", "\"paletteSize\": 0")]
+    [InlineData("\"rows\": null", "\"rows\": -3")]
+    public void Load_ConversionSettingOutOfRange_ThrowsInvalidData(string setting, string bad)
+    {
+        var path = Path.Combine(_folder, "conversion.tmonk");
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: new ConversionOptions { Columns = 77 }), path);
+        var text = File.ReadAllText(path);
+        Assert.Contains(setting, text, StringComparison.Ordinal);
+        File.WriteAllText(path, text.Replace(setting, bad, StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
+
+    [Theory]
+    [InlineData("\"tiles\": [")]
+    [InlineData("\"rows\": [")]
+    public void LoadTileset_NullItemInList_ThrowsInvalidData(string list)
+    {
+        var path = Path.Combine(_folder, "null.tiles");
+        ProjectFile.SaveTileset(TestData.SampleDocument().Tileset, path);
+        var text = File.ReadAllText(path);
+        File.WriteAllText(path, text.Insert(text.IndexOf(list, StringComparison.Ordinal) + list.Length, "null, "));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.LoadTileset(path));
+    }
 }

@@ -51,8 +51,11 @@ public readonly record struct Preprocessing(
 
     /// <summary>True when every value is within its range.</summary>
     public bool IsValid =>
-        Math.Abs(Dark) <= MaxTone && Math.Abs(Mid) <= MaxTone && Math.Abs(Bright) <= MaxTone && Sharpen is >= 0 and <= MaxSharpen
-        && Math.Abs(Saturation) <= MaxTone && Math.Abs(Contrast) <= MaxTone && Enum.IsDefined(Mode) && Shifts.Length <= MaxShifts && Shifts.All(shift => shift.IsValid);
+        IsTone(Dark) && IsTone(Mid) && IsTone(Bright) && Sharpen is >= 0 and <= MaxSharpen
+        && IsTone(Saturation) && IsTone(Contrast) && Enum.IsDefined(Mode) && Shifts.Length <= MaxShifts && Shifts.All(shift => shift.IsValid);
+
+    // A range check, not Math.Abs, which throws for int.MinValue.
+    private static bool IsTone(int value) => value is >= -MaxTone and <= MaxTone;
 
     /// <summary>True when both change the samples the same way, color changes included.</summary>
     public bool Equals(Preprocessing other) =>

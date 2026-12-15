@@ -33,6 +33,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private PaletteLibrary? _savedPalettes;
     private bool _showHelp;
 
+    // The palette a palette color editor and the tileset a tile editor were opened for.
+    private Guid _editorPalette;
+    private Guid _editorTileset;
+
     // True while the color editor waits for a color code typed on the command line (its Hex button).
     private bool _hexInput;
     private int _helpTop;
@@ -80,23 +84,32 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         while (true)
         {
             var input = await canvas.Input.ReadAsync(cancellationToken).ConfigureAwait(false);
-
-            // Handle everything waiting (a fast mouse drag sends many moves) before drawing once.
-            var keepRunning = Handle(input);
-            while (keepRunning && canvas.Input.TryRead(out var more))
+            try
             {
-                keepRunning = Handle(more);
-            }
+                // Handle everything waiting (a fast mouse drag sends many moves) before drawing once.
+                var keepRunning = Handle(input);
+                while (keepRunning && canvas.Input.TryRead(out var more))
+                {
+                    keepRunning = Handle(more);
+                }
 
-            if (!keepRunning)
+                if (!keepRunning)
+                {
+                    canvas.Exit();
+                    return;
+                }
+
+                SaveTilesetsIfChanged();
+                SavePalettesIfChanged();
+                Draw();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                canvas.Exit();
-                return;
+                // The outermost boundary: an error no command expected would otherwise close the window and lose the drawing.
+                // The editors and questions are closed, so the screen can be drawn again; a second failure ends the program.
+                Recover(ex);
+                Draw();
             }
-
-            SaveTilesetsIfChanged();
-            SavePalettesIfChanged();
-            Draw();
         }
     }
 
@@ -604,6 +617,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _editingTile = null;
         _showHelp = false;
         _colorEditor = new ColorEditor(target, original, index);
+        _editorPalette = _session.Palettes.CurrentId;
         Say("Click a variation or a palette color to select it; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
     }
 
@@ -767,6 +781,36 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
+    // An editor for a palette color belongs to the palette it was opened for, and a tile editor to its tileset: when another
+    // palette or tileset is shown (a pick, a command), or the index is gone, the editor closes.
+    private void CloseStaleEditors()
+    {
+        if (_colorEditor is { Target: ColorEditorTarget.PaletteColor } editor
+            && (_session.Palettes.CurrentId != _editorPalette || editor.Index >= _session.Colors.Count))
+        {
+            _colorEditor = null;
+        }
+
+        if (_editingTile is { } tile && (_session.Library.CurrentId != _editorTileset || tile >= _session.Tiles.Count))
+        {
+            _editingTile = null;
+        }
+    }
+
+    private void Recover(Exception error)
+    {
+        _colorEditor = null;
+        _editingTile = null;
+        _hexInput = false;
+        _confirm = null;
+        _stroke = Stroke.None;
+        _showHelp = false;
+        _tab = PanelTab.Tiles;
+        _commandLine.Clear();
+        ClampView();
+        Say($"That did not work ({error.GetType().Name}: {error.Message}). The drawing is kept; Ctrl+Z undoes the last change.", error: true);
+    }
+
     private void PressInPanel(MouseEvent mouse, ScreenLayout layout)
     {
         if (layout.TabAt(mouse.Column, mouse.Row) is { } tab)
@@ -897,7 +941,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             _session.Brush = _session.Brush with { Tile = tile };
             if (mouse.Button == MouseButton.Right || _editingTile is not null)
             {
-                _editingTile = tile;
+                EditTile(tile);
             }
         }
         else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } color

@@ -221,13 +221,14 @@ internal sealed partial class MonkApp
                 Say($"Saved {session.Tiles.Count} tiles to {tilesFile}");
                 break;
             case "edit":
-                _editingTile = args.Length > 0 ? Number(args[0], 0, session.Tiles.Count - 1) : session.Brush.Tile;
-                session.Brush = session.Brush with { Tile = _editingTile.Value };
+                var edited = args.Length > 0 ? Number(args[0], 0, session.Tiles.Count - 1) : session.Brush.Tile;
+                EditTile(edited);
+                session.Brush = session.Brush with { Tile = edited };
                 Say("Click pixels to set or clear them. Esc or 'done' when finished.");
                 break;
             case "newtile":
                 var index = session.AddTile(args.Length > 0 ? string.Join(' ', args) : $"tile{session.Tiles.Count + 1}");
-                _editingTile = index;
+                EditTile(index);
                 session.Brush = session.Brush with { Tile = index };
                 Say($"Tile {index} added. Click pixels to draw it.");
                 break;
@@ -415,6 +416,14 @@ internal sealed partial class MonkApp
 
     // The tile editor shows a tile of the tileset in the panel, so it closes when another tileset is shown.
     private void EndTileEditing() => _editingTile = null;
+
+    // The tile editor takes the view, so a color editor open over it closes (it would take clicks and keys unseen).
+    private void EditTile(int tile)
+    {
+        _editingTile = tile;
+        _editorTileset = _session.Library.CurrentId;
+        _colorEditor = null;
+    }
 
     private void RecolorEmpty(string[] args)
     {

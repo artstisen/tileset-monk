@@ -3,14 +3,15 @@ using System.Text.Json.Serialization;
 namespace TilesetMonk;
 
 // The JSON shape of project and tileset files, read and written by ProjectFile. The records and the source-generated context are
-// one small feature (the file format), so they share this file.
+// one small feature (the file format), so they share this file. Items of lists are nullable: the JSON reader checks properties
+// for null but not the items of a list, so ProjectFile checks them (Required).
 internal sealed record ProjectDto(
     string Format,
     TilesetDto Tileset,
-    List<string> Palette,
+    List<string?> Palette,
     int Columns,
     int Rows,
-    List<string> Cells,
+    List<string?> Cells,
     string? SourceImage = null,
     ConversionDto? Conversion = null,
     OutlineDto? Outline = null);
@@ -26,7 +27,7 @@ internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteS
     int Saturation = 0,
     bool Invert = false,
     string? Mode = null,
-    List<ShiftDto>? Shifts = null,
+    List<ShiftDto?>? Shifts = null,
     int Contrast = 0);
 
 // A preprocessing color change: from and to as #rrggbb.
@@ -34,9 +35,9 @@ internal sealed record ShiftDto(string From, string To, int Range);
 
 internal sealed record TilesetFileDto(string Format, TilesetDto Tileset);
 
-internal sealed record TilesetDto(int Width, int Height, List<TileDto> Tiles);
+internal sealed record TilesetDto(int Width, int Height, List<TileDto?> Tiles);
 
-internal sealed record TileDto(string Name, List<string> Rows);
+internal sealed record TileDto(string Name, List<string?> Rows);
 
 [JsonSourceGenerationOptions(
     WriteIndented = true,

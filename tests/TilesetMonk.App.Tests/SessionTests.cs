@@ -1192,4 +1192,86 @@ public sealed class SessionTests
         Assert.True(ColorMath.ToOklch(session.Colors[1]).L > ColorMath.ToOklch(0x808080).L);
         Assert.Equal(0xFFFFFFu, session.Colors[2]);
     }
+
+    [Fact]
+    public void Undo_AfterOpeningAnotherProject_GivesTheEarlierFileBack()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var first = Path.Combine(folder, "first.tmonk");
+            var second = Path.Combine(folder, "second.tmonk");
+            new Session { Columns = 7 }.SaveProject(first);
+            new Session { Columns = 9 }.SaveProject(second);
+            var session = new Session();
+            session.OpenProject(first);
+            session.OpenProject(second);
+
+            session.Undo();
+
+            Assert.Equal(first, session.ProjectPath);
+            Assert.Equal(7, session.Columns);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Undo_AfterColorsFrom_KeepsNoPaletteAnyMore()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "colors.png");
+            ImageFile.SavePng(new RgbImage(2, 1, 0x336699), picture);
+            var session = new Session();
+            session.UsePaletteFrom(picture);
+
+            session.Undo();
+
+            Assert.False(session.KeepPalette);
+            Assert.False(session.SampledPalette);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void OpenPicture_FullPaletteLibrary_KeepsEverySavedPalette()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
+            var session = new Session { Columns = 2 };
+            var saved = Enumerable.Range(0, PaletteLibrary.MaxSets).Select(i => new Palette([(uint)i])).ToArray();
+            session.StartWith(new PaletteLibrary(saved));
+
+            session.OpenPicture(picture);
+
+            Assert.Equal(saved, session.Palettes.Saved);
+            Assert.True(session.Palettes.PictureSelected);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ResizeDocument_OutlineOn_KeepsTheOutline()
+    {
+        var session = new Session();
+        session.SetOutline(session.Document.Outline with { Visible = true, Width = 0.3 });
+
+        session.ResizeDocument(10, 4);
+
+        Assert.True(session.Document.Outline.Visible);
+        Assert.Equal(0.3, session.Document.Outline.Width);
+    }
 }

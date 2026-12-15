@@ -73,7 +73,7 @@ public sealed class TileMask : IEquatable<TileMask>
             throw new ArgumentException("At least one row is required.", nameof(rows));
         }
 
-        var width = rows[0].Length;
+        var width = (rows[0] ?? throw new ArgumentException("Rows cannot be null.", nameof(rows))).Length;
         var pixels = new bool[width * rows.Length];
         for (var y = 0; y < rows.Length; y++)
         {

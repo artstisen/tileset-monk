@@ -79,7 +79,7 @@ internal sealed partial class MonkApp
             samples = _session.PreviewSamples(PreviewSettings());
             _previewError = null;
         }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
             _previewError = ex.Message;
             samples = null;
@@ -121,7 +121,7 @@ internal sealed partial class MonkApp
         canvas.Fill(view, ' ', outside);
         if (UpdatePreview() is not { } samples)
         {
-            var text = _previewError is { } error ? $"The picture cannot be read: {error}" : "Open a picture to see it here: open <picture>";
+            var text = _previewError is { } error ? $"No preview: {error}" : "Open a picture to see it here: open <picture>";
             canvas.Write(view.X + 1, view.Y + 1, text, new CellStyle(_previewError is null ? UiColors.Text : UiColors.Error, UiColors.Void));
             return;
         }
