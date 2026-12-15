@@ -29,21 +29,28 @@ internal sealed partial class MonkApp
         }
 
         // A palette grown too large for the editor's colors (a color added while it is open) closes the editor.
-        if (_colorEditor is { } open && document.Palette.Count + EditorColorCount(open.Target) > Session.MaxColors)
+        if (_colorEditor is { Target: not ColorEditorTarget.PictureColor } open
+            && document.Palette.Count + EditorColorCount(open.Target) > Session.MaxColors)
         {
             _colorEditor = null;
         }
 
-        // The editors belong to the Tiles tab: opening one (by a command) shows that tab.
-        if (_tab == PanelTab.Pre && (_editingTile is not null || _colorEditor is not null))
+        // The editors belong to the Tiles tab, but for a picture color's, which belongs to the Pre tab: opening one (by a command)
+        // shows that tab.
+        if (_tab == PanelTab.Pre && (_editingTile is not null || _colorEditor is { Target: not ColorEditorTarget.PictureColor }))
         {
             _tab = PanelTab.Tiles;
+        }
+
+        if (_tab == PanelTab.Tiles && _colorEditor is { Target: ColorEditorTarget.PictureColor })
+        {
+            _colorEditor = null;
         }
 
         var editor = _colorEditor;
         var preview = _tab == PanelTab.Pre && !_showHelp && UpdatePreview() is not null ? _previewPalette : null;
         canvas.Palette = preview is not null
-            ? CanvasMapping.PaletteFor(preview, document.Outline.Color)
+            ? PreCanvasPalette(preview, document.Outline.Color)
             : BuildCanvasPalette(document, editor);
 
         // While the outline color is edited, the outline is shown in it, also when the outline is off.
@@ -61,6 +68,10 @@ internal sealed partial class MonkApp
         else if (_tab == PanelTab.Pre)
         {
             DrawPreview(layout);
+            if (preview is not null && editor is { Target: ColorEditorTarget.PictureColor })
+            {
+                DrawColorEditor(layout, editor);
+            }
         }
         else if (_editingTile is { } tile)
         {
@@ -233,7 +244,8 @@ internal sealed partial class MonkApp
     private void DrawColorEditor(ScreenLayout layout, ColorEditor editor)
     {
         var palette = _session.Colors;
-        var place = ColorEditorLayout.For(layout.View, palette.Count);
+        var paletteCount = EditorPaletteCount(editor);
+        var place = ColorEditorLayout.For(layout.View, paletteCount);
         var text = UiColors.Normal;
         var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
         var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
@@ -246,6 +258,7 @@ internal sealed partial class MonkApp
         {
             ColorEditorTarget.PaletteColor => string.Create(CultureInfo.InvariantCulture, $"Color {editor.Index}"),
             ColorEditorTarget.Outline => "Outline color",
+            ColorEditorTarget.PictureColor => "Picture color",
             _ => "Canvas color",
         };
         canvas.Write(place.Left, place.Top, title, heading);
@@ -253,11 +266,14 @@ internal sealed partial class MonkApp
         canvas.Write(place.New.X, place.Top + 2, $"New {ColorMath.ToHex(editor.Current)}", text);
         canvas.Fill(place.Old, ' ', new CellStyle(UiColors.Text, Slot(0)));
         canvas.Fill(place.New, ' ', new CellStyle(UiColors.Text, Slot(1)));
-        canvas.Write(place.Left, place.PaletteTop - 1, "Palette: start from a color", dim);
-        for (var i = 0; i < palette.Count; i++)
+        if (paletteCount > 0)
         {
-            var (column, row) = place.PaletteSwatch(i);
-            canvas.Write(column, row, "  ", new CellStyle(UiColors.Text, SlotOf(i)));
+            canvas.Write(place.Left, place.PaletteTop - 1, "Palette: start from a color", dim);
+            for (var i = 0; i < palette.Count; i++)
+            {
+                var (column, row) = place.PaletteSwatch(i);
+                canvas.Write(column, row, "  ", new CellStyle(UiColors.Text, SlotOf(i)));
+            }
         }
 
         canvas.Write(place.Left, place.GridTop - 1, "Hue left/right, lighter up", dim);

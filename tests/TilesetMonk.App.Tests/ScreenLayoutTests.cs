@@ -223,7 +223,7 @@ public sealed class ScreenLayoutTests
     [Fact]
     public void PreActionRow_UnderSettings_HasResetAndProcess()
     {
-        Assert.Equal(_layout.PreRow(PreSetting.Sharpen) + 2, _layout.PreActionRow);
+        Assert.Equal(_layout.PreModeRow + 2, _layout.PreActionRow);
         Assert.True(_layout.IsPreReset(_layout.PanelLeft + 6, _layout.PreActionRow));
         Assert.True(_layout.IsPreProcess(_layout.PreProcessColumn + 8, _layout.PreActionRow));
         Assert.False(_layout.IsPreReset(_layout.PanelLeft + 7, _layout.PreActionRow));
@@ -239,7 +239,7 @@ public sealed class ScreenLayoutTests
         Assert.Null(_layout.GenerateButtonAt(_layout.PrePlusColumn, _layout.GenerateHeadingRow));
         Assert.True(_layout.IsGenerate(_layout.PanelLeft + 9, _layout.GenerateButtonRow));
         Assert.False(_layout.IsGenerate(_layout.PanelLeft + 10, _layout.GenerateButtonRow));
-        Assert.Equal(_layout.GenerateButtonRow + 2, _layout.PreHintsTop);
+        Assert.Equal(_layout.GenerateButtonRow + 2, _layout.ShiftHeadingRow);
     }
 
     [Fact]
@@ -250,5 +250,29 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsRender(_layout.TilesetAddColumn + 8, _layout.RandomRow));
         Assert.False(_layout.IsRender(_layout.TilesetAddColumn, _layout.TilesetRow));
         Assert.False(_layout.IsRandomToggle(_layout.RenderColumn, _layout.RandomRow));
+    }
+
+    [Fact]
+    public void PreModeRow_UnderSettings_HasInvertAndMode()
+    {
+        Assert.Equal(_layout.PreRow(PreSetting.Sharpen) + 1, _layout.PreModeRow);
+        Assert.Equal(_layout.PreModeRow + 2, _layout.PreActionRow);
+        Assert.True(_layout.IsPreInvert(_layout.PanelLeft + 7, _layout.PreModeRow));
+        Assert.True(_layout.IsPreMode(_layout.PreModeColumn + 6, _layout.PreModeRow));
+        Assert.False(_layout.IsPreInvert(_layout.PanelLeft + 8, _layout.PreModeRow));
+        Assert.False(_layout.IsPreMode(_layout.PreModeColumn, _layout.PreActionRow));
+    }
+
+    [Fact]
+    public void ShiftAt_ShiftRows_GivesIndexAndPart()
+    {
+        Assert.Equal(_layout.GenerateButtonRow + 2, _layout.ShiftHeadingRow);
+        Assert.Equal((0, ShiftPart.Select), _layout.ShiftAt(_layout.PanelLeft, _layout.ShiftRow(0)));
+        Assert.Equal((2, ShiftPart.Edit), _layout.ShiftAt(_layout.PanelLeft + 4, _layout.ShiftRow(2)));
+        Assert.Equal((7, ShiftPart.Remove), _layout.ShiftAt(_layout.ShiftRemoveColumn + 2, _layout.ShiftRow(7)));
+        Assert.Null(_layout.ShiftAt(_layout.PanelLeft, _layout.ShiftRow(8)));
+        Assert.Null(_layout.ShiftAt(_layout.ShiftRemoveColumn + 3, _layout.ShiftRow(0)));
+        Assert.Equal(1, _layout.ShiftRangeButtonAt(_layout.PrePlusColumn, _layout.ShiftRangeRow));
+        Assert.Equal(_layout.ShiftRow(Preprocessing.MaxShifts) + 1, _layout.PreHintsTop);
     }
 }

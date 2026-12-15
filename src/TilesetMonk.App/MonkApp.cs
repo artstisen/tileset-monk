@@ -592,6 +592,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 _session.SetOutline(_session.Document.Outline with { Visible = true, Color = editor.Current });
                 Say($"Outline color set to {color} (was {was}). Ctrl+Z undoes it.");
                 break;
+            case ColorEditorTarget.PictureColor:
+                UsePictureColor(editor);
+                break;
             default:
                 RunSafely(() => SetCanvasColor(editor.Current));
                 break;
@@ -607,6 +610,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             : string.Create(CultureInfo.InvariantCulture, $"Canvas color set to {ColorMath.ToHex(color)} (was {ColorMath.ToHex(was.Value)}): {changed} empty cells. Ctrl+Z undoes it."));
     }
 
+    // The color editor shows the palette to start from, but for a picture color: the Pre tab's canvas palette holds the preview.
+    private int EditorPaletteCount(ColorEditor editor) => editor.Target == ColorEditorTarget.PictureColor ? 0 : _session.Colors.Count;
+
     // The canvas colors the editor needs after the document's: its swatches, and for the canvas color one more, in which the empty
     // cells are shown while the color is chosen.
     private static int EditorColorCount(ColorEditorTarget target) =>
@@ -621,7 +627,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
 
         var palette = _session.Colors;
-        var place = ColorEditorLayout.For(layout.View, palette.Count);
+        var place = ColorEditorLayout.For(layout.View, EditorPaletteCount(editor));
         if (!place.Box.Contains(mouse.Column, mouse.Row))
         {
             return false;
@@ -653,13 +659,18 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private void PressInView(MouseEvent mouse, ScreenLayout layout, int docX, int docY)
     {
-        // The preview is only looked at: the left and middle buttons scroll it.
+        // In the preview, a left-click picks a picture color to change; Ctrl+left and the middle button scroll it.
         if (_tab == PanelTab.Pre)
         {
-            if (mouse.Button is MouseButton.Left or MouseButton.Middle)
+            var control = (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+            if (mouse.Button is MouseButton.Middle || (mouse.Button is MouseButton.Left && control))
             {
                 _stroke = Stroke.Pan;
                 _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
+            }
+            else if (mouse.Button is MouseButton.Left && !PressInColorEditor(mouse, layout))
+            {
+                RunSafely(() => PickPictureColor(mouse, layout));
             }
 
             return;

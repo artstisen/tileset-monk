@@ -1120,4 +1120,50 @@ public sealed class SessionTests
     [Fact]
     public void GenerateTileset_NoPicture_Throws() =>
         Assert.Throws<InvalidOperationException>(() => new Session().GenerateTileset(8, 2));
+
+    [Fact]
+    public void SourceColorAt_Preprocessing_GivesThePicturesOwnColor()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x8A6A5A), picture);
+            var session = new Session { Columns = 2 };
+            session.OpenPicture(picture);
+            session.Preprocessing = new Preprocessing(Invert: true);
+
+            Assert.Equal(0x8A6A5Au, session.SourceColorAt(1, 2));
+            Assert.Equal(0x8A6A5Au ^ 0xFFFFFF, session.PreviewSamples()![1, 2]);
+            Assert.Null(session.SourceColorAt(6, 0));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void PreviewSamples_OtherSettings_UsesThemAndKeepsTheSessions()
+    {
+        var folder = Directory.CreateTempSubdirectory("tmonk-session-").FullName;
+        try
+        {
+            var picture = Path.Combine(folder, "picture.png");
+            ImageFile.SavePng(new RgbImage(6, 10, 0x8A6A5A), picture);
+            var session = new Session { Columns = 2 };
+            session.OpenPicture(picture);
+            var tried = new Preprocessing { Shifts = [new ColorShift(0x8A6A5A, 0x2050C0)] };
+
+            var samples = session.PreviewSamples(tried)!;
+
+            Assert.True(ColorMath.Distance(samples[0, 0], 0x2050C0) <= 12, ColorMath.ToHex(samples[0, 0]));
+            Assert.True(session.Preprocessing.IsNone);
+            Assert.Equal(0x8A6A5Au, session.PreviewSamples()![0, 0]);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

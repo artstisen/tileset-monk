@@ -115,6 +115,91 @@ public sealed class PreprocessorTests
         Assert.Equal(before.L, after.L, 2);
     }
 
+    [Fact]
+    public void Apply_Invert_MakesANegative()
+    {
+        uint[] samples = [0x000000, 0xFFFFFF, 0x2050C0];
+
+        var result = Preprocessor.Apply(samples, 3, 1, new Preprocessing(Invert: true));
+
+        Assert.Equal([0xFFFFFFu, 0x000000u, 0xDFAF3Fu], result);
+    }
+
+    [Fact]
+    public void Apply_Gray_RemovesSaturationAndKeepsLightness()
+    {
+        uint[] samples = [0xA03020];
+
+        var result = Preprocessor.Apply(samples, 1, 1, new Preprocessing(Saturation: 80, Mode: ColorMode.Gray));
+
+        Assert.True(ColorMath.ToOklch(result[0]).C < 0.001);
+        Assert.Equal(ColorMath.ToOklch(samples[0]).L, ColorMath.ToOklch(result[0]).L, 2);
+    }
+
+    [Fact]
+    public void Apply_BlackWhite_SplitsAtMiddleLightness()
+    {
+        uint[] samples = [0x303030, 0x606060, 0xA0A0A0, 0xE04020];
+
+        var result = Preprocessor.Apply(samples, 4, 1, new Preprocessing(Mode: ColorMode.BlackWhite));
+
+        Assert.Equal([0x000000u, 0x000000u, 0xFFFFFFu, 0xFFFFFFu], result);
+    }
+
+    [Fact]
+    public void Apply_BlackWhiteMidRaised_MakesMoreWhite()
+    {
+        uint[] samples = [0x606060];
+
+        var result = Preprocessor.Apply(samples, 1, 1, new Preprocessing(Mid: 100, Mode: ColorMode.BlackWhite));
+
+        Assert.Equal(0xFFFFFFu, result[0]);
+    }
+
+    [Fact]
+    public void Apply_ColorShift_MovesTheColorAndNearOnesButNotFarOnes()
+    {
+        uint[] samples = [0x8A6A5A, 0x8E6E5C, 0x2050C0];
+        var settings = new Preprocessing { Shifts = [new ColorShift(0x8A6A5A, 0x4060A0)] };
+
+        var result = Preprocessor.Apply(samples, 3, 1, settings);
+
+        Assert.True(ColorMath.Distance(result[0], 0x4060A0) <= 12, ColorMath.ToHex(result[0]));
+        Assert.True(ColorMath.Distance(result[1], 0x4060A0) < ColorMath.Distance(samples[1], 0x4060A0), ColorMath.ToHex(result[1]));
+        Assert.Equal(samples[2], result[2]);
+    }
+
+    [Fact]
+    public void Apply_ColorShiftThenInvert_ShiftsTheOriginalColor()
+    {
+        uint[] samples = [0x8A6A5A];
+        var settings = new Preprocessing(Invert: true) { Shifts = [new ColorShift(0x8A6A5A, 0x000000)] };
+
+        var result = Preprocessor.Apply(samples, 1, 1, settings);
+
+        Assert.True(ColorMath.Distance(result[0], 0xFFFFFF) <= 12, ColorMath.ToHex(result[0]));
+    }
+
+    [Fact]
+    public void Equals_SameShiftsInNewArrays_AreEqual()
+    {
+        var a = new Preprocessing(Dark: 5) { Shifts = [new ColorShift(1, 2)] };
+        var b = new Preprocessing(Dark: 5) { Shifts = [new ColorShift(1, 2)] };
+
+        Assert.Equal(a, b);
+        Assert.Equal(a.GetHashCode(), b.GetHashCode());
+        Assert.NotEqual(a, b with { Shifts = [] });
+        Assert.True(new Preprocessing { Shifts = [] }.IsNone);
+    }
+
+    [Fact]
+    public void Apply_TooManyShifts_Throws()
+    {
+        var settings = new Preprocessing { Shifts = [.. Enumerable.Range(0, Preprocessing.MaxShifts + 1).Select(i => new ColorShift((uint)i, 0))] };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Preprocessor.Apply([0], 1, 1, settings));
+    }
+
     [Theory]
     [InlineData(101, 0, 0, 0, 0)]
     [InlineData(0, 0, -101, 0, 0)]

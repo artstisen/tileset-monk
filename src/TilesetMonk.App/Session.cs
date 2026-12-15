@@ -21,7 +21,9 @@ public sealed class Session
 
     // The source picture as last read, so the preview of the preprocessing does not read the file again for every change.
     private (string Path, RgbImage Picture)? _picture;
-    private (RgbImage Picture, int Columns, int? Rows, int TileWidth, int TileHeight, Preprocessing Settings)? _previewKey;
+    private (RgbImage Picture, int Columns, int? Rows, int TileWidth, int TileHeight)? _sourceKey;
+    private RgbImage? _sourceSamples;
+    private (RgbImage Source, Preprocessing Settings)? _previewKey;
     private RgbImage? _previewSamples;
 
     // True from a conversion until the next change; see HasUnsavedEdits.
@@ -1191,12 +1193,12 @@ public sealed class Session
     }
 
     /// <summary>
-    /// The samples the next conversion fits the tiles to (the picture scaled to the grid, with <see cref="Preprocessing"/>), or
-    /// null without a source picture. Kept until the picture, the grid, the tile size or the preprocessing changes.
+    /// The picture scaled to the grid, before any preprocessing, or null without a source picture. Kept until the picture, the
+    /// grid or the tile size changes.
     /// </summary>
     /// <exception cref="IOException">The picture cannot be read.</exception>
     /// <exception cref="InvalidDataException">The picture is not a picture the app reads.</exception>
-    public RgbImage? PreviewSamples()
+    public RgbImage? SourceSamples()
     {
         if (SourceImage is null)
         {
@@ -1204,15 +1206,43 @@ public sealed class Session
         }
 
         var picture = _picture is var (path, cached) && path == SourceImage ? cached : LoadPicture(SourceImage);
-        var key = (picture, Columns, Rows, Tiles.Width, Tiles.Height, Preprocessing);
+        var key = (picture, Columns, Rows, Tiles.Width, Tiles.Height);
+        if (_sourceSamples is null || _sourceKey != key)
+        {
+            _sourceSamples = TileConverter.Samples(picture, Tiles, Options() with { Preprocessing = default });
+            _sourceKey = key;
+        }
+
+        return _sourceSamples;
+    }
+
+    /// <summary>
+    /// The samples a conversion fits the tiles to (<see cref="SourceSamples"/> with <see cref="Preprocessing"/>, or with other
+    /// settings, as tried in the color editor), or null without a source picture. Kept until the samples or settings change.
+    /// </summary>
+    /// <param name="settings">Settings to use instead of <see cref="Preprocessing"/>.</param>
+    /// <exception cref="IOException">The picture cannot be read.</exception>
+    /// <exception cref="InvalidDataException">The picture is not a picture the app reads.</exception>
+    public RgbImage? PreviewSamples(Preprocessing? settings = null)
+    {
+        if (SourceSamples() is not { } source)
+        {
+            return null;
+        }
+
+        var key = (source, settings ?? Preprocessing);
         if (_previewSamples is null || _previewKey != key)
         {
-            _previewSamples = TileConverter.Samples(picture, Tiles, Options());
+            _previewSamples = TileConverter.Preprocess(source, key.Item2);
             _previewKey = key;
         }
 
         return _previewSamples;
     }
+
+    /// <summary>The picture's own color of a sample (before preprocessing), or null outside the samples or without a picture.</summary>
+    public uint? SourceColorAt(int x, int y) =>
+        SourceSamples() is { } source && x >= 0 && y >= 0 && x < source.Width && y < source.Height ? source[x, y] : null;
 
     private RgbImage LoadPicture(string path)
     {

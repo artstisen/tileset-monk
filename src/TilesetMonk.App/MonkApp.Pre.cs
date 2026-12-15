@@ -7,21 +7,18 @@ namespace TilesetMonk.App;
 // The panel's Pre tab: the preprocessing of the picture, and a preview of the samples the tiles are fitted to.
 internal sealed partial class MonkApp
 {
-    // The preview has at most this many colors: the canvas palette holds the document's 240, less room for the interface.
+    // The preview has at most this many colors: the canvas palette holds the document's 240, less room for the interface, the
+    // colors of the color changes (16) and, while the color editor is open, its 58 swatches.
     private const int PreviewColors = 200;
+    private const int PreviewColorsWhileEditing = 160;
 
     private static readonly string[] _preHints =
     [
-        "The view shows the",
-        "samples the tiles are",
-        "fitted to: 3 x 5 a cell,",
-        "2 in each screen cell,",
-        $"up to {PreviewColors} colors.",
+        "Click the view: change a",
+        "color of the picture.",
+        "Ctrl+drag, wheel: scroll.",
+        "B&W: Mid moves the split.",
         "- and + step 5, Shift 20.",
-        "Process converts again.",
-        "Generate adds a tileset",
-        "made for this picture;",
-        "Process converts with it.",
     ];
 
     private const int GenerateMinCount = 4;
@@ -35,6 +32,7 @@ internal sealed partial class MonkApp
     private RgbImage? _previewSamples;
     private Palette? _previewPalette;
     private byte[] _previewIndexes = [];
+    private int _previewColorCount;
     private string? _previewError;
 
     private void SwitchTab(PanelTab tab)
@@ -44,12 +42,12 @@ internal sealed partial class MonkApp
             return;
         }
 
-        // The editors belong to the Tiles tab, so the Pre tab closes them; the view keeps showing about the same part of the
-        // picture (a cell is 3 samples wide and 2.5 screen cells high in the preview).
+        // Each tab closes the other's editors; the view keeps showing about the same part of the picture (a cell is 3 samples wide
+        // and 2.5 screen cells high in the preview).
         var tiles = _session.Tiles;
+        _colorEditor = null;
         if (tab == PanelTab.Pre)
         {
-            _colorEditor = null;
             _editingTile = null;
             _viewX *= tiles.Width;
             _viewY = _viewY * tiles.Height / 2;
@@ -63,7 +61,9 @@ internal sealed partial class MonkApp
         _tab = tab;
         ClampView();
         Say(tab == PanelTab.Pre
-            ? _session.SourceImage is null ? "Pre: open a picture first." : "Pre: change the tones and sharpening, then Process."
+            ? _session.SourceImage is null
+                ? "Pre: open a picture first."
+                : "Pre: change the tones, or click the view to change a color; then Process. Ctrl+drag scrolls."
             : "Tiles.");
     }
 
@@ -76,7 +76,7 @@ internal sealed partial class MonkApp
         RgbImage? samples;
         try
         {
-            samples = _session.PreviewSamples();
+            samples = _session.PreviewSamples(PreviewSettings());
             _previewError = null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
@@ -85,13 +85,14 @@ internal sealed partial class MonkApp
             samples = null;
         }
 
-        if (samples is null || ReferenceEquals(samples, _previewSamples))
+        var colorCount = _colorEditor is { Target: ColorEditorTarget.PictureColor } ? PreviewColorsWhileEditing : PreviewColors;
+        if (samples is null || (ReferenceEquals(samples, _previewSamples) && colorCount == _previewColorCount))
         {
             return samples;
         }
 
         var pixels = samples.Pixels;
-        var palette = PaletteFitter.Fit(pixels, PreviewColors);
+        var palette = PaletteFitter.Fit(pixels, colorCount);
         var indexes = new byte[pixels.Length];
         Dictionary<uint, byte> nearest = [];
         for (var i = 0; i < pixels.Length; i++)
@@ -106,6 +107,7 @@ internal sealed partial class MonkApp
         }
 
         _previewSamples = samples;
+        _previewColorCount = colorCount;
         _previewPalette = palette;
         _previewIndexes = indexes;
         return samples;
@@ -173,6 +175,13 @@ internal sealed partial class MonkApp
             canvas.Write(layout.PrePlusColumn, row, " + ", button);
         }
 
+        var on = new CellStyle(UiColors.Black, UiColors.Accent);
+        canvas.Write(x0, layout.PreModeRow, " Invert ", settings.Invert ? on : button);
+        canvas.Write(
+            layout.PreModeColumn,
+            layout.PreModeRow,
+            settings.Mode switch { ColorMode.Gray => " Gray ", ColorMode.BlackWhite => " B&W ", _ => " Color " },
+            settings.Mode == ColorMode.Color ? button : on);
         var hasPicture = _session.SourceImage is not null;
         canvas.Write(x0, layout.PreActionRow, " Reset ", settings.IsNone ? new CellStyle(UiColors.Dim, UiColors.Bar) : button);
         canvas.Write(
@@ -194,6 +203,7 @@ internal sealed partial class MonkApp
             layout.GenerateButtonRow,
             " Generate ",
             hasPicture ? new CellStyle(UiColors.Black, UiColors.Accent) : new CellStyle(UiColors.Dim, UiColors.Bar));
+        DrawShifts(layout);
         if (!hasPicture)
         {
             canvas.Write(x0, layout.PreHintsTop, "Open a picture first:", UiColors.Normal);
@@ -256,10 +266,26 @@ internal sealed partial class MonkApp
         if (layout.IsGenerate(mouse.Column, mouse.Row))
         {
             Execute("generate");
+            return;
         }
+
+        if (layout.IsPreInvert(mouse.Column, mouse.Row))
+        {
+            Execute(_session.Preprocessing.Invert ? "pre invert off" : "pre invert on");
+            return;
+        }
+
+        if (layout.IsPreMode(mouse.Column, mouse.Row))
+        {
+            Execute(_session.Preprocessing.Mode switch { ColorMode.Color => "pre gray", ColorMode.Gray => "pre bw", _ => "pre color" });
+            return;
+        }
+
+        PressInShifts(mouse, layout);
     }
 
-    // pre [dark|mid|bright|saturation|sharpen <n> | reset]; pre alone shows the Pre tab.
+    // pre [dark|mid|bright|saturation|sharpen <n> | invert on|off | color|gray|bw | change ... | range <n> | reset]; pre alone
+    // shows the Pre tab.
     private void PreCommand(string[] args)
     {
         SwitchTab(PanelTab.Pre);
@@ -268,11 +294,39 @@ internal sealed partial class MonkApp
             return;
         }
 
-        if (args[0].Equals("reset", StringComparison.OrdinalIgnoreCase))
+        var settings = _session.Preprocessing;
+        switch (args[0].ToLowerInvariant())
         {
-            _session.Preprocessing = default;
-            Say("Preprocessing reset: nothing is changed. Process converts again.");
-            return;
+            case "reset":
+                _session.Preprocessing = default;
+                Say("Preprocessing reset: nothing is changed. Process converts again.");
+                return;
+            case "invert":
+                var invert = Arg(args, 1, "pre invert on|off").ToLowerInvariant() switch
+                {
+                    "on" => true,
+                    "off" => false,
+                    _ => throw new FormatException("Usage: pre invert on|off."),
+                };
+                _session.Preprocessing = settings with { Invert = invert };
+                Say(invert ? "Invert on: a negative of the picture. Process converts with it." : "Invert off.");
+                return;
+            case "color" or "gray" or "bw":
+                var mode = args[0].ToLowerInvariant() switch { "gray" => ColorMode.Gray, "bw" => ColorMode.BlackWhite, _ => ColorMode.Color };
+                _session.Preprocessing = settings with { Mode = mode };
+                Say(mode switch
+                {
+                    ColorMode.Gray => "Gray: the picture without colors. Process converts with it.",
+                    ColorMode.BlackWhite => "Black and white, split at the middle lightness; Mid moves the split. Process converts with it.",
+                    _ => "Colors kept.",
+                });
+                return;
+            case "change":
+                ChangeCommand(args);
+                return;
+            case "range":
+                SetShiftRange(Number(Arg(args, 1, "pre range <n>"), ColorShift.MinRange, ColorShift.MaxRange));
+                return;
         }
 
         var setting = args[0].ToLowerInvariant() switch
@@ -282,7 +336,8 @@ internal sealed partial class MonkApp
             "bright" => PreSetting.Bright,
             "saturation" or "sat" => PreSetting.Saturation,
             "sharpen" => PreSetting.Sharpen,
-            _ => throw new FormatException("Usage: pre dark|mid|bright|saturation|sharpen <n>, or pre reset."),
+            _ => throw new FormatException(
+                "Usage: pre dark|mid|bright|saturation|sharpen <n>, pre invert on|off, pre color|gray|bw, pre change, pre range <n>, pre reset."),
         };
         var low = setting == PreSetting.Sharpen ? 0 : -Preprocessing.MaxTone;
         SetPre(setting, Number(Arg(args, 1, $"pre {args[0].ToLowerInvariant()} <n>"), low, Preprocessing.MaxTone));

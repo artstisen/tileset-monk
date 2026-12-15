@@ -23,7 +23,13 @@ internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteS
     int Mid = 0,
     int Bright = 0,
     int Sharpen = 0,
-    int Saturation = 0);
+    int Saturation = 0,
+    bool Invert = false,
+    string? Mode = null,
+    List<ShiftDto>? Shifts = null);
+
+// A preprocessing color change: from and to as #rrggbb.
+internal sealed record ShiftDto(string From, string To, int Range);
 
 internal sealed record TilesetFileDto(string Format, TilesetDto Tileset);
 

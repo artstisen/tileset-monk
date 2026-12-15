@@ -100,8 +100,13 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int PrePlusColumn => PanelLeft + 17;
 
+    /// <summary>The row of Invert (" Invert ", 8 wide, at the left) and the color mode (7 wide, <see cref="PreModeColumn"/>).</summary>
+    public int PreModeRow => PreRow(LastPreSetting) + 1;
+
+    public int PreModeColumn => PanelLeft + 10;
+
     /// <summary>The row of the Reset and Process buttons.</summary>
-    public int PreActionRow => PreRow(LastPreSetting) + 2;
+    public int PreActionRow => PreModeRow + 2;
 
     /// <summary>The first column of Process (" Process ", 9 wide); Reset (" Reset ", 7 wide) is at the left.</summary>
     public int PreProcessColumn => PanelLeft + 9;
@@ -118,7 +123,45 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The row of the Generate button (" Generate ", 10 wide, at the left).</summary>
     public int GenerateButtonRow => GenerateHeadingRow + 4;
 
-    public int PreHintsTop => GenerateButtonRow + 2;
+    /// <summary>The heading of the list of color changes.</summary>
+    public int ShiftHeadingRow => GenerateButtonRow + 2;
+
+    /// <summary>The row of the range of a color change: a label, -, the range and +.</summary>
+    public int ShiftRangeRow => ShiftHeadingRow + 1;
+
+    /// <summary>The row of a color change: old and new color, the new color's code, its range, and x to remove it.</summary>
+    public int ShiftRow(int index) => ShiftRangeRow + 2 + index;
+
+    /// <summary>The first column of a color change's x button (3 wide).</summary>
+    public int ShiftRemoveColumn => PanelLeft + 21;
+
+    public int PreHintsTop => ShiftRow(Preprocessing.MaxShifts) + 1;
+
+    public bool IsPreInvert(int column, int row) => row == PreModeRow && column >= PanelLeft && column < PanelLeft + 8;
+
+    public bool IsPreMode(int column, int row) => row == PreModeRow && column >= PreModeColumn && column < PreModeColumn + 7;
+
+    /// <summary>-1 for the - of the range row, 1 for +, or null.</summary>
+    public int? ShiftRangeButtonAt(int column, int row) =>
+        row != ShiftRangeRow ? null
+        : column >= PreMinusColumn && column < PreMinusColumn + 3 ? -1
+        : column >= PrePlusColumn && column < PrePlusColumn + 3 ? 1
+        : null;
+
+    /// <summary>The color change row and the part of it under a cell, or null; the row may hold no change.</summary>
+    public (int Index, ShiftPart Part)? ShiftAt(int column, int row)
+    {
+        var index = row - ShiftRow(0);
+        if (index < 0 || index >= Preprocessing.MaxShifts || column < PanelLeft || column >= ShiftRemoveColumn + 3)
+        {
+            return null;
+        }
+
+        var part = column >= ShiftRemoveColumn ? ShiftPart.Remove
+            : column >= PanelLeft + 3 && column < PanelLeft + 5 ? ShiftPart.Edit
+            : ShiftPart.Select;
+        return (index, part);
+    }
 
     /// <summary>-1 for the - of a row (<see cref="GenerateCountRow"/> or <see cref="GenerateVarietyRow"/>), 1 for +, or null.</summary>
     public int? GenerateButtonAt(int column, int row) =>

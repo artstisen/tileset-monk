@@ -86,7 +86,10 @@ public sealed class ProjectFileTests : IDisposable
     public void SaveThenLoad_Preprocessing_KeepsIt()
     {
         var path = Path.Combine(_folder, "pre.tmonk");
-        var settings = new Preprocessing(Dark: 20, Mid: -15, Bright: 40, Sharpen: 60, Saturation: -30);
+        var settings = new Preprocessing(Dark: 20, Mid: -15, Bright: 40, Sharpen: 60, Saturation: -30, Invert: true, Mode: ColorMode.BlackWhite)
+        {
+            Shifts = [new ColorShift(0x8A6A5A, 0x4060A0, 35)],
+        };
         var conversion = new ConversionOptions { Columns = 8, Preprocessing = settings };
 
         ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);
@@ -101,6 +104,17 @@ public sealed class ProjectFileTests : IDisposable
         var conversion = new ConversionOptions { Columns = 8, Preprocessing = new Preprocessing(Sharpen: 60) };
         ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);
         File.WriteAllText(path, File.ReadAllText(path).Replace("\"sharpen\": 60", "\"sharpen\": 600", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
+
+    [Fact]
+    public void Load_UnknownPreprocessingMode_ThrowsInvalidData()
+    {
+        var path = Path.Combine(_folder, "bad-mode.tmonk");
+        var conversion = new ConversionOptions { Columns = 8, Preprocessing = new Preprocessing(Mode: ColorMode.Gray) };
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"mode\": \"gray\"", "\"mode\": \"sepia\"", StringComparison.Ordinal));
 
         Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
     }

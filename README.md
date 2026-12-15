@@ -23,6 +23,8 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles. Render on the Random row under the tiles does the same, and asks y/n first when unsaved changes would be lost |
 | `tab pre\|tiles` | Show a tab of the panel (or click it): Tiles has the tiles, palettes and drawing tools, Pre the preprocessing |
 | `pre dark\|mid\|bright <n>`, `pre saturation <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, make the colors more saturated (up to 100, double) or less (down to -100, gray), and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
+| `pre invert on\|off`, `pre color\|gray\|bw` | A negative of the picture; keep the colors, make the picture gray, or black and white (split at the middle lightness, which Mid moves); also Invert and the button next to it in the Pre tab |
+| `pre change <#from> <#to> [range]`, `pre change delete <n>`, `pre range <n>` | Change a color of the picture and colors near it (range 1-100, 20 at start), remove a change, or set how far the selected change reaches; or click the view in the Pre tab |
 | `process` | Convert the picture again with the preprocessing (or Process in the Pre tab); asks y/n first when unsaved changes would be lost |
 | `generate [tiles [variety]]` | Add a tileset made for the picture and show it (or Generate in the Pre tab): up to 4-64 tiles, every two of them at least 1-6 pixels apart; Process converts with it |
 | `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles test-data tile-example*.png`; with a picture open, the picture is converted again with it |
@@ -66,6 +68,16 @@ dark and light tones come out in the tile shapes. While the Pre tab is shown, th
 cell, one above the other, in up to 200 colors, so the view is wider and higher than the drawing (scroll it as usual). Process
 converts the picture with the settings and shows the Tiles tab. The settings are saved with the project, and every conversion
 uses them (`render`, Resample, `grid`).
+
+Invert makes a negative of the picture. The button next to it switches between Color, Gray and B&W: B&W makes every sample
+black or white, split at the middle lightness, and Mid moves the split (more white when raised). Black and white comes last,
+after sharpening, so each cell has two colors and the tiles show the shapes clearly.
+
+To change a color of the picture, click it in the view (Ctrl+drag, the middle button or the wheel scrolls the view in the
+Pre tab), choose the new color in the color editor (the view shows it while you choose) and press Enter. Colors near the
+clicked one move too, as far as Range says, the nearest the most, so shading and texture stay. The change works on the
+picture's own colors, first of all steps, so Invert, the tones and Sat still apply after it. Up to 8 changes are kept, listed
+under "Color changes": click a row to select it for Range, its new color to choose again, and x to remove it.
 
 The tilesets and palettes (but not the picture palette) are saved in a `data` folder next to the program (or in your application data, when the program folder cannot be
 written to) and come back at the next start. So do the last 25 commands typed (`history.txt` there): Up and Down recall them.

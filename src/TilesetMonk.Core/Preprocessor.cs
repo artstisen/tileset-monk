@@ -1,10 +1,12 @@
 namespace TilesetMonk;
 
 /// <summary>
-/// Applies <see cref="Preprocessing"/> to a picture's samples, in OKLCH, so hues stay as they are: a tone curve on the
-/// lightness (dark, middle and bright tones lightened or darkened; black and white stay where they are), an unsharp mask on the
-/// lightness (pushed away from the average of its 3 x 3 neighbours), and the chroma scaled for the saturation. A color too
-/// saturated for the screen keeps its lightness and hue and loses chroma until it fits.
+/// Applies <see cref="Preprocessing"/> to a picture's samples, in this order: the color changes (<see cref="ColorShift"/>, in
+/// OKLab), inverting (each RGB channel), a tone curve on the OKLCH lightness (dark, middle and bright tones lightened or
+/// darkened; black and white stay where they are), an unsharp mask on the lightness (pushed away from the average of its 3 x 3
+/// neighbours), the chroma scaled for the saturation (or none for gray and black and white), and last black and white (each
+/// sample black or white, split at the middle lightness). Hues stay as they are, but for inverting and the color changes. A
+/// color too saturated for the screen keeps its lightness and hue and loses chroma until it fits.
 /// </summary>
 public static class Preprocessor
 {
@@ -15,6 +17,9 @@ public static class Preprocessor
     private const double SharpenStrength = 1.5;
 
     private const int CurveSteps = 1024;
+
+    // Black and white splits at the middle of the OKLCH lightness (about #777777).
+    private const double BlackWhiteSplit = 0.5;
 
     /// <summary>Returns the samples changed by <paramref name="settings"/>; a copy when there is nothing to change.</summary>
     /// <param name="samples">The samples as 0xRRGGBB, row by row.</param>
@@ -32,7 +37,7 @@ public static class Preprocessor
             throw new ArgumentOutOfRangeException(
                 nameof(settings),
                 settings,
-                "A tone or the saturation is outside -100 to 100, or sharpening outside 0 to 100.");
+                "A tone or the saturation is outside -100 to 100, sharpening outside 0 to 100, or a color change is not valid.");
         }
 
         if (settings.IsNone)
@@ -43,9 +48,16 @@ public static class Preprocessor
         var colors = new Oklch[samples.Length];
         var lightness = new double[samples.Length];
         var curve = ToneCurve(settings);
+        var shifts = settings.Shifts.Select(Prepare).ToArray();
         for (var i = 0; i < samples.Length; i++)
         {
-            colors[i] = ColorMath.ToOklch(samples[i]);
+            var color = shifts.Length > 0 ? Shift(samples[i], shifts) : samples[i];
+            if (settings.Invert)
+            {
+                color ^= 0xFFFFFF;
+            }
+
+            colors[i] = ColorMath.ToOklch(color);
             lightness[i] = Curve(curve, colors[i].L);
         }
 
@@ -54,11 +66,13 @@ public static class Preprocessor
             lightness = Sharpen(lightness, width, height, settings.Sharpen * SharpenStrength / Preprocessing.MaxSharpen);
         }
 
-        var chroma = 1 + ((double)settings.Saturation / Preprocessing.MaxTone);
+        var chroma = settings.Mode == ColorMode.Color ? 1 + ((double)settings.Saturation / Preprocessing.MaxTone) : 0;
+        var blackWhite = settings.Mode == ColorMode.BlackWhite;
         var result = new uint[samples.Length];
         for (var i = 0; i < samples.Length; i++)
         {
-            result[i] = ColorMath.FromOklch(colors[i] with { L = lightness[i], C = colors[i].C * chroma });
+            var l = blackWhite ? (lightness[i] < BlackWhiteSplit ? 0 : 1) : lightness[i];
+            result[i] = ColorMath.FromOklch(colors[i] with { L = l, C = colors[i].C * chroma });
         }
 
         return result;
@@ -99,6 +113,65 @@ public static class Preprocessor
         var index = Math.Min((int)position, CurveSteps - 1);
         var part = position - index;
         return (curve[index] * (1 - part)) + (curve[index + 1] * part);
+    }
+
+    // A color change ready to apply: its color and its difference in OKLab, and its radius.
+    private readonly record struct PreparedShift(Lab From, Lab Change, double Radius);
+
+    private readonly record struct Lab(double L, double A, double B)
+    {
+        public static Lab Of(uint color)
+        {
+            var c = ColorMath.ToOklch(color);
+            var hue = c.H * Math.PI / 180;
+            return new Lab(c.L, c.C * Math.Cos(hue), c.C * Math.Sin(hue));
+        }
+
+        public uint ToColor()
+        {
+            var hue = Math.Atan2(B, A) * 180 / Math.PI;
+            return ColorMath.FromOklch(new Oklch(L, Math.Sqrt((A * A) + (B * B)), hue < 0 ? hue + 360 : hue));
+        }
+
+        public double DistanceTo(Lab other)
+        {
+            var dl = L - other.L;
+            var da = A - other.A;
+            var db = B - other.B;
+            return Math.Sqrt((dl * dl) + (da * da) + (db * db));
+        }
+    }
+
+    private static PreparedShift Prepare(ColorShift shift)
+    {
+        var from = Lab.Of(shift.From);
+        var to = Lab.Of(shift.To);
+        return new PreparedShift(from, new Lab(to.L - from.L, to.A - from.A, to.B - from.B), shift.Radius);
+    }
+
+    // Every change moves the color by its difference, weighted from 1 at its color to 0 at its radius (smoothly, so no edge
+    // shows); the distances are measured on the color as it was, so the order of the changes does not matter.
+    private static uint Shift(uint color, PreparedShift[] shifts)
+    {
+        var lab = Lab.Of(color);
+        double l = lab.L, a = lab.A, b = lab.B;
+        var moved = false;
+        foreach (var shift in shifts)
+        {
+            var distance = lab.DistanceTo(shift.From) / shift.Radius;
+            if (distance >= 1)
+            {
+                continue;
+            }
+
+            var weight = (1 - (distance * distance)) * (1 - (distance * distance));
+            l += weight * shift.Change.L;
+            a += weight * shift.Change.A;
+            b += weight * shift.Change.B;
+            moved = true;
+        }
+
+        return moved ? new Lab(l, a, b).ToColor() : color;
     }
 
     private static double[] Sharpen(double[] lightness, int width, int height, double amount)

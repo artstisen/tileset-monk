@@ -1,17 +1,29 @@
+using System.Collections.Immutable;
+
 namespace TilesetMonk;
 
 /// <summary>
-/// Changes made to the picture's samples before the palette and the tiles are fitted (see <see cref="Preprocessor"/>): the
-/// lightness of the dark, middle and bright tones, the saturation, and sharpening. All zero leaves the samples as they are.
+/// Changes made to the picture's samples before the palette and the tiles are fitted (see <see cref="Preprocessor"/>): color
+/// changes, inverting, the lightness of the dark, middle and bright tones, sharpening, the saturation, and gray or black and
+/// white. The default leaves the samples as they are.
 /// </summary>
 /// <param name="Dark">Lightens (positive) or darkens (negative) the dark tones, -100 to 100.</param>
-/// <param name="Mid">Lightens or darkens the middle tones, -100 to 100.</param>
+/// <param name="Mid">Lightens or darkens the middle tones, -100 to 100; in black and white, it moves where black and white split.</param>
 /// <param name="Bright">Lightens or darkens the bright tones, -100 to 100.</param>
 /// <param name="Sharpen">How much the contours are sharpened, 0 to 100.</param>
 /// <param name="Saturation">
 /// Changes the saturation (OKLCH chroma) by a percentage, -100 to 100: -100 makes gray, 100 doubles it.
 /// </param>
-public readonly record struct Preprocessing(int Dark = 0, int Mid = 0, int Bright = 0, int Sharpen = 0, int Saturation = 0)
+/// <param name="Invert">True to make a negative: every color becomes its opposite (white for black, orange for blue).</param>
+/// <param name="Mode">Colors, gray or black and white.</param>
+public readonly record struct Preprocessing(
+    int Dark = 0,
+    int Mid = 0,
+    int Bright = 0,
+    int Sharpen = 0,
+    int Saturation = 0,
+    bool Invert = false,
+    ColorMode Mode = ColorMode.Color)
 {
     /// <summary>The largest change of a tone, either way.</summary>
     public const int MaxTone = 100;
@@ -19,11 +31,45 @@ public readonly record struct Preprocessing(int Dark = 0, int Mid = 0, int Brigh
     /// <summary>The largest amount of sharpening.</summary>
     public const int MaxSharpen = 100;
 
+    /// <summary>The most color changes.</summary>
+    public const int MaxShifts = 8;
+
+    /// <summary>The color changes, applied first, to the picture's own colors; empty by default.</summary>
+    public ImmutableArray<ColorShift> Shifts
+    {
+        get => field.IsDefault ? [] : field;
+        init;
+    }
+
     /// <summary>True when nothing is changed.</summary>
-    public bool IsNone => this == default;
+    public bool IsNone => Equals(default);
 
     /// <summary>True when every value is within its range.</summary>
     public bool IsValid =>
         Math.Abs(Dark) <= MaxTone && Math.Abs(Mid) <= MaxTone && Math.Abs(Bright) <= MaxTone && Sharpen is >= 0 and <= MaxSharpen
-        && Math.Abs(Saturation) <= MaxTone;
+        && Math.Abs(Saturation) <= MaxTone && Enum.IsDefined(Mode) && Shifts.Length <= MaxShifts && Shifts.All(shift => shift.IsValid);
+
+    /// <summary>True when both change the samples the same way, color changes included.</summary>
+    public bool Equals(Preprocessing other) =>
+        Dark == other.Dark && Mid == other.Mid && Bright == other.Bright && Sharpen == other.Sharpen && Saturation == other.Saturation
+        && Invert == other.Invert && Mode == other.Mode && Shifts.SequenceEqual(other.Shifts);
+
+    /// <inheritdoc/>
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(Dark);
+        hash.Add(Mid);
+        hash.Add(Bright);
+        hash.Add(Sharpen);
+        hash.Add(Saturation);
+        hash.Add(Invert);
+        hash.Add(Mode);
+        foreach (var shift in Shifts)
+        {
+            hash.Add(shift);
+        }
+
+        return hash.ToHashCode();
+    }
 }

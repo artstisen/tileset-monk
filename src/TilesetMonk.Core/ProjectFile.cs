@@ -65,7 +65,12 @@ public static class ProjectFile
                     c.Preprocessing.Mid,
                     c.Preprocessing.Bright,
                     c.Preprocessing.Sharpen,
-                    c.Preprocessing.Saturation),
+                    c.Preprocessing.Saturation,
+                    c.Preprocessing.Invert,
+                    ModeName(c.Preprocessing.Mode),
+                    c.Preprocessing.Shifts.IsEmpty
+                        ? null
+                        : [.. c.Preprocessing.Shifts.Select(shift => new ShiftDto(ColorMath.ToHex(shift.From), ColorMath.ToHex(shift.To), shift.Range))]),
             new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
@@ -119,11 +124,37 @@ public static class ProjectFile
 
     private static Preprocessing PreprocessingOf(ConversionDto conversion)
     {
-        var settings = new Preprocessing(conversion.Dark, conversion.Mid, conversion.Bright, conversion.Sharpen, conversion.Saturation);
+        var mode = conversion.Mode switch
+        {
+            null or "color" => ColorMode.Color,
+            "gray" => ColorMode.Gray,
+            "bw" => ColorMode.BlackWhite,
+            var other => throw new InvalidDataException($"'{other}' is not a preprocessing mode; expected color, gray or bw."),
+        };
+        var settings = new Preprocessing(
+            conversion.Dark,
+            conversion.Mid,
+            conversion.Bright,
+            conversion.Sharpen,
+            conversion.Saturation,
+            conversion.Invert,
+            mode)
+        {
+            Shifts = [.. (conversion.Shifts ?? []).Select(shift => new ColorShift(ParseColor(shift.From), ParseColor(shift.To), shift.Range))],
+        };
         return settings.IsValid
             ? settings
-            : throw new InvalidDataException("A preprocessing tone or the saturation is outside -100 to 100, or sharpening outside 0 to 100.");
+            : throw new InvalidDataException(
+                "A preprocessing tone or the saturation is outside -100 to 100, sharpening outside 0 to 100, or there are more than "
+                + $"{Preprocessing.MaxShifts} color changes or a range outside {ColorShift.MinRange} to {ColorShift.MaxRange}.");
     }
+
+    private static string? ModeName(ColorMode mode) => mode switch
+    {
+        ColorMode.Gray => "gray",
+        ColorMode.BlackWhite => "bw",
+        _ => null,
+    };
 
     /// <summary>Writes a tileset on its own, to use it for other pictures.</summary>
     /// <param name="tileset">The tileset.</param>

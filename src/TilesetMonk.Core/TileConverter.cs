@@ -45,6 +45,16 @@ public static class TileConverter
         return new RgbImage(width, height, Preprocessor.Apply(Resampler.Box(image, width, height), width, height, options.Preprocessing));
     }
 
+    /// <summary>Applies preprocessing to samples, as <see cref="Samples"/> does after scaling.</summary>
+    /// <param name="samples">The samples, without preprocessing.</param>
+    /// <param name="settings">The preprocessing.</param>
+    /// <returns>New samples of the same size.</returns>
+    public static RgbImage Preprocess(RgbImage samples, Preprocessing settings)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        return new RgbImage(samples.Width, samples.Height, Preprocessor.Apply(samples.Pixels, samples.Width, samples.Height, settings));
+    }
+
     /// <summary>Converts a picture.</summary>
     /// <param name="image">The picture.</param>
     /// <param name="tileset">The tiles to use.</param>
