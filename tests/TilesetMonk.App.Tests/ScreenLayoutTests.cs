@@ -296,7 +296,7 @@ public sealed class ScreenLayoutTests
     {
         Assert.Equal(_layout.MessageRow - 1, _layout.ButtonRow);
         Assert.Equal(_layout.ButtonRow, _layout.View.Bottom);
-        foreach (var (button, column, label) in ScreenLayout.ActionButtons())
+        foreach (var (button, column, label) in _layout.ActionButtons())
         {
             Assert.Equal(button, _layout.ActionButtonAt(column, _layout.ButtonRow));
             Assert.Equal(button, _layout.ActionButtonAt(column + label.Length - 1, _layout.ButtonRow));
@@ -318,5 +318,18 @@ public sealed class ScreenLayoutTests
         Assert.Null(_layout.ZoomButtonAt(_layout.ZoomFitColumn, row - 1));
         Assert.True(_layout.ZoomFitColumn + 5 <= _layout.View.Right);
         Assert.Null(_layout.ActionButtonAt(_layout.ZoomMinusColumn, row));
+    }
+
+    [Fact]
+    public void ActionButtons_SmallWindow_LeavesOutThoseThatWouldMeetTheZoomButtons()
+    {
+        var small = new ScreenLayout(70, 30, TileCount: 16, ColorCount: 32);
+
+        var buttons = small.ActionButtons().ToList();
+
+        Assert.True(buttons.Count < 6);
+        Assert.All(buttons, button => Assert.True(button.Column + button.Label.Length < small.ZoomMinusColumn));
+        Assert.Null(small.ActionButtonAt(small.ZoomMinusColumn - 1, small.ButtonRow));
+        Assert.Equal(6, _layout.ActionButtons().Count());
     }
 }

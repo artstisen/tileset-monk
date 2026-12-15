@@ -416,7 +416,7 @@ internal sealed partial class MonkApp
 
     private void DrawButtonRow(ScreenLayout layout)
     {
-        foreach (var (_, column, label) in ScreenLayout.ActionButtons())
+        foreach (var (_, column, label) in layout.ActionButtons())
         {
             canvas.Write(column, layout.ButtonRow, label, UiColors.Button);
         }

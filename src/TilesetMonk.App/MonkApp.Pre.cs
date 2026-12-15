@@ -54,6 +54,8 @@ internal sealed partial class MonkApp
     // picture.
     private void ShowTab(PanelTab tab)
     {
+        // The status bar's cell readout belongs to the Tiles tab.
+        _hover = null;
         _tab = tab;
         ClampView();
     }

@@ -35,12 +35,20 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The row of the buttons that write commands, above the message line.</summary>
     public int ButtonRow => Rows - 3;
 
-    /// <summary>The buttons of <see cref="ButtonRow"/>, from the left, one column apart.</summary>
-    public static IEnumerable<(ActionButton Button, int Column, string Label)> ActionButtons()
+    /// <summary>
+    /// The buttons of <see cref="ButtonRow"/>, from the left, one column apart: those that end before the zoom buttons, so in a
+    /// small window the last ones are left out and the zoom buttons, which the view needs, always fit.
+    /// </summary>
+    public IEnumerable<(ActionButton Button, int Column, string Label)> ActionButtons()
     {
         var column = 1;
         foreach (var (button, label) in _actionButtons)
         {
+            if (column + label.Length >= ZoomMinusColumn)
+            {
+                yield break;
+            }
+
             yield return (button, column, label);
             column += label.Length + 1;
         }
