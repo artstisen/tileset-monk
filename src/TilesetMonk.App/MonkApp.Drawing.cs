@@ -436,10 +436,11 @@ internal sealed partial class MonkApp
         canvas.Write(x0 + 10, layout.BrushRow, brush.Mode.ToString().ToLowerInvariant(), text);
         canvas.Write(x0, layout.BrushRow + 1, brushText, dim);
         canvas.Write(x0, layout.AdjustHeadingRow, "Adjust palette", heading);
-        foreach (var (kind, label) in (ReadOnlySpan<(AdjustKind, string)>)[(AdjustKind.Saturation, "Sat"), (AdjustKind.Hue, "Hue"), (AdjustKind.Lightness, "Light")])
+        foreach (var (kind, label) in (ReadOnlySpan<(AdjustKind, string)>)
+            [(AdjustKind.Saturation, "Sat"), (AdjustKind.Hue, "Hue"), (AdjustKind.Lightness, "Light"), (AdjustKind.Brightness, "Bright"), (AdjustKind.Contrast, "Contrast")])
         {
             var (column, _) = layout.AdjustKindCell(kind);
-            canvas.Write(column, layout.AdjustKindRow, label, kind == _adjuster.Kind ? new CellStyle(UiColors.Black, UiColors.Accent) : text);
+            canvas.Write(column, layout.AdjustKindRowOf(kind), label, kind == _adjuster.Kind ? new CellStyle(UiColors.Black, UiColors.Accent) : text);
         }
 
         canvas.Write(layout.AdjustMinusColumn, layout.AdjustButtonRow, "  -  ", button);

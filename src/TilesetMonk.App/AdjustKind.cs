@@ -11,4 +11,10 @@ public enum AdjustKind
 
     /// <summary>Lightness of every color, in points.</summary>
     Lightness,
+
+    /// <summary>Brightness of the palette, in percent: middle tones lighter or darker, black and white kept.</summary>
+    Brightness,
+
+    /// <summary>Contrast of the palette, in percent: lightness spread from or drawn to the palette's average.</summary>
+    Contrast,
 }

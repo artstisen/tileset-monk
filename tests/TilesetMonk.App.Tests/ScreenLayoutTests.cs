@@ -64,13 +64,18 @@ public sealed class ScreenLayoutTests
     [Fact]
     public void AdjustKindAt_Labels_FindTheirKind()
     {
-        foreach (var kind in new[] { AdjustKind.Saturation, AdjustKind.Hue, AdjustKind.Lightness })
+        foreach (var kind in Enum.GetValues<AdjustKind>())
         {
             var (column, width) = _layout.AdjustKindCell(kind);
+            var row = _layout.AdjustKindRowOf(kind);
 
-            Assert.Equal(kind, _layout.AdjustKindAt(column, _layout.AdjustKindRow));
-            Assert.Equal(kind, _layout.AdjustKindAt(column + width - 1, _layout.AdjustKindRow));
+            Assert.Equal(kind, _layout.AdjustKindAt(column, row));
+            Assert.Equal(kind, _layout.AdjustKindAt(column + width - 1, row));
         }
+
+        Assert.Equal(_layout.AdjustKindRow + 1, _layout.AdjustKindRowOf(AdjustKind.Contrast));
+        Assert.Equal(_layout.AdjustKindRow + 2, _layout.AdjustButtonRow);
+        Assert.Null(_layout.AdjustKindAt(_layout.PanelLeft + 6, _layout.AdjustKindRow + 1));
     }
 
     [Fact]

@@ -107,6 +107,30 @@ public static class ColorMath
     }
 
     /// <summary>
+    /// Changes the OKLCH lightness of a color, keeping chroma and hue: <paramref name="brightness"/> (a percentage) raises the
+    /// lightness to a power, 2 to the power of -brightness/100, so 100 lightens the middle tones as a square root does and -100
+    /// darkens them as a square does, while black and white stay; <paramref name="contrast"/> (a percentage) moves the lightness
+    /// away from <paramref name="middle"/> (100 doubles the distance, -100 draws every color to it), after the brightness.
+    /// </summary>
+    /// <param name="color">The color as 0xRRGGBB.</param>
+    /// <param name="brightness">The change of brightness, in percent.</param>
+    /// <param name="contrast">The change of contrast, in percent.</param>
+    /// <param name="middle">The lightness (0 to 1) the contrast spreads from.</param>
+    /// <returns>The changed color.</returns>
+    public static uint AdjustTone(uint color, double brightness, double contrast, double middle)
+    {
+        if (brightness == 0 && contrast == 0)
+        {
+            return color & 0xFFFFFF;
+        }
+
+        var c = ToOklch(color);
+        var lightness = Math.Pow(Math.Clamp(c.L, 0, 1), Math.Pow(2, -brightness / 100));
+        lightness = middle + ((lightness - middle) * Math.Max(0, 1 + (contrast / 100)));
+        return FromOklch(c with { L = lightness });
+    }
+
+    /// <summary>
     /// A variation of a color, a number of steps away in hue (8 degrees a step), lightness (0.035 a step) and saturation (about a
     /// sixth of the chroma a step, and at least a little, so a gray can get some color). 0, 0, 0 is the color itself.
     /// </summary>

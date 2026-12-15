@@ -39,7 +39,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `random on\|off` | Paint a random tile in each cell, never an empty one, to fill an area; also the Random button under the tiles |
 | `color <n> [#rrggbb]` | Change a color of the palette shown, in the cells painted with it; without a color, or with Ctrl+click on a color in the panel, open the color editor |
 | `colors from <file>` | Take the palette of another picture or project as the picture palette, and keep it: the tiles stay as they are, and the cells painted from the picture palette or the palette shown get the nearest new colors (`colors <n>` goes back to fitting a palette to the picture) |
-| `saturation <change>`, `hue <change>`, `lightness <change>` | Change the whole palette shown, and the cells painted with it: percent of saturation, degrees of hue, points of lightness (`saturation -20`). In the panel, click Sat, Hue or Light under "Adjust palette", then - and +. The three totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
+| `saturation <change>`, `hue <change>`, `lightness <change>`, `brightness <change>`, `contrast <change>` | Change the whole palette shown, and the cells painted with it: percent of saturation, degrees of hue, points of lightness (`saturation -20`), and percent of brightness (middle tones lighter or darker; black and white stay) and of contrast (lightness spread from the palette's average, or drawn to it). In the panel, click Sat, Hue, Light, Bright or Contrast under "Adjust palette", then - and +. The totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
 | `tiles reset` | Add the built-in tiles as a tileset |
 | `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
 | `canvas [color]` | The canvas color: the color most empty cells show, such as the background of a drawing. Gives those cells another color, a palette number or `#rrggbb`; without a color, or with the color button under "Canvas" in the panel, open the color editor |
@@ -57,7 +57,7 @@ painted earlier keep their tiles when you show another tileset. Changing a tile 
 and in the cells painted with it. Converting a picture uses the tileset shown.
 
 Palettes work the same way. Painting with a color of the palette shown adds it to the drawing, and changing a palette's colors
-(the color editor, Sat, Hue and Light) changes the cells painted from that palette, never cells painted from another one. So
+(the color editor, Sat, Hue, Light, Bright and Contrast) changes the cells painted from that palette, never cells painted from another one. So
 to try other colors without changing what is drawn, add a copy with + under the palette and change the copy. Converting a
 picture or opening a project gives the picture palette, which the next conversion replaces; copy it with + to keep it.
 

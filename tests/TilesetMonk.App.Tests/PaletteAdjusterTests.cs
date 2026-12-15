@@ -133,6 +133,8 @@ public sealed class PaletteAdjusterTests
     [InlineData(AdjustKind.Saturation, -1, "-5%")]
     [InlineData(AdjustKind.Hue, 1, "+4 deg")]
     [InlineData(AdjustKind.Lightness, 1, "+2 pt")]
+    [InlineData(AdjustKind.Brightness, 1, "+5%")]
+    [InlineData(AdjustKind.Contrast, -1, "-5%")]
     public void Describe_AfterOneStep_ShowsTotal(AdjustKind kind, int direction, string expected)
     {
         var adjuster = new PaletteAdjuster();
@@ -151,6 +153,25 @@ public sealed class PaletteAdjusterTests
         adjuster.Add(session, AdjustKind.Saturation, -15);
         adjuster.Add(session, AdjustKind.Hue, 8);
 
-        Assert.Equal("S-15 H+8 L0", adjuster.Summary());
+        Assert.Equal("S-15 H+8", adjuster.Summary());
+    }
+
+    [Fact]
+    public void Step_BrightnessAndContrastThenReset_GivesOriginalBackExactly()
+    {
+        var session = new Session();
+        var before = session.Colors.Colors.ToArray();
+        var adjuster = new PaletteAdjuster();
+
+        adjuster.Choose(AdjustKind.Brightness);
+        adjuster.Step(session, 1);
+        adjuster.Choose(AdjustKind.Contrast);
+        adjuster.Step(session, 1);
+        var adjusted = session.Colors.Colors.ToArray();
+        adjuster.Reset(session);
+
+        Assert.NotEqual(before, adjusted);
+        Assert.Equal(before, session.Colors.Colors);
+        Assert.Equal("none", adjuster.Summary());
     }
 }

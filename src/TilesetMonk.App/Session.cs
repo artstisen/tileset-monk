@@ -969,15 +969,17 @@ public sealed class Session
     /// <param name="lightness">The change of lightness in percent points (10 is a clear step).</param>
     /// <param name="saturation">The change of saturation in percent (-20 is a fifth less, -100 gray).</param>
     /// <param name="hue">The turn of the hue in degrees.</param>
-    public void AdjustPalette(double lightness, double saturation, double hue) =>
-        AdjustPaletteFrom(Colors, lightness, saturation, hue, checkpoint: true);
+    /// <param name="brightness">The change of brightness in percent (<see cref="ColorMath.AdjustTone"/>).</param>
+    /// <param name="contrast">The change of contrast in percent, from the palette's average lightness.</param>
+    public void AdjustPalette(double lightness, double saturation, double hue, double brightness = 0, double contrast = 0) =>
+        AdjustPaletteFrom(Colors, new PaletteChange(saturation, hue, lightness, brightness, contrast), checkpoint: true);
 
     /// <summary>
     /// Sets the palette to <paramref name="from"/> changed by the given amounts. A row of clicks on the sidebar's buttons passes
     /// the palette from before the first click and the total so far, so the colors are computed once from it (no rounding builds
     /// up, and going back to 0 gives the colors back exactly), and only the first click is an undo step.
     /// </summary>
-    public void AdjustPaletteFrom(Palette from, double lightness, double saturation, double hue, bool checkpoint)
+    public void AdjustPaletteFrom(Palette from, PaletteChange change, bool checkpoint)
     {
         ArgumentNullException.ThrowIfNull(from);
         if (checkpoint)
@@ -985,7 +987,16 @@ public sealed class Session
             Checkpoint(markDirty: OwnsColors());
         }
 
-        ChangeColors(from.Map(c => ColorMath.Adjust(c, lightness / 100, saturation, hue)), checkpoint: false);
+        // Lightness, saturation and hue first, then the brightness; the contrast spreads from the average lightness after them.
+        var adjusted = from.Map(c => ColorMath.AdjustTone(
+            ColorMath.Adjust(c, change.Lightness / 100, change.Saturation, change.Hue), change.Brightness, 0, 0));
+        if (change.Contrast != 0)
+        {
+            var middle = adjusted.Colors.Average(c => ColorMath.ToOklch(c).L);
+            adjusted = adjusted.Map(c => ColorMath.AdjustTone(c, 0, change.Contrast, middle));
+        }
+
+        ChangeColors(adjusted, checkpoint: false);
     }
 
     /// <summary>Sets the selected palette to <paramref name="palette"/> as it is (the palette buttons' reset to the original).</summary>

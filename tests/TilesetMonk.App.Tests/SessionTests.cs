@@ -1166,4 +1166,30 @@ public sealed class SessionTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void AdjustPalette_Contrast_SpreadsLightnessFromTheAverage()
+    {
+        var session = new Session();
+        session.UsePalette(new Palette([0x404040, 0x808080, 0xC0C0C0]), checkpoint: true);
+        static double Lightness(uint color) => ColorMath.ToOklch(color).L;
+        var spread = Lightness(session.Colors[2]) - Lightness(session.Colors[0]);
+
+        session.AdjustPalette(0, 0, 0, contrast: 50);
+
+        Assert.InRange(Lightness(session.Colors[2]) - Lightness(session.Colors[0]), (spread * 1.5) - 0.01, (spread * 1.5) + 0.01);
+    }
+
+    [Fact]
+    public void AdjustPalette_Brightness_LightensMiddleAndKeepsBlackAndWhite()
+    {
+        var session = new Session();
+        session.UsePalette(new Palette([0x000000, 0x808080, 0xFFFFFF]), checkpoint: true);
+
+        session.AdjustPalette(0, 0, 0, brightness: 50);
+
+        Assert.Equal(0x000000u, session.Colors[0]);
+        Assert.True(ColorMath.ToOklch(session.Colors[1]).L > ColorMath.ToOklch(0x808080).L);
+        Assert.Equal(0xFFFFFFu, session.Colors[2]);
+    }
 }

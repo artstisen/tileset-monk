@@ -224,7 +224,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int AdjustKindRow => AdjustHeadingRow + 1;
 
     /// <summary>The row with the - and + buttons and the total between them.</summary>
-    public int AdjustButtonRow => AdjustKindRow + 1;
+    public int AdjustButtonRow => AdjustKindRow + 2;
 
     /// <summary>The row with the Reset button and the three totals, one row below the buttons so they stand apart.</summary>
     public int AdjustResetRow => AdjustButtonRow + 2;
@@ -291,8 +291,13 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     {
         AdjustKind.Saturation => (PanelLeft, 3),
         AdjustKind.Hue => (PanelLeft + 5, 3),
-        _ => (PanelLeft + 10, 5),
+        AdjustKind.Lightness => (PanelLeft + 10, 5),
+        AdjustKind.Brightness => (PanelLeft, 6),
+        _ => (PanelLeft + 8, 8),
     };
+
+    /// <summary>The row of a kind's label: Sat, Hue and Light in <see cref="AdjustKindRow"/>, Bright and Contrast in the next.</summary>
+    public int AdjustKindRowOf(AdjustKind kind) => kind is AdjustKind.Brightness or AdjustKind.Contrast ? AdjustKindRow + 1 : AdjustKindRow;
 
     /// <summary>The first column of the - button (5 wide) and of the + button.</summary>
     public int AdjustMinusColumn => PanelLeft;
@@ -301,15 +306,10 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public AdjustKind? AdjustKindAt(int column, int row)
     {
-        if (row != AdjustKindRow)
-        {
-            return null;
-        }
-
-        foreach (var kind in (ReadOnlySpan<AdjustKind>)[AdjustKind.Saturation, AdjustKind.Hue, AdjustKind.Lightness])
+        foreach (var kind in Enum.GetValues<AdjustKind>())
         {
             var (start, width) = AdjustKindCell(kind);
-            if (column >= start && column < start + width)
+            if (row == AdjustKindRowOf(kind) && column >= start && column < start + width)
             {
                 return kind;
             }

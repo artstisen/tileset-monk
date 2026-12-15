@@ -18,7 +18,10 @@ internal sealed partial class MonkApp
         "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
         "                              points of lightness (saturation -20, hue 10, lightness 5);",
         "                              or click Sat, Hue or Light in the panel, then - and +",
-        "  adjust reset                back to the colors before those changes (or Reset in the panel)",
+        "  brightness|contrast <change>  % brightness (middle tones lighter or darker, black and white kept)",
+        "                              or contrast (lightness spread from the palette's average); or Bright",
+        "                              and Contrast in the panel",
+        "  adjust reset                back to the colors before all those changes (or Reset in the panel)",
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
         "Preprocess (the Pre tab; Tiles is the other tab)",
@@ -187,7 +190,7 @@ internal sealed partial class MonkApp
             case "adjust" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):
                 Say(_adjuster.Reset(session) ? "Palette back to the original colors." : "The palette is not adjusted.");
                 break;
-            case "saturation" or "hue" or "lightness":
+            case "saturation" or "hue" or "lightness" or "brightness" or "contrast":
                 AdjustPalette(command, args);
                 break;
             case "save":
@@ -448,6 +451,8 @@ internal sealed partial class MonkApp
         {
             "saturation" => AdjustKind.Saturation,
             "hue" => AdjustKind.Hue,
+            "brightness" => AdjustKind.Brightness,
+            "contrast" => AdjustKind.Contrast,
             _ => AdjustKind.Lightness,
         };
         _adjuster.Add(_session, kind, amount);
