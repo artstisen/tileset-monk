@@ -1,0 +1,57 @@
+namespace TilesetMonk.App.Tests;
+
+public sealed class ButtonSuggestionsTests
+{
+    private static readonly string _picture = Path.Combine(Path.GetTempPath(), "pics", "mosaic.png");
+
+    [Fact]
+    public void For_EarlierCommands_ComeFirstNewestFirstAndOnlyTheirKind()
+    {
+        string[] earlier = ["export b.svg", "zoom in", "export a.png scale=2", "export old.png", "export a.png scale=2"];
+
+        var suggestions = ButtonSuggestions.For(ActionButton.ExportPng, earlier, null, null);
+
+        Assert.Equal(["export a.png scale=2", "export old.png", "export ~/Pictures/my project.png scale=4"], suggestions);
+    }
+
+    [Fact]
+    public void For_PictureOpen_SuggestsNamesNextToIt()
+    {
+        var folder = Path.GetDirectoryName(_picture)!;
+
+        Assert.Equal($"open {folder}{Path.DirectorySeparatorChar}", ButtonSuggestions.For(ActionButton.Open, [], null, _picture)[0]);
+        Assert.Equal($"save {Path.Combine(folder, "mosaic.tmonk")}", ButtonSuggestions.For(ActionButton.Save, [], null, _picture)[0]);
+        Assert.Equal($"export {Path.Combine(folder, "mosaic-tiles.png")}", ButtonSuggestions.For(ActionButton.ExportPng, [], null, _picture)[0]);
+        Assert.Equal($"colors from {folder}{Path.DirectorySeparatorChar}", ButtonSuggestions.For(ActionButton.ColorsFrom, [], null, _picture)[0]);
+    }
+
+    [Fact]
+    public void For_ProjectSaved_SuggestsItsFile()
+    {
+        var project = Path.Combine(Path.GetTempPath(), "work", "city.tmonk");
+
+        Assert.Equal($"save {project}", ButtonSuggestions.For(ActionButton.Save, [], project, _picture)[0]);
+    }
+
+    [Theory]
+    [InlineData(ActionButton.Open, "open ~/Pictures/picture.png")]
+    [InlineData(ActionButton.Save, "save ~/Documents/my project.tmonk")]
+    [InlineData(ActionButton.ExportSvg, "export ~/Pictures/my project.svg style=rounded")]
+    [InlineData(ActionButton.ColorsFrom, "colors from ~/Pictures/colors.png")]
+    public void For_NothingEarlier_GivesAnExample(ActionButton button, string example) =>
+        Assert.Equal([example], ButtonSuggestions.For(button, [], null, null));
+
+    [Fact]
+    public void For_Help_IsEmpty() => Assert.Empty(ButtonSuggestions.For(ActionButton.Help, ["help"], null, null));
+
+    [Theory]
+    [InlineData(ActionButton.Save, "save", false)]
+    [InlineData(ActionButton.Save, "save my file.tmonk", true)]
+    [InlineData(ActionButton.ExportSvg, "export my file.svg style=gap", true)]
+    [InlineData(ActionButton.ExportSvg, "export my file.png", false)]
+    [InlineData(ActionButton.ColorsFrom, "colors 32", false)]
+    [InlineData(ActionButton.ColorsFrom, "colors from x.png", true)]
+    [InlineData(ActionButton.Open, "OPEN x.png", true)]
+    public void Matches_Line_IsTrueForItsKindWithAFile(ActionButton button, string line, bool expected) =>
+        Assert.Equal(expected, ButtonSuggestions.Matches(button, line));
+}

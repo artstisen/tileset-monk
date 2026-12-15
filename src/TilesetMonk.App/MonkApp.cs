@@ -204,6 +204,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             _historyFile = Path.Combine(folder, CommandHistory.FileName);
             _commandLine.Restore(CommandHistory.Read(_historyFile));
+            LoadActions(folder);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -310,6 +311,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             case KeyEvent key:
                 return HandleKey(key);
+            case TextEvent { Text: "\t" }:
+                // Tab completes file names (a key press); its text is not typed.
+                break;
             case TextEvent text:
                 _commandLine.Insert(text.Text);
                 break;
@@ -421,6 +425,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 }
 
                 break;
+            case Key.Tab:
+                CompletePath();
+                break;
             case Key.F1:
                 _showHelp = !_showHelp;
                 _helpTop = 0;
@@ -505,6 +512,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 if (inView)
                 {
                     PressInView(mouse, layout, docX, docY);
+                }
+                else if (layout.ActionButtonAt(mouse.Column, mouse.Row) is { } button)
+                {
+                    PressButtonRow(button);
                 }
                 else
                 {

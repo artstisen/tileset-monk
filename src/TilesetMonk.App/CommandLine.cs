@@ -48,6 +48,9 @@ public sealed class CommandLine
 
     public void Clear() => Set(string.Empty);
 
+    /// <summary>Puts <paramref name="text"/> on the line, with the caret at the end (a button's command, a completed file name).</summary>
+    public void SetText(string text) => Set(text);
+
     /// <summary>Puts lines saved earlier (oldest first) in the history, before any line submitted since.</summary>
     public void Restore(IEnumerable<string> lines)
     {

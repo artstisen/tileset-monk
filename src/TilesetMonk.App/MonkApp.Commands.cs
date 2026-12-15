@@ -84,6 +84,11 @@ internal sealed partial class MonkApp
         "Mouse: left paints, Alt+left erases, right picks tile and colors;",
         "  middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways). In the Pre tab, left picks a color to change.",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
+        "  Tab completes a file or folder name after open, save, export, colors from and tiles; Tab again",
+        "  goes through the matches when there are several.",
+        "Buttons above the message line write a command to run with Enter or change first: Open, Save,",
+        "  Export PNG, Export SVG and Colors from write the last one done, else one for the file open, else an",
+        "  example; a click again writes an earlier one. Help opens this help.",
         "  In this help, the wheel, PageUp/PageDown and the arrow buttons at the right scroll it.",
     ];
 
@@ -98,7 +103,9 @@ internal sealed partial class MonkApp
 
         try
         {
-            return Run(command);
+            var keepRunning = Run(command);
+            RememberAction(command, line);
+            return keepRunning;
         }
         catch (Exception ex) when (IsCommandFailure(ex))
         {

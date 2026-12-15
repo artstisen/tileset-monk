@@ -63,4 +63,16 @@ public sealed class CommandLineTests
         Assert.Equal("new", newest);
         Assert.Equal("old 2", before);
     }
+
+    [Fact]
+    public void SetText_Text_PutsItWithTheCaretAtTheEnd()
+    {
+        var line = new CommandLine();
+        line.Insert("zoom");
+
+        line.SetText("open a.png");
+
+        Assert.Equal("open a.png", line.Text);
+        Assert.Equal(10, line.Caret);
+    }
 }

@@ -95,6 +95,7 @@ internal sealed partial class MonkApp
 
         canvas.VLine(layout.SeparatorColumn, layout.View.Y, layout.View.Height, BoxStyle.SingleLine, new CellStyle(UiColors.Dim, UiColors.Panel));
         DrawPanel(layout);
+        DrawButtonRow(layout);
         canvas.Write(1, layout.MessageRow, _message, new CellStyle(_messageIsError ? UiColors.Error : UiColors.Text, UiColors.Panel));
         DrawCommandLine(layout);
         canvas.Present();
@@ -479,6 +480,14 @@ internal sealed partial class MonkApp
         for (var i = 0; i < _hints.Length; i++)
         {
             canvas.Write(x0, layout.HintsTop + i, _hints[i], dim);
+        }
+    }
+
+    private void DrawButtonRow(ScreenLayout layout)
+    {
+        foreach (var (_, column, label) in ScreenLayout.ActionButtons())
+        {
+            canvas.Write(column, layout.ButtonRow, label, UiColors.Button);
         }
     }
 

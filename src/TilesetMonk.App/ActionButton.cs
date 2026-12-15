@@ -1,0 +1,23 @@
+namespace TilesetMonk.App;
+
+/// <summary>A button of the row above the message line: each writes a command on the command line (Help opens the help).</summary>
+public enum ActionButton
+{
+    /// <summary>Writes an <c>open</c> command.</summary>
+    Open,
+
+    /// <summary>Writes a <c>save</c> command with a file name.</summary>
+    Save,
+
+    /// <summary>Writes an <c>export</c> command to a <c>.png</c> file.</summary>
+    ExportPng,
+
+    /// <summary>Writes an <c>export</c> command to an <c>.svg</c> file.</summary>
+    ExportSvg,
+
+    /// <summary>Writes a <c>colors from</c> command.</summary>
+    ColorsFrom,
+
+    /// <summary>Opens the help, as F1 does.</summary>
+    Help,
+}

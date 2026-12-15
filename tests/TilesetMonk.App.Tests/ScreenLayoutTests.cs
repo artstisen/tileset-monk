@@ -290,4 +290,19 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsBrushMode(_layout.PanelLeft + 16, _layout.BrushRow));
         Assert.False(_layout.IsBrushMode(_layout.PanelLeft + 10, _layout.BrushRow + 1));
     }
+
+    [Fact]
+    public void ActionButtonAt_ButtonRow_FindsEachButtonAboveTheMessage()
+    {
+        Assert.Equal(_layout.MessageRow - 1, _layout.ButtonRow);
+        Assert.Equal(_layout.ButtonRow, _layout.View.Bottom);
+        foreach (var (button, column, label) in ScreenLayout.ActionButtons())
+        {
+            Assert.Equal(button, _layout.ActionButtonAt(column, _layout.ButtonRow));
+            Assert.Equal(button, _layout.ActionButtonAt(column + label.Length - 1, _layout.ButtonRow));
+            Assert.Null(_layout.ActionButtonAt(column, _layout.MessageRow));
+        }
+
+        Assert.Null(_layout.ActionButtonAt(0, _layout.ButtonRow));
+    }
 }

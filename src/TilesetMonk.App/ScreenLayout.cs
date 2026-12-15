@@ -7,6 +7,7 @@ namespace TilesetMonk.App;
 /// <code>
 /// row 0        status bar
 /// rows 1..     document view (or tile editor) | separator | panel: tabs, then tiles, palette, brush, hints (or the Pre tab)
+/// row R-3      buttons that write commands (Open, Save, Export PNG, Export SVG, Colors from, Help)
 /// row R-2      message
 /// row R-1      command line
 /// </code>
@@ -17,9 +18,52 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     private const int TilesPerRow = 8;
     public const int SwatchesPerRow = 12;
 
-    public CellRect View => new(0, 1, Math.Max(1, Columns - PanelWidth - 1), Math.Max(1, Rows - 3));
+    private static readonly (ActionButton Button, string Label)[] _actionButtons =
+    [
+        (ActionButton.Open, " Open "),
+        (ActionButton.Save, " Save "),
+        (ActionButton.ExportPng, " Export PNG "),
+        (ActionButton.ExportSvg, " Export SVG "),
+        (ActionButton.ColorsFrom, " Colors from "),
+        (ActionButton.Help, " Help "),
+    ];
 
-    public CellRect Panel => new(Math.Max(0, Columns - PanelWidth), 1, PanelWidth, Math.Max(1, Rows - 3));
+    public CellRect View => new(0, 1, Math.Max(1, Columns - PanelWidth - 1), Math.Max(1, Rows - 4));
+
+    public CellRect Panel => new(Math.Max(0, Columns - PanelWidth), 1, PanelWidth, Math.Max(1, Rows - 4));
+
+    /// <summary>The row of the buttons that write commands, above the message line.</summary>
+    public int ButtonRow => Rows - 3;
+
+    /// <summary>The buttons of <see cref="ButtonRow"/>, from the left, one column apart.</summary>
+    public static IEnumerable<(ActionButton Button, int Column, string Label)> ActionButtons()
+    {
+        var column = 1;
+        foreach (var (button, label) in _actionButtons)
+        {
+            yield return (button, column, label);
+            column += label.Length + 1;
+        }
+    }
+
+    /// <summary>The button of <see cref="ButtonRow"/> under a cell, or null.</summary>
+    public ActionButton? ActionButtonAt(int column, int row)
+    {
+        if (row != ButtonRow)
+        {
+            return null;
+        }
+
+        foreach (var (button, start, label) in ActionButtons())
+        {
+            if (Within(column, start, label.Length))
+            {
+                return button;
+            }
+        }
+
+        return null;
+    }
 
     public int SeparatorColumn => View.Right;
 
