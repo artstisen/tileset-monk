@@ -14,7 +14,8 @@ namespace TilesetMonk.App;
 /// </summary>
 public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount, int ColorCount)
 {
-    private const int PanelWidth = 26;
+    // The separator column, 26 columns of controls and an empty column on the right, so nothing touches the window's edge.
+    private const int PanelWidth = 28;
     private const int TilesPerRow = 8;
     public const int SwatchesPerRow = 12;
 
@@ -148,10 +149,10 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int? TilesetButtonAt(int column, int row) =>
         SetButtonAt(column, row, TilesetRow);
 
-    /// <summary>The first column of Manage (" Manage", 7 wide, to the panel's last column) on the tilesets row: opens the tileset manager.</summary>
+    /// <summary>The first column of Manage (" Manage ", 8 wide) at the end of the tilesets row: opens the tileset manager.</summary>
     public int ManageColumn => TilesetAddColumn + 4;
 
-    public bool IsManage(int column, int row) => row == TilesetRow && Within(column, ManageColumn, 7);
+    public bool IsManage(int column, int row) => row == TilesetRow && Within(column, ManageColumn, 8);
 
     public bool IsRandomToggle(int column, int row) => row == RandomRow && Within(column, PanelLeft, 8);
 

@@ -145,7 +145,7 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsSwapColors(_layout.SwapColorsColumn - 1, _layout.PaletteHeaderRow));
         Assert.False(_layout.IsSwapColors(_layout.SwapColorsColumn + 1, _layout.SwatchesTop));
         Assert.True(_layout.SwapColorsColumn >= _layout.PanelLeft + "Palette (240, sampled)".Length);
-        Assert.Equal(_layout.Panel.Right, _layout.SwapColorsColumn + 3);
+        Assert.True(_layout.SwapColorsColumn + 3 < _layout.Panel.Right);
     }
 
     [Fact]
@@ -346,9 +346,9 @@ public sealed class ScreenLayoutTests
     public void IsManage_ButtonAtTheEndOfTheTilesetRow_IsHitAndFitsThePanel()
     {
         Assert.True(_layout.IsManage(_layout.ManageColumn, _layout.TilesetRow));
-        Assert.True(_layout.IsManage(_layout.ManageColumn + 6, _layout.TilesetRow));
+        Assert.True(_layout.IsManage(_layout.ManageColumn + 7, _layout.TilesetRow));
         Assert.False(_layout.IsManage(_layout.ManageColumn - 1, _layout.TilesetRow));
         Assert.Null(_layout.TilesetButtonAt(_layout.ManageColumn, _layout.TilesetRow));
-        Assert.True(_layout.ManageColumn + 7 <= _layout.Columns);
+        Assert.Equal(_layout.Columns - 1, _layout.ManageColumn + 8);
     }
 }

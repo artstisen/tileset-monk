@@ -456,7 +456,7 @@ internal sealed partial class MonkApp
         canvas.Write(layout.TilesetAddColumn, row, " + ", canAdd ? UiColors.Button : UiColors.ButtonDim);
         if (manage)
         {
-            canvas.Write(layout.ManageColumn, row, " Manage", _managerOpen ? UiColors.ButtonActive : UiColors.Button);
+            canvas.Write(layout.ManageColumn, row, " Manage ", _managerOpen ? UiColors.ButtonActive : UiColors.Button);
         }
         else
         {
