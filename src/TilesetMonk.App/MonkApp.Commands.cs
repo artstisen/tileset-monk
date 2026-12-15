@@ -20,7 +20,7 @@ internal sealed partial class MonkApp
         "                              unsaved changes would be lost",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
         "  colors from <file>          take the palette of another picture or project as the picture palette, and",
-        "                              keep it; tiles stay, cells of that palette get the nearest new colors",
+        "                              keep it for this picture; tiles stay, cells of that palette get the nearest new colors",
         "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
         "                              points of lightness (saturation -20, hue 10, lightness 5);",
         "                              or click Sat, Hue or Light in the panel, then - and +",

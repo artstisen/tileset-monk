@@ -565,7 +565,11 @@ public sealed class Session
     {
         var full = Path.GetFullPath(path);
         var image = LoadPicture(full);
-        Replace(Convert(image));
+        // A new picture gets a palette picked from it: a palette kept for the picture before (colors from, colors changed) is
+        // for converting that picture again. The undo step is taken first, so undo gives the kept palette back.
+        Replace(Convert(image, fitPalette: true));
+        KeepPalette = false;
+        SampledPalette = false;
         ClaimAll(Library.CurrentId);
         TakePicturePalette();
         SourceImage = full;
@@ -1441,10 +1445,11 @@ public sealed class Session
         TileCount = TileCount,
     };
 
-    private TileDocument Convert(RgbImage image, Tileset? tileset = null)
+    // With fitPalette, the palette is picked from the picture even when one is kept.
+    private TileDocument Convert(RgbImage image, Tileset? tileset = null, bool fitPalette = false)
     {
         _sourceSize = (image.Width, image.Height);
-        return TileConverter.Convert(image, tileset ?? Tiles, Options());
+        return TileConverter.Convert(image, tileset ?? Tiles, fitPalette ? Options() with { Palette = null } : Options());
     }
 
     private void Replace(TileDocument document)

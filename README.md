@@ -48,7 +48,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `random on\|off` | Paint a random tile in each cell, never an empty one, to fill an area; also the Random button under the tiles |
 | `use <n>\|all` | Convert and paint Random tiles with the first n tiles of the tileset shown, or all of them; the use button under the tiles goes round 8, 16, 24 and all. The other tiles are dimmed in the panel but can still be painted with, and the setting is saved with the project |
 | `color <n> [#rrggbb]` | Change a color of the palette shown, in the cells painted with it; without a color, or with Ctrl+click on a color in the panel, open the color editor |
-| `colors from <file>` | Take the palette of another picture or project as the picture palette, and keep it: the tiles stay as they are, and the cells painted from the picture palette or the palette shown get the nearest new colors (`colors <n>` goes back to fitting a palette to the picture) |
+| `colors from <file>` | Take the palette of another picture or project as the picture palette, and keep it: the tiles stay as they are, and the cells painted from the picture palette or the palette shown get the nearest new colors. Converting the picture again (Render, Resample, `grid`) keeps it; `colors <n>` goes back to fitting a palette to the picture, and opening another picture fits one to that picture |
 | `saturation <change>`, `hue <change>`, `lightness <change>`, `brightness <change>`, `contrast <change>` | Change the whole palette shown, and the cells painted with it: percent of saturation, degrees of hue, points of lightness (`saturation -20`), and percent of brightness (middle tones lighter or darker; black and white stay) and of contrast (lightness spread from the palette's average, or drawn to it). In the panel, click Sat, Hue, Light, Bright or Contrast under "Adjust palette", then - and +. The totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
 | `tiles reset` | Add the built-in tiles (24) as a tileset |
 | `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
@@ -115,7 +115,8 @@ for painting by hand chooses tiles at random.)
 2. **Palette.** The converter picks the palette from all the samples: it splits the colors into groups until there are as
    many as the palette size (median cut), then improves the groups 8 times by moving each color to the group whose average is
    nearest (k-means). The palette is sorted from dark to light. A kept palette (after `colors from`, or after its colors were
-   changed by hand) is used as it is instead.
+   changed by hand) is used as it is instead, when the same picture is converted again; a picture opened gets a palette fitted
+   to it.
 3. **Tile and colors for each cell.** For a cell, the converter tries every tile of the tileset. The foreground is the palette
    color nearest to the average of the samples under the tile's set pixels, and the background the one nearest to the average
    under its clear pixels. Then it adds up how far each sample is from the color its pixel would get. The tile with the

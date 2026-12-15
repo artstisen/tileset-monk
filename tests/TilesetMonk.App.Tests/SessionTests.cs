@@ -1536,4 +1536,71 @@ public sealed class SessionTests : IDisposable
         session.StartWith(new TilesetLibrary([new Tileset(tiles)]));
         return session;
     }
+
+    [Fact]
+    public void OpenPicture_AfterAPaletteKept_FitsAPaletteFromTheNewPicture()
+    {
+        var first = Path.Combine(_folder, "blue.png");
+        var second = Path.Combine(_folder, "red.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203080), first);
+        ImageFile.SavePng(new RgbImage(6, 10, 0xC02010), second);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(first);
+        session.SetColor(0, 0x445566);
+
+        session.OpenPicture(second);
+
+        Assert.False(session.KeepPalette);
+        Assert.Contains(0xC02010u, session.Document.Palette.Colors);
+        Assert.DoesNotContain(0x445566u, session.Document.Palette.Colors);
+    }
+
+    [Fact]
+    public void OpenPicture_AfterColorsFrom_IsNoLongerSampled()
+    {
+        var colors = Path.Combine(_folder, "colors.png");
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(2, 1, 0x336699), colors);
+        ImageFile.SavePng(new RgbImage(6, 10, 0xC02010), picture);
+        var session = new Session { Columns = 2 };
+        session.UsePaletteFrom(colors);
+
+        session.OpenPicture(picture);
+
+        Assert.False(session.SampledPalette);
+        Assert.Contains(0xC02010u, session.Document.Palette.Colors);
+    }
+
+    [Fact]
+    public void Reconvert_PaletteKept_StillUsesIt()
+    {
+        var picture = Path.Combine(_folder, "picture.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203080), picture);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(picture);
+        session.SetColor(0, 0x445566);
+
+        session.Reconvert();
+
+        Assert.True(session.KeepPalette);
+        Assert.Contains(0x445566u, session.Document.Palette.Colors);
+    }
+
+    [Fact]
+    public void Undo_AfterOpeningAPicture_BringsTheKeptPaletteBack()
+    {
+        var first = Path.Combine(_folder, "blue.png");
+        var second = Path.Combine(_folder, "red.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203080), first);
+        ImageFile.SavePng(new RgbImage(6, 10, 0xC02010), second);
+        var session = new Session { Columns = 2 };
+        session.OpenPicture(first);
+        session.SetColor(0, 0x445566);
+        session.OpenPicture(second);
+
+        session.Undo();
+
+        Assert.True(session.KeepPalette);
+        Assert.Contains(0x445566u, session.Document.Palette.Colors);
+    }
 }
