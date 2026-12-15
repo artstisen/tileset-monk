@@ -10,7 +10,7 @@ namespace TilesetMonk.App;
 public static class CommandHistory
 {
     /// <summary>The most commands kept in the file.</summary>
-    public const int MaxCommands = 25;
+    public const int MaxCommands = 50;
 
     /// <summary>The file the commands are saved to, in the data folder.</summary>
     public const string FileName = "history.txt";

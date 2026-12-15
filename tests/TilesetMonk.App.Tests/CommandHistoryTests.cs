@@ -26,14 +26,14 @@ public sealed class CommandHistoryTests : IDisposable
     [Fact]
     public void Write_MoreThanMax_KeepsNewestAtEndAndDropsOldest()
     {
-        var commands = Enumerable.Range(1, 30).Select(i => $"zoom {i}").ToList();
+        var commands = Enumerable.Range(1, CommandHistory.MaxCommands + 5).Select(i => $"zoom {i}").ToList();
 
         CommandHistory.Write(HistoryFile, commands);
 
         var saved = CommandHistory.Read(HistoryFile);
         Assert.Equal(CommandHistory.MaxCommands, saved.Count);
         Assert.Equal("zoom 6", saved[0]);
-        Assert.Equal("zoom 30", saved[^1]);
+        Assert.Equal($"zoom {CommandHistory.MaxCommands + 5}", saved[^1]);
     }
 
     [Fact]

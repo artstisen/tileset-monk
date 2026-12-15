@@ -80,7 +80,7 @@ picture's own colors, first of all steps, so Invert, the tones and Sat still app
 under "Color changes": click a row to select it for Range, its new color to choose again, and x to remove it.
 
 The tilesets and palettes (but not the picture palette) are saved in a `data` folder next to the program (or in your application data, when the program folder cannot be
-written to) and come back at the next start. So do the last 25 commands typed (`history.txt` there): Up and Down recall them.
+written to) and come back at the next start. So do the last 50 commands typed (`history.txt` there): Up and Down recall them.
 
 The color editor shows the color, the color chosen so far, the palette, and variations around the chosen color: hue to the
 left and right, lighter and darker up and down, and a row from less to more saturated. Click a palette color to start from it,
