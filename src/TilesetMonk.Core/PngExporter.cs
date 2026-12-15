@@ -170,7 +170,7 @@ public static class PngExporter
         using var paint = new SKPaint();
         paint.Color = ToSk(outline.Color);
         paint.IsAntialias = options.Style == PixelStyle.Rounded;
-        var thickness = Math.Max(1, Math.Round(outline.Width * size));
+        var thickness = DocumentImage.OutlineThickness(size, outline.Width);
         var strips = new IReadOnlyList<PixelRect>?[tileset.Count];
 
         float stoneInset = 0, stoneSide = 0, radius = 0;
@@ -212,7 +212,7 @@ public static class PngExporter
                 var top = row * tileset.Height * size;
                 if (options.Style == PixelStyle.Square)
                 {
-                    strips[cell.Tile] ??= mask.Outline(Math.Min(0.5, thickness / size));
+                    strips[cell.Tile] ??= DocumentImage.OutlineStrips(mask, size, outline.Width);
                     foreach (var strip in strips[cell.Tile]!)
                     {
                         canvas.DrawRect(
