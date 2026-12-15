@@ -71,8 +71,8 @@ picture or opening a project gives the picture palette, which the next conversio
 The Pre tab prepares the picture before converting. The converter shrinks the picture to 3 x 5 samples for every cell and fits
 the tiles to them; the Pre tab changes those samples. Dark, Mid and Bright lighten or darken the dark, middle and bright tones, Contrast spreads the lightness from the picture's average or draws it in
 (black and white stay as they are, and colors keep their hue), Sat makes the colors more or less saturated, and Sharpen makes contours clearer, so differences between
-dark and light tones come out in the tile shapes. While the Pre tab is shown, the view shows the samples: two in each screen
-cell, one above the other, in up to 200 colors, so the view is wider and higher than the drawing (scroll it as usual). Process
+dark and light tones come out in the tile shapes. While the Pre tab is shown, the view shows the samples, one pixel for each
+tile pixel, in their exact colors, with the zoom and the scroll of the drawing. Process
 converts the picture with the settings and shows the Tiles tab. The settings are saved with the project, and every conversion
 uses them (`render`, Resample, `grid`).
 

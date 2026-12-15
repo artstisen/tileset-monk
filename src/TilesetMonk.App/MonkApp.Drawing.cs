@@ -55,9 +55,9 @@ internal sealed partial class MonkApp
         }
 
         var editor = _colorEditor;
-        var preview = _tab == PanelTab.Pre && UpdatePreview() is not null ? _previewPalette : null;
-        canvas.Palette = preview is not null
-            ? PreCanvasPalette(preview, document.Outline.Color)
+        var preview = _tab == PanelTab.Pre ? UpdatePreview() : null;
+        canvas.Palette = _tab == PanelTab.Pre
+            ? PreCanvasPalette(document.Outline.Color)
             : BuildCanvasPalette(document, editor is { Target: ColorEditorTarget.PictureColor } ? null : editor);
 
         // The drawing's outline is in its picture (DrawDrawing); the panel's tiles are shown without one.

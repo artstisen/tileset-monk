@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Text;
 using AsciiCanvas;
 
 namespace TilesetMonk.App;
@@ -7,11 +6,6 @@ namespace TilesetMonk.App;
 // The panel's Pre tab: the preprocessing of the picture, and a preview of the samples the tiles are fitted to.
 internal sealed partial class MonkApp
 {
-    // The preview has at most this many colors: the canvas palette holds the document's 240, less room for the interface, the
-    // colors of the color changes (16) and, while the color editor is open, its 58 swatches.
-    private const int PreviewColors = 200;
-    private const int PreviewColorsWhileEditing = 160;
-
     private static readonly string[] _preHints =
     [
         "Click the view: change a",
@@ -28,11 +22,10 @@ internal sealed partial class MonkApp
     private int _generateCount = 16;
     private int _generateVariety = 2;
 
-    // The preview as last built: the samples it was made from, its colors, and a color index for each sample.
+    // The samples of the preview as last shown, the picture made of them, and why there is none.
     private RgbImage? _previewSamples;
-    private Palette? _previewPalette;
-    private byte[] _previewIndexes = [];
-    private int _previewColorCount;
+    private CanvasPicture? _previewPicture;
+    private RgbImage? _shownSamples;
     private string? _previewError;
 
     private void SwitchTab(PanelTab tab)
@@ -57,106 +50,50 @@ internal sealed partial class MonkApp
             : "Tiles.");
     }
 
-    // Shows a tab, with the view on about the same part of the picture (a cell is 3 samples wide and 2.5 screen cells high in the
-    // preview).
+    // The Pre tab and the Tiles tab share the zoom and the scroll: a sample is a tile pixel, so both show the same part of the
+    // picture.
     private void ShowTab(PanelTab tab)
     {
-        // A sample is a tile pixel, and a preview cell holds two samples, one above the other.
-        if (tab == PanelTab.Pre)
-        {
-            _viewX = (int)_drawing.ScrollX;
-            _viewY = (int)(_drawing.ScrollY / 2);
-        }
-        else
-        {
-            _drawing = _drawing with { ScrollX = _viewX, ScrollY = _viewY * 2 };
-        }
-
         _tab = tab;
         ClampView();
     }
 
-    // The preview's size on the screen, in cells, or null when there is none.
-    private (int Columns, int Rows)? PreviewSize() =>
-        UpdatePreview() is { } samples ? (samples.Width, (samples.Height + 1) / 2) : null;
-
     private RgbImage? UpdatePreview()
     {
-        RgbImage? samples;
         try
         {
-            samples = _session.PreviewSamples(PreviewSettings());
+            _previewSamples = _session.PreviewSamples(PreviewSettings());
             _previewError = null;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
+            _previewSamples = null;
             _previewError = ex.Message;
-            samples = null;
         }
 
-        var colorCount = _colorEditor is { Target: ColorEditorTarget.PictureColor } ? PreviewColorsWhileEditing : PreviewColors;
-        if (samples is null || (ReferenceEquals(samples, _previewSamples) && colorCount == _previewColorCount))
-        {
-            return samples;
-        }
-
-        var pixels = samples.Pixels;
-        var palette = PaletteFitter.Fit(pixels, colorCount);
-        var indexes = new byte[pixels.Length];
-        Dictionary<uint, byte> nearest = [];
-        for (var i = 0; i < pixels.Length; i++)
-        {
-            if (!nearest.TryGetValue(pixels[i], out var index))
-            {
-                index = palette.Nearest(pixels[i]);
-                nearest[pixels[i]] = index;
-            }
-
-            indexes[i] = index;
-        }
-
-        _previewSamples = samples;
-        _previewColorCount = colorCount;
-        _previewPalette = palette;
-        _previewIndexes = indexes;
-        return samples;
+        return _previewSamples;
     }
 
-    // Two samples a screen cell, one above the other: the upper half block in the upper color on the lower color.
+    // The samples as a picture under the view, one pixel a sample, with the drawing's zoom and scroll: exact colors and square
+    // pixels.
     private void DrawPreview(ScreenLayout layout)
     {
         var view = layout.View;
-        var outside = new CellStyle(UiColors.Dim, UiColors.Void);
-        canvas.Fill(view, ' ', outside);
+        canvas.Fill(view, ' ', new CellStyle(UiColors.Dim, UiColors.Void));
         if (UpdatePreview() is not { } samples)
         {
             var text = _previewError is { } error ? $"No preview: {error}" : "Open a picture to see it here: open <picture>";
-            canvas.Write(view.X + 1, view.Y + 1, text, new CellStyle(_previewError is null ? UiColors.Text : UiColors.Error, UiColors.Void));
+            canvas.Write(view.X + 1, view.Y + 1, text, new CellStyle(_previewError is null ? UiColors.Text : UiColors.Error, UiColors.Panel));
             return;
         }
 
-        var upperHalf = new Rune(0x2580);
-        for (var row = 0; row < view.Height; row++)
+        if (_previewPicture is null || !ReferenceEquals(samples, _shownSamples))
         {
-            var top = (_viewY + row) * 2;
-            if (top >= samples.Height)
-            {
-                break;
-            }
-
-            for (var column = 0; column < view.Width; column++)
-            {
-                var x = _viewX + column;
-                if (x >= samples.Width)
-                {
-                    break;
-                }
-
-                var upper = CellColor.FromIndex(_previewIndexes[(top * samples.Width) + x]);
-                var lower = top + 1 < samples.Height ? CellColor.FromIndex(_previewIndexes[((top + 1) * samples.Width) + x]) : UiColors.Void;
-                canvas.SetCell(view.X + column, view.Y + row, upperHalf, new CellStyle(upper, lower));
-            }
+            _previewPicture = new CanvasPicture(samples.Width, samples.Height, samples.Pixels);
+            _shownSamples = samples;
         }
+
+        canvas.PictureLayer = new PictureLayer(_previewPicture, view, _drawing.Zoom, _drawing.ScrollX, _drawing.ScrollY);
     }
 
     private void DrawPrePanel(ScreenLayout layout)

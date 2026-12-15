@@ -31,8 +31,15 @@ internal sealed partial class MonkApp
         return size is { Width: > 0, Height: > 0 } ? size : new CellSize(canvas.FontSize * 0.6, canvas.FontSize * 1.2);
     }
 
+    // The size in tile pixels of what the view shows: the samples in the Pre tab (their grid can differ from the document's), else
+    // the document.
     private (double Width, double Height) DrawingSize()
     {
+        if (_tab == PanelTab.Pre && _previewSamples is { } samples)
+        {
+            return (samples.Width, samples.Height);
+        }
+
         var document = _session.Document;
         return ((double)document.Columns * document.Tileset.Width, (double)document.Rows * document.Tileset.Height);
     }

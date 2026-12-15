@@ -29,9 +29,11 @@ internal sealed partial class MonkApp
             : settings with { Shifts = shifts.Add(new ColorShift(editor.Original, editor.Current, _newShiftRange)) };
     }
 
-    // The canvas palette in the Pre tab: the preview's colors, the colors of the color changes, and any color editor's swatches.
-    private ColorPalette PreCanvasPalette(Palette preview, uint outline)
+    // The canvas palette in the Pre tab: the colors of the color changes and any color editor's swatches (the preview is a
+    // picture, with colors of its own); the first entry is unused.
+    private ColorPalette PreCanvasPalette(uint outline)
     {
+        var preview = new Palette([0]);
         _shiftFirst = preview.Count;
         List<uint> extra = [];
         foreach (var shift in PreviewSettings().Shifts)
@@ -117,10 +119,8 @@ internal sealed partial class MonkApp
     // A left-click on the preview: the picture's own color there (before preprocessing) opens the color editor for a new change.
     private void PickPictureColor(MouseEvent mouse, ScreenLayout layout)
     {
-        var view = layout.View;
-        var x = _viewX + mouse.Column - view.X;
-        var y = (_viewY + mouse.Row - view.Y) * 2;
-        if (_session.SourceColorAt(x, y) is not { } color)
+        var (pixelX, pixelY) = _drawing.TilePixelAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow());
+        if (_session.SourceColorAt((int)Math.Floor(pixelX), (int)Math.Floor(pixelY)) is not { } color)
         {
             return;
         }

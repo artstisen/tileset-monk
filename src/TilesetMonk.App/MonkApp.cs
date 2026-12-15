@@ -13,8 +13,6 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private readonly CommandLine _commandLine = new();
 
     private double _startFontSize;
-    private int _viewX;
-    private int _viewY;
     private int? _editingTile;
     private ColorEditor? _colorEditor;
 
@@ -48,7 +46,6 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private Stroke _stroke;
     private bool _strokeChanged;
     private bool _strokeValue;
-    private (int Column, int Row, int ViewX, int ViewY) _panStart;
     private byte _eraseColor;
     private (int X, int Y) _lastPaint;
 
@@ -478,14 +475,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     {
         var layout = Layout;
         var inView = layout.View.Contains(mouse.Column, mouse.Row);
-        var docX = mouse.Column - layout.View.X + _viewX;
-        var docY = mouse.Row - layout.View.Y + _viewY;
-        if (_tab == PanelTab.Tiles && _editingTile is null)
-        {
-            // The drawing has a zoom of its own: the cell under the pointer comes from its position in screen pixels.
-            var tiles = _session.Document.Tileset;
-            (docX, docY) = _drawing.CellAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow(), tiles.Width, tiles.Height);
-        }
+        // The drawing has a zoom of its own: the cell under the pointer comes from its position in screen pixels.
+        var tiles = _session.Document.Tileset;
+        var (docX, docY) = _drawing.CellAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow(), tiles.Width, tiles.Height);
 
         _hover = inView && _editingTile is null && _tab == PanelTab.Tiles ? (docX, docY) : null;
 
@@ -772,7 +764,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             if (mouse.Button is MouseButton.Middle || (mouse.Button is MouseButton.Left && control))
             {
                 _stroke = Stroke.Pan;
-                _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
+                _panStartPixel = (mouse.PixelX, mouse.PixelY, _drawing.ScrollX, _drawing.ScrollY);
             }
             else if (mouse.Button is MouseButton.Left && !PressInColorEditor(mouse, layout))
             {
@@ -808,7 +800,6 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             case MouseButton.Left when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
             case MouseButton.Middle:
                 _stroke = Stroke.Pan;
-                _panStart = (mouse.Column, mouse.Row, _viewX, _viewY);
                 _panStartPixel = (mouse.PixelX, mouse.PixelY, _drawing.ScrollX, _drawing.ScrollY);
                 break;
             case MouseButton.Left when (mouse.Modifiers & KeyModifiers.Alt) != 0 || _session.Brush.Mode == BrushMode.Erase:
@@ -1065,18 +1056,13 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 }
 
                 break;
-            case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left && _tab == PanelTab.Tiles:
+            case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left:
                 // Smooth: the drawing moves with the pointer, pixel for pixel.
                 _drawing = _drawing with
                 {
                     ScrollX = _panStartPixel.ScrollX - ((mouse.PixelX - _panStartPixel.X) / _drawing.Zoom),
                     ScrollY = _panStartPixel.ScrollY - ((mouse.PixelY - _panStartPixel.Y) / _drawing.Zoom),
                 };
-                ClampView();
-                break;
-            case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left:
-                _viewX = _panStart.ViewX - (mouse.Column - _panStart.Column);
-                _viewY = _panStart.ViewY - (mouse.Row - _panStart.Row);
                 ClampView();
                 break;
         }
@@ -1124,37 +1110,19 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
     }
 
-    // Scrolls by screen cells: the preview by its cells, the drawing by as many screen pixels.
+    // Scrolls by screen cells: the drawing (or the preview) moves by as many screen pixels.
     private void ScrollBy(int dx, int dy)
     {
-        if (_tab == PanelTab.Tiles)
+        var cell = CellSizeNow();
+        _drawing = _drawing with
         {
-            var cell = CellSizeNow();
-            _drawing = _drawing with
-            {
-                ScrollX = _drawing.ScrollX + (dx * cell.Width / _drawing.Zoom),
-                ScrollY = _drawing.ScrollY + (dy * cell.Height / _drawing.Zoom),
-            };
-        }
-        else
-        {
-            _viewX += dx;
-            _viewY += dy;
-        }
-
+            ScrollX = _drawing.ScrollX + (dx * cell.Width / _drawing.Zoom),
+            ScrollY = _drawing.ScrollY + (dy * cell.Height / _drawing.Zoom),
+        };
         ClampView();
     }
 
-    private void ClampView()
-    {
-        ClampDrawing();
-        var view = Layout.View;
-        var (columns, rows) = _tab == PanelTab.Pre && PreviewSize() is { } preview
-            ? preview
-            : (_session.Document.Columns, _session.Document.Rows);
-        _viewX = Math.Clamp(_viewX, 0, Math.Max(0, columns - view.Width));
-        _viewY = Math.Clamp(_viewY, 0, Math.Max(0, rows - view.Height));
-    }
+    private void ClampView() => ClampDrawing();
 
     private void Say(string message, bool error = false)
     {
