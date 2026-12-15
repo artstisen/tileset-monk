@@ -133,7 +133,8 @@ public sealed class DocumentImage
         var all = !ReferenceEquals(tileset, _tileset) || !ReferenceEquals(palette, _palette) || outline != _outline;
         if (all)
         {
-            if (!ReferenceEquals(tileset, _tileset))
+            // The strips are kept by tile; another tileset or outline (its width) makes other strips.
+            if (!ReferenceEquals(tileset, _tileset) || outline != _outline)
             {
                 _strips.Clear();
             }

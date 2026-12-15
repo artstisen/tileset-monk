@@ -2,39 +2,27 @@ using AsciiCanvas;
 
 namespace TilesetMonk.App;
 
-/// <summary>A button of the tileset manager.</summary>
-public enum ManagerButton
-{
-    Done,
-    PreviousSet,
-    NextSet,
-    PreviousSource,
-    NextSource,
-    MoveLeft,
-    MoveRight,
-    Edit,
-    AddEmpty,
-    Duplicate,
-    FlipHorizontal,
-    FlipVertical,
-    Invert,
-    Clear,
-    Delete,
-    CopySet,
-    DeleteSet,
-}
-
 /// <summary>
 /// Where the tileset manager draws in the view: the tileset shown at the left and a tileset to take tiles from at the right, as
 /// two grids of large tiles (two columns and one row a tile pixel, so the pixels are about square) with the number under each,
-/// and two rows of buttons under them: for the tile selected, then for the tileset. Each grid scrolls by rows on its own.
+/// and the buttons under them: for the tile selected, then for the tileset, wrapped onto more rows when the view is narrow. Each
+/// grid has the tile size of its tileset and scrolls by rows on its own, and stops above the buttons.
 /// </summary>
 /// <param name="View">The view the manager fills.</param>
-/// <param name="TileWidth">The width of a tile in pixels.</param>
-/// <param name="TileHeight">The height of a tile in pixels.</param>
+/// <param name="TileWidth">The width of a tile of the tileset shown, in pixels.</param>
+/// <param name="TileHeight">The height of a tile of the tileset shown, in pixels.</param>
 /// <param name="Count">The tiles of the tileset shown.</param>
+/// <param name="SourceTileWidth">The width of a tile of the tileset to take tiles from, in pixels.</param>
+/// <param name="SourceTileHeight">The height of a tile of the tileset to take tiles from, in pixels.</param>
 /// <param name="SourceCount">The tiles of the tileset to take tiles from.</param>
-public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth, int TileHeight, int Count, int SourceCount)
+public readonly record struct TilesetManagerLayout(
+    CellRect View,
+    int TileWidth,
+    int TileHeight,
+    int Count,
+    int SourceTileWidth,
+    int SourceTileHeight,
+    int SourceCount)
 {
     private static readonly (ManagerButton Button, string Label)[] _tileButtons =
     [
@@ -63,8 +51,6 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
     /// <summary>The first column of the right half, with the tileset to take tiles from.</summary>
     public int SourceLeft => Left + HalfWidth;
 
-    private int HalfWidth => Math.Max(1, (View.Width - 3) / 2);
-
     /// <summary>The row of the title and Done.</summary>
     public int TitleRow => Top;
 
@@ -77,32 +63,36 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
     /// <summary>The first row of the two grids.</summary>
     public int GridTop => HeadingRow + 2;
 
-    /// <summary>The row of the buttons for the tile selected, under the grids.</summary>
-    public int ButtonRow => View.Y + View.Height - 4;
+    /// <summary>The row of the hint, the last but one of the view.</summary>
+    public int HintRow => View.Y + View.Height - 2;
 
-    /// <summary>The row of the buttons for the tileset, under the tile buttons.</summary>
-    public int SetButtonRow => ButtonRow + 1;
+    /// <summary>The first row of the buttons, right above the hint.</summary>
+    public int FirstButtonRow => HintRow - Flow().Last().Row - 1;
 
-    /// <summary>The row of the hint under the buttons.</summary>
-    public int HintRow => SetButtonRow + 1;
+    private int HalfWidth => Math.Max(1, (View.Width - 3) / 2);
 
-    /// <summary>Columns from one tile to the next.</summary>
-    public int StrideX => (2 * TileWidth) + 2;
-
-    /// <summary>Rows from one tile to the next: the tile and the row with its number.</summary>
-    public int StrideY => TileHeight + 1;
-
-    /// <summary>How many tiles a grid row holds.</summary>
-    public int PerRow => Math.Max(1, (HalfWidth - 1) / StrideX);
-
-    /// <summary>How many grid rows show at once.</summary>
-    public int VisibleRows => Math.Max(1, (ButtonRow - 1 - GridTop) / StrideY);
+    // The last column a button may use: buttons wrap before it.
+    private int RightEdge => View.X + View.Width - 1;
 
     public static TilesetManagerLayout For(CellRect view, Tileset tileset, Tileset source) =>
-        new(view, tileset.Width, tileset.Height, tileset.Count, source.Count);
+        new(view, tileset.Width, tileset.Height, tileset.Count, source.Width, source.Height, source.Count);
 
-    /// <summary>The highest first row a grid of <paramref name="count"/> tiles scrolls to.</summary>
-    public int MaxTop(int count) => Math.Max(0, ((count + PerRow - 1) / PerRow) - VisibleRows);
+    /// <summary>Columns from one tile to the next in a grid.</summary>
+    /// <param name="source">True for the grid of the tileset to take tiles from.</param>
+    public int StrideX(bool source) => (2 * (source ? SourceTileWidth : TileWidth)) + 2;
+
+    /// <summary>Rows from one tile to the next in a grid: the tile and the row with its number.</summary>
+    public int StrideY(bool source) => (source ? SourceTileHeight : TileHeight) + 1;
+
+    /// <summary>How many tiles a grid row holds.</summary>
+    public int PerRow(bool source) => Math.Max(1, (HalfWidth - 1) / StrideX(source));
+
+    /// <summary>How many grid rows show at once: none when the view is too short for one above the buttons.</summary>
+    public int VisibleRows(bool source) => Math.Max(0, (FirstButtonRow - 1 - GridTop) / StrideY(source));
+
+    /// <summary>The highest first row a grid scrolls to.</summary>
+    public int MaxTop(bool source) =>
+        Math.Max(0, (((source ? SourceCount : Count) + PerRow(source) - 1) / PerRow(source)) - VisibleRows(source));
 
     /// <summary>
     /// Where a tile is drawn: the top-left cell of its pixels, or null when it is scrolled out of view.
@@ -112,47 +102,42 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
     /// <param name="top">The first grid row shown.</param>
     public (int Column, int Row)? TileCell(bool source, int index, int top)
     {
-        var row = (index / PerRow) - top;
-        if (row < 0 || row >= VisibleRows)
+        var perRow = PerRow(source);
+        var row = (index / perRow) - top;
+        if (row < 0 || row >= VisibleRows(source))
         {
             return null;
         }
 
-        return ((source ? SourceLeft : Left) + ((index % PerRow) * StrideX), GridTop + (row * StrideY));
+        return ((source ? SourceLeft : Left) + ((index % perRow) * StrideX(source)), GridTop + (row * StrideY(source)));
     }
 
     /// <summary>The tile under a cell, with the grid it is in, or null.</summary>
     public (bool Source, int Index)? TileAt(int column, int row, int top, int sourceTop)
     {
-        var y = row - GridTop;
-        if (y < 0 || y >= VisibleRows * StrideY)
-        {
-            return null;
-        }
-
         var source = column >= SourceLeft;
-        var x = column - (source ? SourceLeft : Left);
-        if (x < 0 || x % StrideX >= 2 * TileWidth || x / StrideX >= PerRow)
+        var y = row - GridTop;
+        if (y < 0 || y >= VisibleRows(source) * StrideY(source))
         {
             return null;
         }
 
-        var index = (((y / StrideY) + (source ? sourceTop : top)) * PerRow) + (x / StrideX);
+        var x = column - (source ? SourceLeft : Left);
+        var tileColumns = 2 * (source ? SourceTileWidth : TileWidth);
+        if (x < 0 || x % StrideX(source) >= tileColumns || x / StrideX(source) >= PerRow(source))
+        {
+            return null;
+        }
+
+        var index = (((y / StrideY(source)) + (source ? sourceTop : top)) * PerRow(source)) + (x / StrideX(source));
         return index < (source ? SourceCount : Count) ? (source, index) : null;
     }
 
-    /// <summary>The buttons of the two button rows, each row from the left with the buttons one column apart.</summary>
+    /// <summary>The buttons, from the left with one column between them: the tile buttons, then the tileset buttons on a new row.</summary>
     public IEnumerable<(ManagerButton Button, int Column, int Row, string Label)> Buttons()
     {
-        foreach (var (buttons, row) in new[] { (_tileButtons, ButtonRow), (_setButtons, SetButtonRow) })
-        {
-            var column = Left;
-            foreach (var (button, label) in buttons)
-            {
-                yield return (button, column, row, label);
-                column += label.Length + 1;
-            }
-        }
+        var first = FirstButtonRow;
+        return Flow().Select(button => (button.Button, button.Column, first + button.Row, button.Label));
     }
 
     /// <summary>The button under a cell, or null.</summary>
@@ -165,14 +150,14 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
 
         if (row == HeadingRow)
         {
-            return (column - Left) switch
+            return ArrowAt(column, Left) switch
             {
-                >= 0 and < 3 => ManagerButton.PreviousSet,
-                >= 4 and < 7 => ManagerButton.NextSet,
-                _ => (column - SourceLeft) switch
+                -1 => ManagerButton.PreviousSet,
+                1 => ManagerButton.NextSet,
+                _ => ArrowAt(column, SourceLeft) switch
                 {
-                    >= 0 and < 3 => ManagerButton.PreviousSource,
-                    >= 4 and < 7 => ManagerButton.NextSource,
+                    -1 => ManagerButton.PreviousSource,
+                    1 => ManagerButton.NextSource,
                     _ => null,
                 },
             };
@@ -187,5 +172,37 @@ public readonly record struct TilesetManagerLayout(CellRect View, int TileWidth,
         }
 
         return null;
+    }
+
+    // The heading's &lt; (-1) and &gt; (1), 3 wide each with a column between them, from the first column of a half.
+    private static int ArrowAt(int column, int left) => (column - left) switch
+    {
+        >= 0 and < 3 => -1,
+        >= 4 and < 7 => 1,
+        _ => 0,
+    };
+
+    // The buttons laid out from the left, with the row counted from the first button row: a button that would pass the view's
+    // right edge starts a new row, and the tileset buttons start one of their own.
+    private IEnumerable<(ManagerButton Button, int Column, int Row, string Label)> Flow()
+    {
+        var row = 0;
+        foreach (var buttons in new[] { _tileButtons, _setButtons })
+        {
+            var column = Left;
+            foreach (var (button, label) in buttons)
+            {
+                if (column > Left && column + label.Length - 1 > RightEdge)
+                {
+                    row++;
+                    column = Left;
+                }
+
+                yield return (button, column, row, label);
+                column += label.Length + 1;
+            }
+
+            row++;
+        }
     }
 }

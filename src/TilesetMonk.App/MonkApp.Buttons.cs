@@ -59,7 +59,7 @@ internal sealed partial class MonkApp
         _completionCycle = null;
         if (PathCompletion.Complete(_commandLine.Text) is not { } completion)
         {
-            Say("Tab completes file and folder names after open, save, export, colors from and tiles.");
+            Say("Tab completes file and folder names after open, save, export, colors from, tiles and savetiles.");
             return;
         }
 

@@ -1424,4 +1424,25 @@ public sealed class SessionTests : IDisposable
 
         Assert.Null(session.TileCount);
     }
+
+    [Fact]
+    public void SetTileCount_NewCount_MarksTheProjectChanged()
+    {
+        var session = new Session();
+
+        session.SetTileCount(8);
+
+        Assert.Equal(8, session.TileCount);
+        Assert.True(session.IsDirty);
+    }
+
+    [Fact]
+    public void SetTileCount_SameCount_LeavesTheProjectUnchanged()
+    {
+        var session = new Session();
+
+        session.SetTileCount(null);
+
+        Assert.False(session.IsDirty);
+    }
 }

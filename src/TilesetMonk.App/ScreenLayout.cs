@@ -14,7 +14,8 @@ namespace TilesetMonk.App;
 /// </summary>
 public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount, int ColorCount)
 {
-    // The separator column, 26 columns of controls and an empty column on the right, so nothing touches the window's edge.
+    // A blank column after the separator (which is the view's last column), 26 columns of controls and an empty column on the
+    // right, so nothing touches the window's edge.
     private const int PanelWidth = 28;
     private const int TilesPerRow = 8;
     public const int SwatchesPerRow = 12;

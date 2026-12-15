@@ -21,6 +21,9 @@ internal sealed partial class MonkApp
     private (int Columns, int Rows, int TileWidth, int TileHeight, int PixelSize) _imageKey;
     private CanvasPicture? _picture;
 
+    // The colors and outline last shown (ShownLook) and what they were made from.
+    private ((Palette, TileOutline, ColorEditorTarget?, int?, uint?, uint?) Key, (Palette Palette, TileOutline Outline) Look)? _shownLook;
+
     // Where a scroll with the mouse started, in screen pixels, and the scroll then.
     private (double X, double Y, double ScrollX, double ScrollY) _panStartPixel;
 
@@ -90,7 +93,10 @@ internal sealed partial class MonkApp
             : 1;
         var cell = CellSizeNow();
         var visible = _drawing.VisibleCells(view, cell, tiles.Width, tiles.Height, document.Columns, document.Rows);
-        var whole = (long)document.Columns * tiles.Width * pixelSize * document.Rows * tiles.Height * pixelSize <= WholePictureLimit;
+        // The whole document only when it fits in a picture at this pixel size, so a document too wide for one does not make a
+        // new picture of the cells in view at every draw.
+        var whole = (long)document.Columns * tiles.Width * pixelSize * document.Rows * tiles.Height * pixelSize <= WholePictureLimit
+            && DocumentImage.PixelSizeFor(document.Columns, document.Rows, tiles, pixelSize) == pixelSize;
         var key = (document.Columns, document.Rows, tiles.Width, tiles.Height, pixelSize);
         if (_image is null || _imageKey != key || !Holds(_image.Cells, whole ? (0, 0, document.Columns, document.Rows) : visible))
         {
@@ -139,6 +145,20 @@ internal sealed partial class MonkApp
     // The colors and the outline to show: the document's, with a color being chosen in the editor tried in them. For the canvas
     // color, every document color equal to the old one shows the new one.
     private (Palette Palette, TileOutline Outline) ShownLook(TileDocument document, ColorEditor? editor)
+    {
+        // The same color chosen gives the same palette object, so the picture is not drawn again at every pointer move.
+        var key = (document.Palette, document.Outline, editor?.Target, editor?.Index, editor?.Original, editor?.Current);
+        if (_shownLook is { } shown && shown.Key == key)
+        {
+            return shown.Look;
+        }
+
+        var look = MakeShownLook(document, editor);
+        _shownLook = (key, look);
+        return look;
+    }
+
+    private (Palette Palette, TileOutline Outline) MakeShownLook(TileDocument document, ColorEditor? editor)
     {
         var palette = document.Palette;
         var outline = document.Outline;

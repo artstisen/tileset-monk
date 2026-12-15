@@ -96,14 +96,14 @@ internal sealed partial class MonkApp
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
         "  zoom in|out|reset|fit|<n>   zoom the drawing (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0, or - + Fit",
         "                              under it): n screen pixels a tile pixel; the panel keeps its size",
-        "  ui size in|out|reset|<size>   the size of the whole screen's text (the font size, 6 to 72)",
+        "  ui size in|out|reset|<size> the size of the whole screen's text (the font size, 6 to 72)",
         "  quit",
         "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
         "Mouse: left paints, Alt+left erases, right picks tile and colors;",
         "  middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways). In the Pre tab, left picks a color to change.",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
-        "  Tab completes a file or folder name after open, save, export, colors from and tiles; Tab again",
-        "  goes through the matches when there are several.",
+        "  Tab completes a file or folder name after open, save, export, colors from, tiles and savetiles;",
+        "  Tab again goes through the matches when there are several.",
         "Buttons above the message line write a command to run with Enter or change first: Open, Save,",
         "  Export PNG, Export SVG and Colors from write the last one done, else one for the file open, else an",
         "  example; a click again writes an earlier one. Help opens this help.",
@@ -268,8 +268,8 @@ internal sealed partial class MonkApp
                 PaletteCommand(args);
                 break;
             case "done":
+                Say(_editingTile is null ? "No tile is being edited." : "Tile editor closed.");
                 _editingTile = null;
-                Say("Tile editor closed.");
                 break;
             case "tile":
                 TileCommand(args);
@@ -683,12 +683,14 @@ internal sealed partial class MonkApp
 
     private string Describe()
     {
+        // The tile count is of the tileset shown, which converting uses; the drawing can hold other tiles too (blank, other sets).
         var document = _session.Document;
         var used = _session.UsedTiles;
-        return used < document.Tileset.Count
+        var shown = _session.Tiles.Count;
+        return used < shown
             ? string.Create(
                 CultureInfo.InvariantCulture,
-                $"{document.Columns} x {document.Rows} cells, the first {used} of {document.Tileset.Count} tiles used, {document.Palette.Count} colors")
+                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles (converted with the first {used} of the {shown} shown), {document.Palette.Count} colors")
             : string.Create(
                 CultureInfo.InvariantCulture,
                 $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles, {document.Palette.Count} colors");
@@ -705,7 +707,7 @@ internal sealed partial class MonkApp
 
     private void UseTiles(string count)
     {
-        _session.TileCount = count.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : Number(count, 1, Tileset.MaxTiles);
+        _session.SetTileCount(count.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : Number(count, 1, Tileset.MaxTiles));
         var used = _session.UsedTiles;
         var all = _session.Tiles.Count;
         Say(used == all

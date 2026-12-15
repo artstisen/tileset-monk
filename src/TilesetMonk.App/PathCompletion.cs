@@ -67,7 +67,7 @@ public static class PathCompletion
             return null;
         }
 
-        // Skip the command words and one space after them; a line that ends right after them completes in the current folder.
+        // Skip the command words and the spaces after them; a line that ends right after them completes in the current folder.
         var index = 0;
         for (var word = 0; word < words; word++)
         {

@@ -16,7 +16,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private int? _editingTile;
     private ColorEditor? _colorEditor;
 
-    // Set by each Draw: the canvas slot of each color of the panel's palette, and the first slot of the color editor's swatches.
+    // Set by each Draw: the first canvas slot of the color editor's swatches (the panel's palette comes first, color i in slot i).
     private int _editorFirst;
 
     // The canvas slot of the canvas color's swatch in the panel.
@@ -547,7 +547,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 break;
             case MouseAction.Release:
                 _stroke = Stroke.None;
-                DropInManager();
+                DropInManager(mouse, layout);
                 break;
         }
     }

@@ -129,4 +129,18 @@ public sealed class DocumentImageTests
 
         Assert.Throws<ArgumentException>(() => image.Update(document, new Palette([0]), document.Outline));
     }
+
+    [Fact]
+    public void Update_OutlineWidthChanged_DrawsTheNewWidth()
+    {
+        var document = Document();
+        document.Outline = new TileOutline { Visible = true, Width = 0.1, Color = 0xFF00FF };
+        var image = new DocumentImage(document, 7);
+        var wider = document.Outline with { Width = 0.3 };
+
+        image.Update(document, document.Palette, wider);
+
+        document.Outline = wider;
+        Assert.Equal(new DocumentImage(document, 7).Pixels.ToArray(), image.Pixels.ToArray());
+    }
 }

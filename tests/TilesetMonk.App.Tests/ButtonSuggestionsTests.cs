@@ -54,4 +54,14 @@ public sealed class ButtonSuggestionsTests
     [InlineData(ActionButton.Open, "OPEN x.png", true)]
     public void Matches_Line_IsTrueForItsKindWithAFile(ActionButton button, string line, bool expected) =>
         Assert.Equal(expected, ButtonSuggestions.Matches(button, line));
+
+    [Fact]
+    public void For_FileAtTheRootOfADrive_WritesOneSeparator()
+    {
+        var root = Path.GetPathRoot(Path.GetTempPath())!;
+
+        var suggestion = ButtonSuggestions.For(ActionButton.Open, [], null, Path.Combine(root, "picture.png"))[0];
+
+        Assert.Equal($"open {root}", suggestion);
+    }
 }

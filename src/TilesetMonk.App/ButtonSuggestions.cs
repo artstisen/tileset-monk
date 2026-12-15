@@ -63,7 +63,8 @@ public static class ButtonSuggestions
 
         var folder = Path.GetDirectoryName(file) ?? string.Empty;
         var name = Path.GetFileNameWithoutExtension(file);
-        var separator = Path.DirectorySeparatorChar;
+        // A folder at the root of a drive (C:\ or /) already ends in a separator.
+        var separator = Path.EndsInDirectorySeparator(folder) ? string.Empty : Path.DirectorySeparatorChar.ToString();
         return button switch
         {
             ActionButton.Open => $"open {folder}{separator}",

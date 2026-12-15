@@ -103,6 +103,21 @@ public sealed class Session
             : throw new ArgumentOutOfRangeException(nameof(value), value, $"The tile count is 1 to {Tileset.MaxTiles}, or all.");
     }
 
+    /// <summary>
+    /// Sets <see cref="TileCount"/> for the user: it is saved with the project, so a new count marks the project as changed. Not an
+    /// undo step, as the preprocessing.
+    /// </summary>
+    public void SetTileCount(int? count)
+    {
+        if (count == TileCount)
+        {
+            return;
+        }
+
+        TileCount = count;
+        IsDirty = true;
+    }
+
     /// <summary>The number of tiles of the tileset shown that converting and Random use (<see cref="TileCount"/>, at most all).</summary>
     public int UsedTiles => Math.Min(TileCount ?? Tiles.Count, Tiles.Count);
 

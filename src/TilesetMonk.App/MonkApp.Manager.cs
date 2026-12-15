@@ -12,8 +12,9 @@ internal sealed partial class MonkApp
 
     private bool _managerOpen;
 
-    // The tileset to take tiles from: an index in the library, or the library's count for the built-in tiles.
-    private int _managerSource = -1;
+    // The tileset to take tiles from, by its id, so adding or deleting tilesets does not change it; null for the built-in tiles,
+    // and a tileset deleted gives the built-in tiles too.
+    private Guid? _managerSourceId;
 
     // The first grid row shown at the left and at the right.
     private int _managerTop;
@@ -23,13 +24,15 @@ internal sealed partial class MonkApp
     private int? _managerDrag;
     private int? _managerDropTarget;
 
-    private Tileset ManagerSource =>
-        _managerSource >= 0 && _managerSource < _session.Library.Count ? _session.Library.Sets[_managerSource] : _builtInTiles;
+    // The index of the source tileset in the library, or -1 for the built-in tiles.
+    private int ManagerSourceIndex => _managerSourceId is { } id ? _session.Library.Ids.ToList().IndexOf(id) : -1;
+
+    private Tileset ManagerSource => ManagerSourceIndex is var index and >= 0 ? _session.Library.Sets[index] : _builtInTiles;
 
     private string ManagerSourceName =>
-        _managerSource >= 0 && _managerSource < _session.Library.Count
-            ? string.Create(CultureInfo.InvariantCulture, $"tileset {_managerSource + 1}")
-            : "built-in";
+        ManagerSourceIndex is var index and >= 0
+            ? string.Create(CultureInfo.InvariantCulture, $"tileset {index + 1}")
+            : "the built-in tiles";
 
     private TilesetManagerLayout ManagerLayout(ScreenLayout layout) => TilesetManagerLayout.For(layout.View, _session.Tiles, ManagerSource);
 
@@ -38,11 +41,6 @@ internal sealed partial class MonkApp
         _colorEditor = null;
         _showHelp = false;
         ShowTab(PanelTab.Tiles);
-        if (_managerSource < 0 || _managerSource > _session.Library.Count)
-        {
-            _managerSource = _session.Library.Count;
-        }
-
         _managerOpen = true;
         Say("Tileset manager: click a tile to select it, or a tile at the right to add a copy. Esc or Done closes it.");
     }
@@ -51,19 +49,23 @@ internal sealed partial class MonkApp
     {
         _managerOpen = false;
         _editingTile = null;
+        _managerDrag = null;
+        _managerDropTarget = null;
         Say("Tileset manager closed.");
     }
 
     private void DrawManager(ScreenLayout screen)
     {
+        // Nothing of the manager reaches into the panel, where a click would not get to it.
+        using var clip = canvas.PushClip(screen.View);
         var layout = ManagerLayout(screen);
         var tiles = _session.Tiles;
         var source = ManagerSource;
         var text = new CellStyle(UiColors.Text, UiColors.Panel);
         var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
         var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
-        _managerTop = Math.Clamp(_managerTop, 0, layout.MaxTop(tiles.Count));
-        _managerSourceTop = Math.Clamp(_managerSourceTop, 0, layout.MaxTop(source.Count));
+        _managerTop = Math.Clamp(_managerTop, 0, layout.MaxTop(source: false));
+        _managerSourceTop = Math.Clamp(_managerSourceTop, 0, layout.MaxTop(source: true));
 
         canvas.Fill(screen.View, ' ', text);
         canvas.Write(layout.Left, layout.TitleRow, "Tileset manager", heading);
@@ -150,9 +152,9 @@ internal sealed partial class MonkApp
             canvas.Write((source ? layout.SourceLeft : layout.Left) + 12, layout.HeadingRow + 1, "▲ more", number);
         }
 
-        if (top < layout.MaxTop(tiles.Count))
+        if (top < layout.MaxTop(source))
         {
-            canvas.Write((source ? layout.SourceLeft : layout.Left) + 12, layout.ButtonRow - 1, "▼ more", number);
+            canvas.Write((source ? layout.SourceLeft : layout.Left) + 12, layout.FirstButtonRow - 1, "▼ more", number);
         }
     }
 
@@ -172,7 +174,8 @@ internal sealed partial class MonkApp
                 {
                     var tile = ManagerSource[index];
                     var added = _session.AddTile(tile);
-                    Say($"Tile {added} added, a copy of '{tile.Name}' from the {ManagerSourceName} tiles. Ctrl+Z takes it away.");
+                    Say($"Tile {added} added, a copy of '{tile.Name}' from {ManagerSourceName}. Ctrl+Z takes it away.");
+                    ShowManagerTile(added);
                 }
                 else
                 {
@@ -193,7 +196,6 @@ internal sealed partial class MonkApp
     private void PressManagerButton(ManagerButton button)
     {
         var brush = _session.Brush.Tile;
-        var count = _session.Library.Count;
         switch (button)
         {
             case ManagerButton.Done:
@@ -207,8 +209,10 @@ internal sealed partial class MonkApp
                 break;
             case ManagerButton.PreviousSource or ManagerButton.NextSource:
                 // The library's tilesets and then the built-in tiles, going round.
+                List<Guid?> sources = [.. _session.Library.Ids.Select(id => (Guid?)id), null];
+                var at = ManagerSourceIndex is var index and >= 0 ? index : sources.Count - 1;
                 var step = button == ManagerButton.NextSource ? 1 : -1;
-                _managerSource = (((_managerSource + step) % (count + 1)) + count + 1) % (count + 1);
+                _managerSourceId = sources[(((at + step) % sources.Count) + sources.Count) % sources.Count];
                 _managerSourceTop = 0;
                 break;
             case ManagerButton.MoveLeft when brush > 0:
@@ -249,6 +253,9 @@ internal sealed partial class MonkApp
                 Execute("tileset delete");
                 break;
         }
+
+        // A tile moved, copied or deleted can be scrolled out of the grid; the tile selected stays in view.
+        ShowManagerTile(_session.Brush.Tile);
     }
 
     // Keys for the manager when the command line is empty and no tile is being edited: Left and Right select a tile, Delete deletes
@@ -274,7 +281,7 @@ internal sealed partial class MonkApp
         }
     }
 
-    // While a tile is dragged, the tile under the pointer in the tileset shown is where it would go.
+    // While a tile is dragged, the tile under the pointer in the tileset shown is where it would go; elsewhere, nowhere.
     private void DragInManager(MouseEvent mouse, ScreenLayout screen)
     {
         if (_managerDrag is null)
@@ -283,16 +290,18 @@ internal sealed partial class MonkApp
         }
 
         var layout = ManagerLayout(screen);
-        if (layout.TileAt(mouse.Column, mouse.Row, _managerTop, _managerSourceTop) is (false, var index))
-        {
-            _managerDropTarget = index;
-        }
+        _managerDropTarget = layout.TileAt(mouse.Column, mouse.Row, _managerTop, _managerSourceTop) is (false, var index) ? index : null;
     }
 
-    // Releasing a dragged tile on another tile moves it there, as one undo step.
-    private void DropInManager()
+    // Releasing a dragged tile on another tile of the tileset shown moves it there, as one undo step; released anywhere else, the
+    // drag is cancelled.
+    private void DropInManager(MouseEvent mouse, ScreenLayout screen)
     {
-        if (_managerDrag is { } from && _managerDropTarget is { } to && from != to)
+        if (_managerOpen
+            && _managerDrag is { } from
+            && from < _session.Tiles.Count
+            && ManagerLayout(screen).TileAt(mouse.Column, mouse.Row, _managerTop, _managerSourceTop) is (false, var to)
+            && from != to)
         {
             Execute(string.Create(CultureInfo.InvariantCulture, $"tile move {from} {to}"));
         }
@@ -305,8 +314,8 @@ internal sealed partial class MonkApp
     private void ShowManagerTile(int tile)
     {
         var layout = ManagerLayout(Layout);
-        var row = tile / layout.PerRow;
-        _managerTop = Math.Clamp(_managerTop, row - layout.VisibleRows + 1, row);
+        var row = tile / layout.PerRow(source: false);
+        _managerTop = Math.Max(0, Math.Clamp(_managerTop, row - layout.VisibleRows(source: false) + 1, row));
     }
 
     private void ScrollManager(MouseEvent mouse, ScreenLayout screen)
@@ -315,11 +324,11 @@ internal sealed partial class MonkApp
         var step = -Math.Sign(mouse.WheelDelta);
         if (mouse.Column >= layout.SourceLeft)
         {
-            _managerSourceTop = Math.Clamp(_managerSourceTop + step, 0, layout.MaxTop(ManagerSource.Count));
+            _managerSourceTop = Math.Clamp(_managerSourceTop + step, 0, layout.MaxTop(source: true));
         }
         else
         {
-            _managerTop = Math.Clamp(_managerTop + step, 0, layout.MaxTop(_session.Tiles.Count));
+            _managerTop = Math.Clamp(_managerTop + step, 0, layout.MaxTop(source: false));
         }
     }
 }
