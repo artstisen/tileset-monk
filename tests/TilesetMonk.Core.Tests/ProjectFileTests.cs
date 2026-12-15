@@ -134,6 +134,8 @@ public sealed class ProjectFileTests : IDisposable
     [InlineData("\"columns\": 77", "\"columns\": 5000")]
     [InlineData("\"paletteSize\": 32", "\"paletteSize\": 0")]
     [InlineData("\"rows\": null", "\"rows\": -3")]
+    [InlineData("\"tileCount\": null", "\"tileCount\": 0")]
+    [InlineData("\"tileCount\": null", "\"tileCount\": 300")]
     public void Load_ConversionSettingOutOfRange_ThrowsInvalidData(string setting, string bad)
     {
         var path = Path.Combine(_folder, "conversion.tmonk");
@@ -166,5 +168,16 @@ public sealed class ProjectFileTests : IDisposable
         ProjectFile.Save(new TileProject(TestData.SampleDocument()), path);
 
         Assert.DoesNotContain('\r', File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Save_TileCount_IsLoadedAgain()
+    {
+        var path = Path.Combine(_folder, "count.tmonk");
+        var conversion = new ConversionOptions { Columns = 8, TileCount = 16 };
+
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Conversion: conversion), path);
+
+        Assert.Equal(16, ProjectFile.Load(path).Conversion!.TileCount);
     }
 }

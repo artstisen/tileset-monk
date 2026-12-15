@@ -28,7 +28,8 @@ internal sealed record ConversionDto(int Columns, int? Rows = null, int PaletteS
     bool Invert = false,
     string? Mode = null,
     List<ShiftDto?>? Shifts = null,
-    int Contrast = 0);
+    int Contrast = 0,
+    int? TileCount = null);
 
 // A preprocessing color change: from and to as #rrggbb.
 internal sealed record ShiftDto(string From, string To, int Range);

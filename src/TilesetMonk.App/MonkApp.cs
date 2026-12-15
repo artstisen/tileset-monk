@@ -926,6 +926,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
+        if (layout.IsTileCount(mouse.Column, mouse.Row))
+        {
+            Execute($"use {NextTileCount()}");
+            return;
+        }
+
         if (layout.IsRandomToggle(mouse.Column, mouse.Row))
         {
             Execute(_session.RandomTiles ? "random off" : "random on");

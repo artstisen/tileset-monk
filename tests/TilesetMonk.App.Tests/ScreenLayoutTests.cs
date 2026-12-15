@@ -332,4 +332,13 @@ public sealed class ScreenLayoutTests
         Assert.Null(small.ActionButtonAt(small.ZoomMinusColumn - 1, small.ButtonRow));
         Assert.Equal(6, _layout.ActionButtons().Count());
     }
+
+    [Fact]
+    public void IsTileCount_ButtonRightOfTheTileInfo_IsHit()
+    {
+        Assert.True(_layout.IsTileCount(_layout.TileCountColumn, _layout.TileInfoRow));
+        Assert.True(_layout.IsTileCount(_layout.TileCountColumn + 8, _layout.TileInfoRow));
+        Assert.False(_layout.IsTileCount(_layout.TileCountColumn - 1, _layout.TileInfoRow));
+        Assert.False(_layout.IsTileCount(_layout.TileCountColumn, _layout.TilesetRow));
+    }
 }

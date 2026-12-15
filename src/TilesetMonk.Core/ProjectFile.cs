@@ -71,7 +71,8 @@ public static class ProjectFile
                     c.Preprocessing.Shifts.IsEmpty
                         ? null
                         : [.. c.Preprocessing.Shifts.Select(shift => new ShiftDto(ColorMath.ToHex(shift.From), ColorMath.ToHex(shift.To), shift.Range))],
-                    c.Preprocessing.Contrast),
+                    c.Preprocessing.Contrast,
+                    c.TileCount),
             new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
@@ -123,6 +124,7 @@ public static class ProjectFile
             conversion.Columns is >= 1 and <= TileDocument.MaxSize && conversion.Rows is null or (>= 1 and <= TileDocument.MaxSize),
             "The conversion grid size is out of range.");
         Expect(conversion.PaletteSize is >= 1 and <= Palette.MaxColors, "The conversion palette size is out of range.");
+        Expect(conversion.TileCount is null or (>= 1 and <= Tileset.MaxTiles), "The conversion tile count is out of range.");
         return new ConversionOptions
         {
             Columns = conversion.Columns,
@@ -131,6 +133,7 @@ public static class ProjectFile
             KeepPalette = conversion.KeepPalette,
             SampledPalette = conversion.SampledPalette,
             Preprocessing = PreprocessingOf(conversion),
+            TileCount = conversion.TileCount,
         };
     }
 

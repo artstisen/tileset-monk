@@ -114,6 +114,14 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     // Tile rows are two apart: glyphs fill their cells, so rows right below each other would merge into one picture.
     public int TileInfoRow => TilesTop + (RowsFor(TileCount, TilesPerRow) * 2) - 1;
 
+    /// <summary>
+    /// The first column of the use button (" use 16 ", at most 9 wide) at the right of the tile info row: how many tiles converting
+    /// and Random use.
+    /// </summary>
+    public int TileCountColumn => TilesetAddColumn;
+
+    public bool IsTileCount(int column, int row) => row == TileInfoRow && Within(column, TileCountColumn, 9);
+
     /// <summary>The tilesets row, under the tiles: &lt; (3 wide), the number shown of all, &gt; and + (3 wide each).</summary>
     public int TilesetRow => TileInfoRow + 1;
 

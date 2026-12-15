@@ -8,13 +8,11 @@ internal sealed partial class MonkApp
     private static readonly string[] _hints =
     [
         "L paint, R pick",
-        "Alt+L erase",
+        "Alt+L erase, Ctrl+Z undo",
         "M or Ctrl+L drag scroll",
         "Tile: L brush, R edit",
         "Color: L fg, R bg",
-        "Ctrl+wheel/+/- zoom",
-        "Ctrl+0 zoom reset",
-        "F1 help, Ctrl+Z undo",
+        "Ctrl+wheel zoom, F1 help",
     ];
 
     /// <summary>Redraws the whole screen and presents it. Tile glyphs and the palette go out with the same frame as the cells.</summary>
@@ -297,10 +295,13 @@ internal sealed partial class MonkApp
         var tiles = _session.Tiles;
         canvas.Write(x0, layout.TilesHeadingRow, string.Create(CultureInfo.InvariantCulture, $"Tiles ({tiles.Count})"), heading);
         var glyphStyle = new CellStyle(UiColors.PixelSet, UiColors.PixelClear);
+        // Tiles past the count used are dimmed: they can still be painted with, but converting and Random leave them out.
+        var unusedStyle = new CellStyle(UiColors.Dim, UiColors.PixelClear);
+        var used = _session.UsedTiles;
         for (var i = 0; i < tiles.Count; i++)
         {
             var (column, row) = layout.TileCell(i);
-            canvas.SetCell(column, row, CanvasMapping.RuneFor(i), glyphStyle);
+            canvas.SetCell(column, row, CanvasMapping.RuneFor(i), i < used ? glyphStyle : unusedStyle);
             if (i == brush.Tile)
             {
                 var marker = i == _editingTile ? ('<', '>') : ('[', ']');
@@ -309,7 +310,14 @@ internal sealed partial class MonkApp
             }
         }
 
-        canvas.Write(x0, layout.TileInfoRow, $"#{brush.Tile} {tiles[brush.Tile].Name}", dim);
+        var info = $"#{brush.Tile} {tiles[brush.Tile].Name}";
+        var infoWidth = layout.TileCountColumn - x0 - 1;
+        canvas.Write(x0, layout.TileInfoRow, info.Length > infoWidth ? info[..infoWidth] : info, dim);
+        canvas.Write(
+            layout.TileCountColumn,
+            layout.TileInfoRow,
+            used < tiles.Count ? string.Create(CultureInfo.InvariantCulture, $" use {used} ") : " use all ",
+            used < tiles.Count ? UiColors.ButtonActive : UiColors.Button);
 
         var library = _session.Library;
         DrawSetRow(layout, layout.TilesetRow, library.Selected, library.Count, library.Count < TilesetLibrary.MaxSets);

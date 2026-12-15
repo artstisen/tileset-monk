@@ -251,7 +251,7 @@ public sealed class SessionTests : IDisposable
 
         Assert.Equal(3, session.Library.Count);
         Assert.Equal(2, session.Library.Selected);
-        Assert.Equal(16, session.Tiles.Count);
+        Assert.Equal(24, session.Tiles.Count);
         Assert.Equal("empty", session.Tiles[0].Name);
     }
 
@@ -1236,5 +1236,44 @@ public sealed class SessionTests : IDisposable
 
         Assert.False(session.Paint(0, 0, checkpoint: true));
         Assert.False(session.Undo());
+    }
+
+    [Fact]
+    public void Paint_RandomTilesWithTileCount_UsesOnlyTheFirstTiles()
+    {
+        var session = new Session(new Random(7)) { Brush = new Brush(1, 4, 2, BrushMode.All), RandomTiles = true, TileCount = 4 };
+        var allowed = session.Tiles.Tiles.Take(4).ToHashSet();
+
+        for (var x = 0; x < 40; x++)
+        {
+            session.Paint(x, 0, checkpoint: false);
+        }
+
+        Assert.All(Enumerable.Range(0, 40), x => Assert.Contains(session.Document.Tileset[session.Document[x, 0].Tile], allowed));
+    }
+
+    [Fact]
+    public void UsedTiles_TileCountAboveTheTileset_IsAllTiles()
+    {
+        var session = new Session { TileCount = 200 };
+
+        Assert.Equal(session.Tiles.Count, session.UsedTiles);
+    }
+
+    [Fact]
+    public void TileCount_Zero_ThrowsArgumentOutOfRange() =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Session { TileCount = 0 });
+
+    [Fact]
+    public void SaveProject_TileCount_ComesBackWhenOpened()
+    {
+        var session = new Session { TileCount = 8 };
+        var path = Path.Combine(_folder, "count.tmonk");
+        session.SaveProject(path);
+
+        var opened = new Session();
+        opened.OpenProject(path);
+
+        Assert.Equal(8, opened.TileCount);
     }
 }

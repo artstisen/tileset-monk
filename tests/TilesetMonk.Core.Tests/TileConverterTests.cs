@@ -139,4 +139,25 @@ public sealed class TileConverterTests
 
         Assert.Contains("samples", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Convert_TileCount_UsesOnlyTheFirstTilesAndKeepsTheTileset()
+    {
+        var picture = PngExporter.Render(TestData.SampleDocument(), new ExportOptions { PixelSize = 4 });
+        var tiles = TestData.ExampleTiles();
+
+        var document = TileConverter.Convert(picture, tiles, new ConversionOptions { Columns = 8, PaletteSize = 4, TileCount = 3 });
+
+        Assert.Same(tiles, document.Tileset);
+        Assert.All(document.Cells.ToArray(), cell => Assert.True(cell.Tile < 3));
+    }
+
+    [Fact]
+    public void Convert_TileCountZero_ThrowsArgumentOutOfRange()
+    {
+        var picture = new RgbImage(30, 50, 0x808080);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => TileConverter.Convert(picture, TestData.ExampleTiles(), new ConversionOptions { Columns = 2, TileCount = 0 }));
+    }
 }

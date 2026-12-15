@@ -92,6 +92,21 @@ public sealed class Session
     public int PaletteSize { get; set; } = DefaultPaletteSize;
 
     /// <summary>
+    /// How many tiles of the tileset shown converting and Random use, from the first: null for all. Saved with the project; changing
+    /// it does not convert.
+    /// </summary>
+    public int? TileCount
+    {
+        get;
+        set => field = value is null or (>= 1 and <= Tileset.MaxTiles)
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), value, $"The tile count is 1 to {Tileset.MaxTiles}, or all.");
+    }
+
+    /// <summary>The number of tiles of the tileset shown that converting and Random use (<see cref="TileCount"/>, at most all).</summary>
+    public int UsedTiles => Math.Min(TileCount ?? Tiles.Count, Tiles.Count);
+
+    /// <summary>
     /// Tone and sharpening changes made to the picture's samples before the tiles are fitted; used by every conversion and saved
     /// with the project. Changing it does not convert; <see cref="Reconvert"/> does.
     /// </summary>
@@ -470,7 +485,7 @@ public sealed class Session
         }
 
         var tileset = Tiles;
-        var shapes = Enumerable.Range(0, tileset.Count).Where(i => tileset[i].Mask.SetCount > 0).ToArray();
+        var shapes = Enumerable.Range(0, UsedTiles).Where(i => tileset[i].Mask.SetCount > 0).ToArray();
         return shapes.Length == 0 ? Brush : Brush with { Tile = shapes[_random.Next(shapes.Length)] };
     }
 
@@ -580,12 +595,14 @@ public sealed class Session
             KeepPalette = conversion.KeepPalette;
             SampledPalette = conversion.SampledPalette;
             Preprocessing = conversion.Preprocessing;
+            TileCount = conversion.TileCount;
         }
         else
         {
             // A drawing saved without a picture: the settings of an earlier document do not belong to it.
             (Columns, Rows, PaletteSize, KeepPalette, SampledPalette) = (Document.Columns, null, DefaultPaletteSize, false, false);
             Preprocessing = default;
+            TileCount = null;
         }
 
         IsDirty = false;
@@ -607,6 +624,7 @@ public sealed class Session
             KeepPalette = KeepPalette,
             SampledPalette = SampledPalette,
             Preprocessing = Preprocessing,
+            TileCount = TileCount,
         };
         ProjectFile.Save(new TileProject(Document, SourceImage, conversion), target);
         ProjectPath = target;
@@ -1312,6 +1330,7 @@ public sealed class Session
         PaletteSize = Math.Min(PaletteSize, MaxColors),
         Palette = KeepPalette && Palettes.Picture is { } picture ? Palettes.Sets[picture] : null,
         Preprocessing = Preprocessing,
+        TileCount = TileCount,
     };
 
     private TileDocument Convert(RgbImage image, Tileset? tileset = null)

@@ -73,13 +73,18 @@ public static class TileConverter
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(tileset);
         ArgumentNullException.ThrowIfNull(options);
+        if (options.TileCount is < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(options), options.TileCount, "The tile count must be at least 1.");
+        }
+
         var (columns, rows) = GridFor(image, tileset, options);
         var tw = tileset.Width;
         var th = tileset.Height;
         var samples = Samples(image, tileset, options).Pixels.ToArray();
         var palette = options.Palette ?? PaletteFitter.Fit(samples, options.PaletteSize);
 
-        var masks = tileset.Tiles.Select(t => t.Mask).ToArray();
+        var masks = tileset.Tiles.Take(options.TileCount ?? tileset.Count).Select(t => t.Mask).ToArray();
         var cells = new TileCell[columns * rows];
 
         // Rows are independent, and each writes only its own cells.

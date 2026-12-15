@@ -4,8 +4,13 @@ namespace TilesetMonk.App;
 
 internal sealed partial class MonkApp
 {
+    // The use button goes round these tile counts (those smaller than the tileset) and all.
+    private static readonly int[] _tileCountSteps = [8, 16, 24];
+
     private static readonly string[] _helpLines =
     [
+        $"Tileset Monk v{Version} by Lars Brandt Stisen (c) 2026",
+        "",
         "Pictures and projects",
         "  open <file>                 a project (.tmonk) or a picture to convert",
         "  convert, render             convert the picture again, with the tileset shown (also Render under the",
@@ -49,6 +54,8 @@ internal sealed partial class MonkApp
         "  tileset next|prev|<n>       show another tileset to paint with (also < and > in the panel)",
         "  tileset add                 add a copy of the tileset shown, to change (also + in the panel)",
         "  tileset delete              delete the tileset shown; the drawing keeps the tiles it uses",
+        "  use <n>|all                 convert and paint Random with the first n tiles of the tileset shown, or all",
+        "                              (also the use button under the tiles: 8, 16, 24 or all); saved with the project",
         "  The tilesets are saved in the data folder next to the program, and come back at the next start.",
         "  savetiles <file.tiles>      save the tileset shown",
         "  edit [n]                    edit a tile (right-click a tile); Esc or 'done' to finish",
@@ -319,6 +326,9 @@ internal sealed partial class MonkApp
                 Say(_session.RandomTiles
                     ? "Random tiles on: painting puts a random tile in each cell, never an empty one."
                     : "Random tiles off: painting uses the brush tile.");
+                break;
+            case "use":
+                UseTiles(Arg(args, 0, "use <n>|all"));
                 break;
             case "outline":
                 Outline(args);
@@ -604,15 +614,46 @@ internal sealed partial class MonkApp
     private string Describe()
     {
         var document = _session.Document;
-        return string.Create(
-            CultureInfo.InvariantCulture,
-            $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles, {document.Palette.Count} colors");
+        var used = _session.UsedTiles;
+        return used < document.Tileset.Count
+            ? string.Create(
+                CultureInfo.InvariantCulture,
+                $"{document.Columns} x {document.Rows} cells, the first {used} of {document.Tileset.Count} tiles used, {document.Palette.Count} colors")
+            : string.Create(
+                CultureInfo.InvariantCulture,
+                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles, {document.Palette.Count} colors");
     }
 
     private static string PathArgument(ParsedCommand parsed, int from, int? to, string usage)
     {
         var text = parsed.Text(from, to);
         return string.IsNullOrWhiteSpace(text) ? throw new FormatException($"Usage: {usage}") : ParsedCommand.ExpandPath(text);
+    }
+
+    // The version of the program, as set in Directory.Build.props: major.minor.patch.
+    private static string Version => typeof(MonkApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+
+    private void UseTiles(string count)
+    {
+        _session.TileCount = count.Equals("all", StringComparison.OrdinalIgnoreCase) ? null : Number(count, 1, Tileset.MaxTiles);
+        var used = _session.UsedTiles;
+        var all = _session.Tiles.Count;
+        Say(used == all
+            ? $"All {all} tiles are used. Render converts with them."
+            : $"The first {used} of {all} tiles are used for converting and Random. Render converts with them.");
+    }
+
+    private string NextTileCount()
+    {
+        int[] steps = [.. _tileCountSteps.Where(step => step < _session.Tiles.Count)];
+        var used = _session.UsedTiles;
+        var next = steps.FirstOrDefault(step => step > used);
+        if (used == _session.Tiles.Count)
+        {
+            next = steps.FirstOrDefault();
+        }
+
+        return next == 0 ? "all" : next.ToString(CultureInfo.InvariantCulture);
     }
 
     private static string Arg(string[] args, int index, string usage) =>

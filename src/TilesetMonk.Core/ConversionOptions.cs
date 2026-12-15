@@ -29,4 +29,10 @@ public sealed record ConversionOptions
 
     /// <summary>Tone and sharpening changes made to the samples before fitting (none by default); saved with a project.</summary>
     public Preprocessing Preprocessing { get; init; }
+
+    /// <summary>
+    /// How many tiles the conversion uses, from the first: null (or a number at least the tileset's size) for all of them. The
+    /// document still gets the whole tileset. Saved with a project.
+    /// </summary>
+    public int? TileCount { get; init; }
 }
