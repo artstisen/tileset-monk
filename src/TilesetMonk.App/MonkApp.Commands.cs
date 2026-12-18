@@ -53,6 +53,7 @@ internal sealed partial class MonkApp
         "Tiles",
         "  tiles <folder|file.tiles> [pattern]   add a tileset from a file or tile pictures (*.png)",
         "  tiles reset                 add the built-in tiles as a tileset",
+        "  tiles letters               add the letters A-Z and digits 0-9 (and an empty tile) as a tileset",
         "  tileset next|prev|<n>       show another tileset to paint with (also < and > in the panel)",
         "  tileset add                 add a copy of the tileset shown, to change (also + in the panel)",
         "  tileset delete              delete the tileset shown; the drawing keeps the tiles it uses",
@@ -239,6 +240,11 @@ internal sealed partial class MonkApp
                 session.ResetTiles();
                 DocumentReplaced();
                 Say($"Built-in tiles added as tileset {session.Library.Count}. {Describe()}");
+                break;
+            case "tiles" when args.Length == 1 && args[0].Equals("letters", StringComparison.OrdinalIgnoreCase):
+                session.AddLetters();
+                DocumentReplaced();
+                Say($"Letters and digits added as tileset {session.Library.Count}. {Describe()}");
                 break;
             case "tiles":
                 // A last word with * or ? is the pattern; everything before it is the folder or file, spaces included.

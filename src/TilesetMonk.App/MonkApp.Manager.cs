@@ -9,11 +9,15 @@ namespace TilesetMonk.App;
 internal sealed partial class MonkApp
 {
     private static readonly Tileset _builtInTiles = BuiltInTiles.Create();
+    private static readonly Tileset _builtInLetters = BuiltInTiles.Letters();
+
+    // The source id of the built-in letters; library ids are random, so they never match it.
+    private static readonly Guid _lettersSource = new("1e77e125-0000-4000-8000-000000000001");
 
     private bool _managerOpen;
 
-    // The tileset to take tiles from, by its id, so adding or deleting tilesets does not change it; null for the built-in tiles,
-    // and a tileset deleted gives the built-in tiles too.
+    // The tileset to take tiles from, by its id, so adding or deleting tilesets does not change it; null for the built-in tiles
+    // (a tileset deleted gives them too), and _lettersSource for the built-in letters and digits.
     private Guid? _managerSourceId;
 
     // The first grid row shown at the left and at the right.
@@ -27,12 +31,15 @@ internal sealed partial class MonkApp
     // The index of the source tileset in the library, or -1 for the built-in tiles.
     private int ManagerSourceIndex => _managerSourceId is { } id ? _session.Library.Ids.ToList().IndexOf(id) : -1;
 
-    private Tileset ManagerSource => ManagerSourceIndex is var index and >= 0 ? _session.Library.Sets[index] : _builtInTiles;
+    private Tileset ManagerSource =>
+        ManagerSourceIndex is var index and >= 0 ? _session.Library.Sets[index]
+        : _managerSourceId == _lettersSource ? _builtInLetters
+        : _builtInTiles;
 
     private string ManagerSourceName =>
-        ManagerSourceIndex is var index and >= 0
-            ? string.Create(CultureInfo.InvariantCulture, $"tileset {index + 1}")
-            : "the built-in tiles";
+        ManagerSourceIndex is var index and >= 0 ? string.Create(CultureInfo.InvariantCulture, $"tileset {index + 1}")
+        : _managerSourceId == _lettersSource ? "the built-in letters"
+        : "the built-in tiles";
 
     private TilesetManagerLayout ManagerLayout(ScreenLayout layout) => TilesetManagerLayout.For(layout.View, _session.Tiles, ManagerSource);
 
@@ -208,9 +215,11 @@ internal sealed partial class MonkApp
                 Execute("tileset next");
                 break;
             case ManagerButton.PreviousSource or ManagerButton.NextSource:
-                // The library's tilesets and then the built-in tiles, going round.
-                List<Guid?> sources = [.. _session.Library.Ids.Select(id => (Guid?)id), null];
-                var at = ManagerSourceIndex is var index and >= 0 ? index : sources.Count - 1;
+                // The library's tilesets, then the built-in tiles and the built-in letters, going round.
+                List<Guid?> sources = [.. _session.Library.Ids.Select(id => (Guid?)id), null, _lettersSource];
+                var at = ManagerSourceIndex is var index and >= 0 ? index
+                    : _managerSourceId == _lettersSource ? sources.Count - 1
+                    : sources.Count - 2;
                 var step = button == ManagerButton.NextSource ? 1 : -1;
                 _managerSourceId = sources[(((at + step) % sources.Count) + sources.Count) % sources.Count];
                 _managerSourceTop = 0;

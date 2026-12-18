@@ -1643,4 +1643,36 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(Path.GetFullPath(picture), session.SourceImage);
         Assert.NotNull(session.Palettes.Picture);
     }
+
+    [Fact]
+    public void AddLetters_AddsSpaceLettersAndDigitsAsANewTileset()
+    {
+        var session = new Session();
+
+        session.AddLetters();
+
+        Assert.Equal(2, session.Library.Count);
+        Assert.Equal(37, session.Tiles.Count);
+        Assert.Equal("space", session.Tiles[0].Name);
+        Assert.Equal(0, session.Tiles[0].Mask.SetCount);
+        Assert.Equal(["A", "Z", "0", "9"], [session.Tiles[1].Name, session.Tiles[26].Name, session.Tiles[27].Name, session.Tiles[36].Name]);
+    }
+
+    [Fact]
+    public void AddLetters_EveryShapeDiffersFromTheOthersAndTheirInverses()
+    {
+        var session = new Session();
+
+        session.AddLetters();
+
+        var masks = session.Tiles.Tiles.Select(tile => tile.Mask).ToList();
+        for (var a = 0; a < masks.Count; a++)
+        {
+            for (var b = a + 1; b < masks.Count; b++)
+            {
+                Assert.NotEqual(masks[a], masks[b]);
+                Assert.NotEqual(masks[a], masks[b].Invert());
+            }
+        }
+    }
 }

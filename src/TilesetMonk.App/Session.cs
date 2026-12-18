@@ -660,6 +660,9 @@ public sealed class Session
     /// <summary>Adds the built-in tiles as a new tileset (see <see cref="UseTileset"/>).</summary>
     public void ResetTiles() => UseTileset(BuiltInTiles.Create());
 
+    /// <summary>Adds the built-in letters and digits (space, A-Z, 0-9) as a new tileset (see <see cref="UseTileset"/>).</summary>
+    public void AddLetters() => UseTileset(BuiltInTiles.Letters());
+
     /// <summary>
     /// Starts with the tilesets saved from the last run, before anything is done: no undo step, and the document, still empty,
     /// takes the selected tileset's tiles.
