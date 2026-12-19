@@ -537,6 +537,10 @@ public sealed class ScreenLayoutTests
         }
 
         Assert.True(layout.IsOutEdge(layout.PanelLeft + 5, layout.OutEdgeRow));
+        Assert.Equal(2, layout.OutTextAt(layout.OutTextColumn + 15, layout.OutTextRow(2)));
+        Assert.Null(layout.OutTextAt(layout.OutTextColumn, layout.OutTextRow(3)));
+        Assert.True(layout.OutTextColumn + 16 < layout.Panel.Right);
+        Assert.True(layout.OutExportRow > layout.OutTextRow(3) + 1);
         Assert.Equal(ActionButton.OutPng, layout.OutExportAt(layout.PanelLeft + 11, layout.OutExportRow));
         Assert.Null(layout.OutExportAt(layout.PanelLeft + 12, layout.OutExportRow));
         Assert.Equal(ActionButton.OutSvg, layout.OutExportAt(layout.OutSvgColumn + 11, layout.OutExportRow));

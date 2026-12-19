@@ -25,6 +25,13 @@ internal sealed partial class MonkApp
         (1500, 500, "banner"),
     ];
 
+    // Who made the pictures: written into exported files, and kept in the data folder (MakerFile).
+    private string? _author;
+    private string? _copyright;
+    private string? _makerFile;
+
+    private static readonly string[] _outTextLabels = ["Title", "Author", "Copyright"];
+
     // The frame's corner and the tile pixel under the pointer when a drag began.
     private ((int X, int Y) Corner, (double X, double Y) Pointer) _frameDrag;
 
@@ -116,6 +123,12 @@ internal sealed partial class MonkApp
             _commandLine.SetText($"out edge {(frame.EdgeColor is null ? ColorMath.ToHex(frame.EdgeOf(_session.Document)) : "auto")}");
             Say("The color where the frame reaches past the drawing: #rrggbb, or auto.");
         }
+        else if (layout.OutTextAt(column, row) is { } field)
+        {
+            var name = _outTextLabels[field].ToLowerInvariant();
+            _commandLine.SetText($"metadata {name} {OutTexts()[field]}");
+            Say($"Type the {name} and press Enter; without a text it is removed. Anyone with the exported file can read it.");
+        }
         else if (layout.OutExportAt(column, row) is { } button)
         {
             PressButtonRow(button);
@@ -153,12 +166,68 @@ internal sealed partial class MonkApp
                 break;
             default:
                 var path = PathArgument(parsed, 0, null, usage);
-                ExportTo(path, frame.ToOptions(_metadata));
+                ExportTo(path, frame.ToOptions(Metadata()));
                 return;
         }
 
         SwitchTab(PanelTab.Out);
         Say(DescribeFrame());
+    }
+
+    private string?[] OutTexts() => [_session.Title, _author, _copyright];
+
+    // The texts written into exported files; the program is always there.
+    private ExportMetadata Metadata() => new()
+    {
+        Software = $"Tileset Monk {_version}",
+        Title = _session.Title,
+        Author = _author,
+        Copyright = _copyright,
+    };
+
+    private void MetadataCommand(ParsedCommand parsed)
+    {
+        const string usage = "metadata, metadata title|author|copyright [<text>], or metadata clear";
+        if (parsed.Count > 0)
+        {
+            var text = parsed.Text(1).Trim();
+            if (text.Length > 0 && !ExportMetadata.IsValid(text))
+            {
+                throw new FormatException($"A text is one line of at most {ExportMetadata.MaxLength} characters.");
+            }
+
+            var value = text.Length == 0 ? null : text;
+            switch (parsed.Arguments[0].ToLowerInvariant())
+            {
+                case "title":
+                    _session.SetTitle(value);
+                    break;
+                case "author":
+                    SetMaker(value, _copyright);
+                    break;
+                case "copyright":
+                    SetMaker(_author, value);
+                    break;
+                case "clear" when value is null:
+                    _session.SetTitle(null);
+                    SetMaker(null, null);
+                    break;
+                default:
+                    throw new FormatException($"Usage: {usage}.");
+            }
+        }
+
+        var metadata = Metadata();
+        Say($"In exported files: {metadata.Software}; title: {metadata.Title ?? "none"}; author: {metadata.Author ?? "none"}; copyright: {metadata.Copyright ?? "none"}.");
+    }
+
+    private void SetMaker(string? author, string? copyright)
+    {
+        (_author, _copyright) = (author, copyright);
+        if (_makerFile is not null)
+        {
+            MakerFile.Write(_makerFile, author, copyright);
+        }
     }
 
     private string DescribeFrame()
@@ -203,6 +272,22 @@ internal sealed partial class MonkApp
         canvas.Write(x0 + 5, layout.OutEdgeRow, "   ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)_canvasSlot)));
         canvas.Write(x0 + 9, layout.OutEdgeRow, ColorMath.ToHex(frame.EdgeOf(_session.Document)) + (frame.EdgeColor is null ? " auto" : string.Empty), dim);
 
+        canvas.Write(x0, layout.OutTextsHeadingRow, "In the file", heading);
+        canvas.Write(x0 + 12, layout.OutTextsHeadingRow, "for all to read", dim);
+        var texts = OutTexts();
+        for (var i = 0; i < texts.Length; i++)
+        {
+            const int room = 16;
+            var shown = texts[i] ?? "none";
+            canvas.Write(x0, layout.OutTextRow(i), _outTextLabels[i], text);
+            canvas.Write(
+                layout.OutTextColumn,
+                layout.OutTextRow(i),
+                $" {(shown.Length > room - 2 ? shown[..(room - 3)] + "\u2026" : shown)} ".PadRight(room),
+                texts[i] is null ? UiColors.ButtonDim : UiColors.Button);
+        }
+
+        canvas.Write(x0, layout.OutTextRow(texts.Length), $"Tileset Monk {_version}", dim);
         canvas.Write(x0, layout.OutExportRow, " Export PNG ", UiColors.ButtonActive);
         canvas.Write(layout.OutSvgColumn, layout.OutExportRow, " Export SVG ", UiColors.ButtonActive);
         DrawHints(layout, layout.OutHintsTop, _outHints);

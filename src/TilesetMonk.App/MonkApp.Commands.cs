@@ -7,9 +7,6 @@ internal sealed partial class MonkApp
     // The version of the program, as set in Directory.Build.props: major.minor.patch. Before the help, which uses it.
     private static readonly string _version = typeof(MonkApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
-    // The texts written into exported files.
-    private ExportMetadata _metadata = new() { Software = $"Tileset Monk {_version}" };
-
     private static readonly string[] _helpLines =
     [
         $"Tileset Monk v{_version} by Lars Brandt Stisen (c) 2026",
@@ -39,7 +36,8 @@ internal sealed partial class MonkApp
         "                              the middle; edge=#101010 is the color around it. With scale=8 too, the picture is a",
         "                              frame that crops the drawing: in the middle, or at=12,30 (its corner in tile pixels)",
         "  metadata title|author|copyright <text>  texts written into exported files, with the program's name; metadata",
-        "                              shows them, metadata clear removes them",
+        "                              shows them, without a text removes one, and metadata clear removes them all (or click",
+        "                              them in the Out tab). The title goes with the project, the others with the app",
         "Preprocess (the Pre tab)",
         "  tab pre|tiles|pixel|out     show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
         "  pre dark|mid|bright <n>     lighten (up to 100) or darken (down to -100) the dark, middle or bright tones",
@@ -709,7 +707,7 @@ internal sealed partial class MonkApp
         // The file name runs up to the first name=value setting, so it may contain spaces.
         var settingsFrom = parsed.FirstSetting(1);
         var path = PathArgument(parsed, 0, settingsFrom, "export <file.svg|file.png> [style=...] [scale=N] [size=WxH] [at=X,Y] [edge=#rrggbb] [gap=F] [grout=#rrggbb]");
-        var options = new ExportOptions { Metadata = _metadata };
+        var options = new ExportOptions { Metadata = Metadata() };
         var scaled = false;
         foreach (var setting in parsed.Arguments.Skip(settingsFrom))
         {
@@ -790,38 +788,6 @@ internal sealed partial class MonkApp
             && x is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner && y is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner
                 ? (x, y)
                 : throw new FormatException($"'{text}' is not a corner; use x,y in tile pixels, such as at=12,30.");
-    }
-
-    // The texts written into exported files; the program is always there.
-    private void MetadataCommand(ParsedCommand parsed)
-    {
-        const string usage = "metadata, metadata title|author|copyright <text>, or metadata clear";
-        if (parsed.Count > 0)
-        {
-            var what = parsed.Arguments[0].ToLowerInvariant();
-            if (what == "clear" && parsed.Count == 1)
-            {
-                _metadata = new ExportMetadata { Software = _metadata.Software };
-            }
-            else
-            {
-                var text = parsed.Text(1).Trim();
-                if (!ExportMetadata.IsValid(text))
-                {
-                    throw new FormatException($"Usage: {usage}. A text is one line of at most {ExportMetadata.MaxLength} characters.");
-                }
-
-                _metadata = what switch
-                {
-                    "title" => _metadata with { Title = text },
-                    "author" => _metadata with { Author = text },
-                    "copyright" => _metadata with { Copyright = text },
-                    _ => throw new FormatException($"Usage: {usage}."),
-                };
-            }
-        }
-
-        Say($"In exported files: {_metadata.Software}; title: {_metadata.Title ?? "none"}; author: {_metadata.Author ?? "none"}; copyright: {_metadata.Copyright ?? "none"}.");
     }
 
     // A size typed as 1280x640.

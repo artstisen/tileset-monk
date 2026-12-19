@@ -13,6 +13,29 @@ public sealed partial class Session
     /// </summary>
     public ExportFrame Frame => Touching(_frame ?? DefaultFrame());
 
+    /// <summary>The title written into exported files, or null. Saved with the project; not part of undo.</summary>
+    public string? Title { get; private set; }
+
+    /// <summary>Changes <see cref="Title"/>; null for none.</summary>
+    /// <exception cref="ArgumentException">The text cannot be written into a file (<see cref="ExportMetadata.IsValid"/>).</exception>
+    public void SetTitle(string? title)
+    {
+        if (title is not null && !ExportMetadata.IsValid(title))
+        {
+            throw new ArgumentException($"A title is one line of at most {ExportMetadata.MaxLength} characters.", nameof(title));
+        }
+
+        if (title == Title)
+        {
+            return;
+        }
+
+        var fresh = _freshConversion;
+        Title = title;
+        IsDirty = true;
+        _freshConversion = fresh;
+    }
+
     /// <summary>Changes <see cref="Frame"/>.</summary>
     public void SetFrame(ExportFrame frame)
     {

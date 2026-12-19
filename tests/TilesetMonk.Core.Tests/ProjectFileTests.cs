@@ -262,4 +262,15 @@ public sealed class ProjectFileTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
     }
+
+    [Fact]
+    public void Load_TitleOfTwoLines_ThrowsInvalidData()
+    {
+        var path = Path.Combine(_folder, "title.tmonk");
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Title: "one line"), path);
+        Assert.Equal("one line", ProjectFile.Load(path).Title);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("one line", "two\\nlines", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
 }

@@ -6,9 +6,11 @@ namespace TilesetMonk;
 /// <param name="Conversion">The settings of that conversion, if any. A fixed <see cref="ConversionOptions.Palette"/> is not saved.</param>
 /// <param name="ShadeOffset">The offset (<see cref="ColorMath.Shade"/>) of the shades that empty cells were filled with.</param>
 /// <param name="Frame">The frame that crops exports, or null when none was chosen.</param>
+/// <param name="Title">The title written into exported files, or null.</param>
 public sealed record TileProject(
     TileDocument Document,
     string? SourceImage = null,
     ConversionOptions? Conversion = null,
     double ShadeOffset = ColorMath.DefaultShadeOffset,
-    ExportFrame? Frame = null);
+    ExportFrame? Frame = null,
+    string? Title = null);

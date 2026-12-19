@@ -142,7 +142,19 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public int OutEdgeRow => OutStyleRow + 2;
 
     /// <summary>The row of Export PNG and Export SVG (12 wide each).</summary>
-    public int OutExportRow => OutEdgeRow + 2;
+    public int OutExportRow => OutTextsHeadingRow + 6;
+
+    /// <summary>The heading of the texts written into the file: title, author and copyright, a row each, and the program.</summary>
+    public int OutTextsHeadingRow => OutEdgeRow + 2;
+
+    public int OutTextRow(int field) => OutTextsHeadingRow + 1 + field;
+
+    /// <summary>The first column of a text's button, 16 wide.</summary>
+    public int OutTextColumn => PanelLeft + 10;
+
+    /// <summary>The text under a cell (0 the title, 1 the author, 2 the copyright), or null.</summary>
+    public int? OutTextAt(int column, int row) =>
+        row >= OutTextRow(0) && row <= OutTextRow(2) && Within(column, PanelLeft, 26) ? row - OutTextRow(0) : null;
 
     public int OutSvgColumn => PanelLeft + 13;
 

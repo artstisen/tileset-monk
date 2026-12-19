@@ -213,6 +213,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             _historyFile = Path.Combine(folder, CommandHistory.FileName);
             _commandLine.Restore(CommandHistory.Read(_historyFile));
             LoadActions(folder);
+            _makerFile = Path.Combine(folder, MakerFile.FileName);
+            (_author, _copyright) = MakerFile.Read(_makerFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

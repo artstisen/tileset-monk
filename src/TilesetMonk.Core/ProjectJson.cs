@@ -17,7 +17,8 @@ internal sealed record ProjectDto(
     OutlineDto? Outline = null,
     double ShadeOffset = ColorMath.DefaultShadeOffset,
     PixelsDto? Pixels = null,
-    FrameDto? Frame = null);
+    FrameDto? Frame = null,
+    string? Title = null);
 
 // The frame that crops exports: the size in output pixels, the scale, the corner in tile pixels, and how it is drawn.
 internal sealed record FrameDto(int Width, int Height, int Scale, int X, int Y, string Style = "square", string? Edge = null);

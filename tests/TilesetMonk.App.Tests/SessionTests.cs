@@ -2197,4 +2197,23 @@ public sealed class SessionTests : IDisposable
 
         Assert.Equal(frame, session.Frame);
     }
+
+    [Fact]
+    public void SetTitle_Project_IsSavedWithItAndGoneWithAnotherPicture()
+    {
+        var path = Path.Combine(_folder, "title.tmonk");
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.SetTitle("Monk & tiles");
+        Assert.True(session.IsDirty);
+        session.SaveProject(path);
+        session.OpenPicture(FlatPicture());
+        Assert.Null(session.Title);
+
+        session.OpenProject(path);
+
+        Assert.Equal("Monk & tiles", session.Title);
+        Assert.Throws<ArgumentException>(() => session.SetTitle("two\nlines"));
+        session.SetTitle(null);
+        Assert.Null(session.Title);
+    }
 }
