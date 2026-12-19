@@ -19,7 +19,7 @@ plain English. Tileset Monk has no translations: texts are written in the code, 
   "Convert a picture", not "Picture conversion"
 - **Describe Tileset Monk as it is.** The README and the help are for someone who knows only this version: nothing about how a
   feature was before or what it replaced ("as before", "no longer", "now", "in earlier versions"). What changed goes in the
-  commit message (and in a changelog, once there is one)
+  commit message and in `CHANGELOG.md`
 - **No riddles.** If a sentence needs reading twice, say it another way
 - **Use "any" for something that may or may not be there:** "the project keeps any source picture", not "keeps its source picture"
 - Commands, file names, code and keys are written as code (`` `export` ``, `` `out/` ``)
@@ -51,11 +51,14 @@ stopped (the window closed, the computer turned off).
 - The `AppId` in `tools/installer.iss` never changes: a new version replaces the one installed by it
 - The screenshots of the README are made by `tools/screenshots.py` from the build in `publish/win-x64` and the author's pictures in
   `test-data`, which stay local: run it again after a change of the screens, and leave the computer alone meanwhile
+- A release is made in this order: push `main`, wait until `Build and test` has passed on Windows and Linux, then tag it (`v0.1.0`)
+  and publish the files of `publish/release`, the checksums too. Download them again and check them (`sha256sum -c`)
+- What a user notices is told in `CHANGELOG.md`, under the version
 - Before a release is published, start the build on Windows and on Linux, and search the unpacked archives as the files below
 
 ## Publishing
-The repository is on the author's computer only; it will go to GitHub later, and then the whole history is public. Nothing
-private goes up.
+Tileset Monk is published on https://github.com/artstisen/tileset-monk: everything pushed is public, the whole history too.
+Nothing private goes up.
 
 - **Only the GitHub no-reply address**, `46990511+artstisen@users.noreply.github.com`, as author and committer email. Never a
   private or work address, and never write those addresses (or their domains) into files or messages. Each clone sets it with
@@ -75,8 +78,7 @@ private goes up.
       name allowed is the author's in a license or copyright line)
     - the commits: `git log --format="%h %an <%ae> | %cn <%ce>" origin/main..`: every address must be the GitHub address
   - **Only files of the project**: no files of the computer it was made on (scratch files, scripts and tryouts of a session,
-    logs, `out/`, `inspect.xml`, `.claude/settings.local.json`), and no pictures of others or private photos: of `test-data`, only
-    the `tile-example*.png` that the tests read are committed, and everything else in it stays local (`.gitignore` and the hook); the
-    tests draw the pictures they need. Files that must never come along go in `.gitignore` and in the hook's list in the same change
+    logs, `out/`, `inspect.xml`, `.claude/settings.local.json`), and no pictures of others or private photos: `test-data` stays local
+    (`.gitignore` and the hook), and the tests draw the pictures they need. The rules of CSharp Coding Kit (`.claude`) stay local too. Files that must never come along go in `.gitignore` and in the hook's list in the same change
 - **A commit with a wrong email** is fixed before pushing by rewriting it (`git filter-branch --env-filter` setting
   `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL`, on the unpushed range only). Once pushed, rewriting needs a force push: ask first

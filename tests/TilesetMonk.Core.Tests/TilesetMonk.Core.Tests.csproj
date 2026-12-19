@@ -20,8 +20,4 @@
     <ProjectReference Include="..\..\src\TilesetMonk.Core\TilesetMonk.Core.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Include="..\..\test-data\tile-example*.png" Link="test-data\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
 </Project>

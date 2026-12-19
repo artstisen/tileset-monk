@@ -1,13 +1,31 @@
+using SkiaSharp;
+
 namespace TilesetMonk.Tests;
 
-/// <summary>Files from the repository's test-data folder (copied next to the test assembly) and small built-in fixtures.</summary>
+/// <summary>Pictures and documents for the tests, all drawn here, so the repository needs no picture files.</summary>
 internal static class TestData
 {
-    private static string Folder => Path.Combine(AppContext.BaseDirectory, "test-data");
+    // tile-example1.png to tile-example8.png, black on white, and the fourth on a transparent background.
+    private const int TransparentTile = 4;
 
-    public static string File(string name) => Path.Combine(Folder, name);
+    private static readonly string[][] _tiles =
+    [
+        ["#.#", ".#.", "#.#", ".#.", "#.#"],
+        ["##.", "#.#", "#.#", "#.#", ".##"],
+        [".#.", "...", ".#.", "#.#", ".#."],
+        [".##", "###", "...", "###", "##."],
+        ["...", "...", ".#.", "#.#", "###"],
+        ["##.", "...", "###", "...", ".##"],
+        ["#.#", "#.#", ".#.", "#.#", "#.#"],
+        ["..#", "#..", "..#", ".##", "###"],
+    ];
 
-    public static Tileset ExampleTiles() => TileImages.ReadFolder(Folder, "tile-example*.png");
+    // Drawn once for all tests, next to the test assembly.
+    private static readonly Lazy<string> _folder = new(DrawTiles);
+
+    public static string File(string name) => Path.Combine(_folder.Value, name);
+
+    public static Tileset ExampleTiles() => TileImages.ReadFolder(_folder.Value, "tile-example*.png");
 
     /// <summary>
     /// A drawn picture with a mix of what photos have, so the tests need no picture file: a sky that darkens upward with a light
@@ -30,6 +48,32 @@ internal static class TestData
     }
 
     public static Palette FourColors() => new([0x101010, 0xC08040, 0x40A060, 0xF0F0E0]);
+
+    private static string DrawTiles()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "tiles")).FullName;
+        for (var i = 0; i < _tiles.Length; i++)
+        {
+            using var bitmap = new SKBitmap(3, 5, SKColorType.Rgba8888, SKAlphaType.Unpremul);
+            bitmap.Erase(i + 1 == TransparentTile ? SKColors.Transparent : SKColors.White);
+            for (var y = 0; y < 5; y++)
+            {
+                for (var x = 0; x < 3; x++)
+                {
+                    if (_tiles[i][y][x] == '#')
+                    {
+                        bitmap.SetPixel(x, y, SKColors.Black);
+                    }
+                }
+            }
+
+            using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            using var file = System.IO.File.Create(Path.Combine(folder, $"tile-example{i + 1}.png"));
+            png.SaveTo(file);
+        }
+
+        return folder;
+    }
 
     private static uint PictureColor(int x, int y)
     {

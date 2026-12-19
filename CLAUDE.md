@@ -3,7 +3,7 @@
 # Tileset Monk
 
 > Project memory for Claude Code. The rules on texts, files and publishing are in `AGENTS.md` (above); where they differ from the kit rules, `AGENTS.md` comes first.
-> Shared .NET rules are loaded automatically from `.claude/rules/csharp-coding-kit/` (CSharp Coding Kit, version in `.claude/csharp-coding-kit/kit.json`). Don't edit them; put project-specific decisions here.
+> The shared .NET rules are those of CSharp Coding Kit (https://github.com/artstisen/csharp-coding-kit), installed in `.claude/rules/csharp-coding-kit/`, which is not in the repository. Don't edit them; put project-specific decisions here.
 
 ## Project context
 
@@ -24,9 +24,9 @@ src/
                            by part (Session.Palettes.cs, MonkApp.Panel.cs, ...), and ScreenLayout (geometry)
 tests/
   AsciiCanvas.Core.Tests/  xUnit v3; the canvas core
-  TilesetMonk.Core.Tests/  xUnit v3; uses the example tiles in test-data/ and a picture drawn in code (TestData.Picture)
+  TilesetMonk.Core.Tests/  xUnit v3; the pictures and tiles it needs are drawn in code (TestData)
   TilesetMonk.App.Tests/   command line, session (paint, undo, pick), screen geometry, the app without a window
-test-data/                 example tiles (tile-example1..8.png); everything else in it is local and git-ignored
+test-data/                 pictures for the screenshots: local, git-ignored, not needed to build or test
 tools/                     icon.py (icon), installer.iss (Windows), install-desktop.sh (Linux), notices.py (licenses in a release),
                            screenshots.py (docs/screenshots, from local pictures)
 publish.ps1                builds the releases in publish/ (git-ignored)
@@ -75,7 +75,7 @@ The kit is general purpose. For Tileset Monk:
 
 - **Tile pixels are square**: a cell covers tile-width x tile-height samples. Without explicit rows, `TileConverter.RowsFor` keeps the picture's proportions (rounding half up).
 - **Conversion**: box-filter the picture to `columns*tw x rows*th`, fit a palette (median cut, then 8 rounds of k-means on a 15-bit histogram; deterministic, darkest first), then per cell try every tile: fg/bg are the palette colors nearest to the average under set/clear pixels, and the tile with the smallest total distance wins (lowest index on a tie). A tile with a shape (set and clear pixels) never gets two colors that look the same: its foreground becomes the next palette color that looks different, or else the nearest before it (`Palette.Contrasting`, `TileCell.WithVisibleShape`), and the error is counted with that color. So flat areas get an empty tile when the tileset has one, and otherwise show a tile's shape in two neighbouring colors; empty and full tiles keep fg == bg.
-- **Tile pictures**: dark opaque pixels are set; light or transparent pixels are clear (`tile-example4.png` uses transparency, the others white). A JPEG or WebP is turned upright by the orientation in its EXIF data (`ImageFile.DecodeRgba`), as phones save photos, and a color profile is converted to sRGB; Skia does not tell the orientation of a PNG.
+- **Tile pictures**: dark opaque pixels are set; light or transparent pixels are clear (`TestData` draws both kinds). A JPEG or WebP is turned upright by the orientation in its EXIF data (`ImageFile.DecodeRgba`), as phones save photos, and a color profile is converted to sRGB; Skia does not tell the orientation of a PNG.
 - **Project files** (`.tmonk`, JSON): tiles as `#.#` rows, palette as `#rrggbb`, cells as one string per row of `tile:fg:bg`. The source picture is stored relative to the project file, with the conversion settings (not a fixed palette), so a conversion can be rerun. Tilesets can be saved alone (`.tiles`).
 - **Outline** (`TileOutline`, `TileDocument.Outline`, saved in the project): a line along the inside edge of each tile's shape, where a set pixel meets a clear pixel or the tile edge, with a small square in each inner corner (`TileMask.Outline`). Holes are outlined, touching set pixels have no line between them, each tile is outlined apart from the others, and a cell whose two colors are the same is outlined too (the outline then shows the shape; an empty tile has none). The width is a part of a tile pixel. Square style draws the strips; the stone styles outline each set stone. On screen it is drawn into the picture of the drawing (`DocumentImage`); the outline color's swatch in the panel uses the canvas color after the interface colors (`CanvasMapping.OutlineColor`).
 - **Picture of the drawing** (`DocumentImage`, Core): the square style of the PNG export drawn into 0xRRGGBB pixels without Skia, at `PixelSize` pixels a tile pixel, of the whole document or a part of its cells, with the outline when visible. `Update` compares the cells with those drawn and draws only the changed ones; a new tileset, palette or outline object draws all. The outline rules are shared with the PNG export (`OutlineStrips`, `OutlineThickness`), and the tests compare the pixels with the Skia-drawn export. Limits: `MaxSide` 16384 and `MaxPixels` 64 million; `PixelSizeFor` gives the largest size that fits, `PixelSizeForOutline` the size that shows an outline at least one pixel thick. Measured in Release: 120 x 41 cells take about 3-4 ms at 1 pixel and 28 ms at 7 pixels with the outline; 400 x 135 cells 62 ms at 7 pixels (40 megapixels); a changed cell about 0.1 ms (mostly comparing the cells).
@@ -142,7 +142,7 @@ the canvas needs beyond them:
 
 ## Publishing safety
 
-See [Publishing](AGENTS.md#publishing) in `AGENTS.md`. Not on GitHub yet; commits use the GitHub no-reply address (set in this clone's git config).
+See [Publishing](AGENTS.md#publishing) in `AGENTS.md`. The repository is public: https://github.com/artstisen/tileset-monk. Commits use the GitHub no-reply address (set in this clone's git config).
 
 ## Reference files (read on demand, not loaded at start)
 

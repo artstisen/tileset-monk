@@ -25,7 +25,8 @@ dotnet run --project src/TilesetMonk.App -- path/to/picture.jpg
 
 ## Install
 
-The releases have .NET in them, so nothing else has to be installed. `<version>` is the version, such as 0.1.0.
+Download Tileset Monk from the [releases page](https://github.com/artstisen/tileset-monk/releases). .NET is in the program, so nothing else has to be installed.
+`<version>` is the version, such as 0.1.0.
 
 **Windows.** Run the installer, `TilesetMonk-<version>-win-x64-setup.exe` (`win-arm64` for a computer with an ARM processor). It
 needs no administrator rights, adds Tileset Monk to the start menu and, if you want, opens projects (`.tmonk`) with it, adds it to
@@ -79,7 +80,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `pre change <#from> <#to> [range]`, `pre change delete <n>`, `pre range <n>` | Change a color of the picture and colors near it (range 1-100, 20 at start), remove a change, or set how far the selected change reaches; or click the view in the Pre tab |
 | `process` | Convert the picture again with the preprocessing (or Process in the Pre tab); asks y/n first when unsaved changes would be lost |
 | `generate [tiles [variety]]` | Add a tileset made for the picture and show it (or Generate in the Pre tab): up to 4-64 tiles, every two of them at least 1-6 pixels apart; Process converts with it |
-| `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles test-data tile-example*.png`; with a picture open, the picture is converted again with it |
+| `tiles <folder\|file.tiles> [pattern]` | Add a tileset from a file or from tile pictures, such as `tiles C:\Pictures\tiles tile-*.png`; with a picture open, the picture is converted again with it |
 | `tileset next\|prev\|<n>` | Show another tileset to paint with; also < and > under the tiles, where the panel shows which one of how many (`2/10`) |
 | `tileset add`, `tileset delete` | Add a copy of the tileset shown (also + under the tiles), to change its tiles and keep the original; or delete the tileset shown |
 | `tileset manage` | Open the tileset manager (also Manage under the tiles): the tileset shown at the left with large tiles, and another tileset, the built-in tiles or the built-in letters at the right. Click a tile at the left to select it (it becomes the brush tile), drag it onto another tile to move it there, or click a tile at the right to add a copy of it. Move, Edit, Add empty, Duplicate, Flip H, Flip V, Invert, Clear and Delete work on the tile selected, Copy set and Delete set on the tileset; Left and Right select, Delete deletes, and Esc or Done closes it |
@@ -238,6 +239,7 @@ with fewer different shapes than asked for gets fewer tiles.
 - `src/TilesetMonk.App`: the app
 - `src/AsciiCanvas.Core` and `src/AsciiCanvas.Avalonia`: the canvas the app is drawn with ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md))
 - `tests/`: xUnit tests for the canvas, the library and the app
+- [CHANGELOG.md](CHANGELOG.md): what changed in each version
 - `publish.ps1`: builds the releases in `publish/release` (PowerShell 7.3 or later, Python, and Inno Setup 6 for the installers)
 
 ## License

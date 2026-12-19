@@ -7,8 +7,8 @@ obj/
 Thumbs.db
 desktop.ini
 
-# Claude Code local (per-user) settings
-.claude/settings.local.json
+# Claude Code: local settings, and the rules of CSharp Coding Kit (https://github.com/artstisen/csharp-coding-kit)
+.claude/
 artifacts/
 
 # Test and analysis output
@@ -37,6 +37,5 @@ out/
 # Release builds (publish.ps1)
 publish/
 
-# Pictures, projects and tilesets kept for local use only, never committed: only the tiles that the tests read are
-test-data/*
-!test-data/tile-example*.png
+# Pictures, projects and tilesets kept for local use only, never committed
+test-data/
