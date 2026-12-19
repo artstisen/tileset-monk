@@ -344,8 +344,13 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     public bool IsOutlineColor(int column, int row) =>
         row == OutlineControlRow && Within(column, OutlineColorColumn, 3);
 
+    /// <summary>The row of the Fill blanks button (" Fill blanks ", 13 wide), under the outline controls.</summary>
+    public int FillBlanksRow => OutlineControlRow + 1;
+
+    public bool IsFillBlanks(int column, int row) => row == FillBlanksRow && Within(column, PanelLeft, 13);
+
     /// <summary>The Grid heading, with the size now and any size it will get from Resample.</summary>
-    public int GridHeadingRow => OutlineControlRow + 2;
+    public int GridHeadingRow => FillBlanksRow + 2;
 
     /// <summary>The row with - (3 wide), the column count, + (3 wide) and Resample (10 wide).</summary>
     public int GridControlRow => GridHeadingRow + 1;

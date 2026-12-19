@@ -165,11 +165,7 @@ internal sealed partial class MonkApp
         switch (editor?.Target)
         {
             case ColorEditorTarget.PaletteColor:
-                foreach (var painted in _session.DocumentColorsOf(editor.Index))
-                {
-                    palette = palette.With(painted, editor.Current);
-                }
-
+                palette = _session.DocumentPaletteWith(editor.Index, editor.Current);
                 break;
             case ColorEditorTarget.Outline:
                 outline = outline with { Visible = true, Color = editor.Current };

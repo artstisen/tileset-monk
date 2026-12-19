@@ -435,7 +435,9 @@ internal sealed partial class MonkApp
             gridColumns == document.Columns ? UiColors.ButtonDim : UiColors.Button);
 
         // The canvas color (the color most empty cells show) has a canvas slot of its own for the swatch (BuildCanvasPalette).
+        // Without one, no cell is empty and Fill blanks has nothing to do.
         var canvasColor = _session.CanvasColor;
+        canvas.Write(x0, layout.FillBlanksRow, " Fill blanks ", canvasColor is not null ? UiColors.Button : UiColors.ButtonDim);
         var canvasEdited = _colorEditor is { Target: ColorEditorTarget.Canvas } canvasEditor ? canvasEditor.Current : canvasColor;
         canvas.Write(x0, layout.CanvasHeadingRow, "Canvas", heading);
         canvas.Write(x0 + 7, layout.CanvasHeadingRow, canvasEdited is { } shown ? ColorMath.ToHex(shown) : "no empty cells", dim);

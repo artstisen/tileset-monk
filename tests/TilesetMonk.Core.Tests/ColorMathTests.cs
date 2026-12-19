@@ -35,4 +35,21 @@ public sealed class ColorMathTests
 
     [Fact]
     public void AdjustTone_Nothing_KeepsTheColor() => Assert.Equal(0x8A6A5Au, ColorMath.AdjustTone(0x8A6A5A, 0, 0, 0.5));
+
+    [Theory]
+    [InlineData(0x000000u, true)]
+    [InlineData(0x101010u, true)]
+    [InlineData(0x2B3F6Bu, true)]
+    [InlineData(0xC08040u, true)]
+    [InlineData(0xF0F0E8u, false)]
+    [InlineData(0xFFFFFFu, false)]
+    public void Shade_AnyColor_IsALittleLighterOrDarkerOnWhite(uint color, bool lighter)
+    {
+        var before = ColorMath.ToOklch(color).L;
+
+        var after = ColorMath.ToOklch(ColorMath.Shade(color)).L;
+
+        Assert.Equal(lighter, after > before);
+        Assert.InRange(Math.Abs(after - before), 0.03, 0.2);
+    }
 }

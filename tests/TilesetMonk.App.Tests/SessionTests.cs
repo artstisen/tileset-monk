@@ -1675,4 +1675,113 @@ public sealed class SessionTests : IDisposable
             }
         }
     }
+
+    [Fact]
+    public void FillBlanks_NewDrawing_GivesEveryEmptyCellAShapeInAShadeOfItsColor()
+    {
+        var session = new Session(new Random(1));
+        session.Paint(3, 2, checkpoint: true);
+        var painted = session.Document[3, 2];
+        var color = session.CanvasColor!.Value;
+
+        var filled = session.FillBlanks();
+
+        Assert.Equal((80 * 30) - 1, filled);
+        Assert.Equal(painted, session.Document[3, 2]);
+        Assert.Null(session.CanvasColor);
+        var palette = session.Document.Palette;
+        var others = session.Document.Cells.ToArray().Where(cell => cell != painted).ToList();
+        Assert.All(others, cell => Assert.Equal((color, ColorMath.Shade(color)), (palette[cell.Background], palette[cell.Foreground])));
+        Assert.All(others, cell => Assert.InRange(session.Document.Tileset[cell.Tile].Mask.SetCount, 1, 14));
+        Assert.True(others.Select(cell => cell.Tile).Distinct().Count() > 10);
+    }
+
+    [Fact]
+    public void FillBlanks_Undone_BringsTheEmptyCellsBack()
+    {
+        var session = new Session(new Random(1));
+        var color = session.CanvasColor;
+        var colors = session.Document.Palette.Count;
+
+        session.FillBlanks();
+        session.Undo();
+
+        Assert.Equal(color, session.CanvasColor);
+        Assert.Equal(colors, session.Document.Palette.Count);
+    }
+
+    [Fact]
+    public void FillBlanks_Again_ChangesNothing()
+    {
+        var session = new Session(new Random(1));
+        session.FillBlanks();
+
+        Assert.Equal(0, session.FillBlanks());
+        Assert.Equal(17, session.Document.Palette.Count);
+    }
+
+    [Fact]
+    public void FillBlanks_TilesLimited_UsesOnlyThose()
+    {
+        var session = new Session(new Random(1)) { TileCount = 3 };
+
+        session.FillBlanks();
+
+        // Tile 0 is empty and tile 1 full, so only tile 2 has a shape.
+        Assert.All(session.Document.Cells.ToArray(), cell => Assert.Equal("upper", session.Document.Tileset[cell.Tile].Name));
+    }
+
+    [Fact]
+    public void FillBlanks_NoTileWithAShape_IsRefusedAndChangesNothing()
+    {
+        var session = new Session(new Random(1)) { TileCount = 2 };
+
+        Assert.Throws<InvalidOperationException>(() => session.FillBlanks());
+        Assert.False(session.IsDirty);
+        Assert.False(session.Undo());
+    }
+
+    [Fact]
+    public void SetColor_AfterFillBlanks_MovesTheShadeAlong()
+    {
+        var session = new Session(new Random(1));
+        session.FillBlanks();
+        var preview = session.DocumentPaletteWith(0, 0x204060);
+
+        session.SetColor(0, 0x204060);
+
+        var cell = session.Document[0, 0];
+        Assert.Equal(0x204060u, session.Document.Palette[cell.Background]);
+        Assert.Equal(ColorMath.Shade(0x204060), session.Document.Palette[cell.Foreground]);
+        Assert.Equal(session.Document.Palette.Colors, preview.Colors);
+    }
+
+    [Fact]
+    public void UsePaletteFrom_AfterFillBlanks_KeepsTheShadeOfTheNewColor()
+    {
+        var picture = Path.Combine(_folder, "blue.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203080), picture);
+        var session = new Session(new Random(1));
+        session.FillBlanks();
+
+        session.UsePaletteFrom(picture);
+
+        var cell = session.Document[0, 0];
+        var background = session.Document.Palette[cell.Background];
+        Assert.Equal(session.Colors[0], background);
+        Assert.Equal(ColorMath.Shade(background), session.Document.Palette[cell.Foreground]);
+    }
+
+    [Fact]
+    public void FillBlanks_NoRoomForAShade_UsesAColorTheDrawingHas()
+    {
+        var session = new Session(new Random(1));
+        session.StartWith(new PaletteLibrary([new Palette(Enumerable.Range(0, Session.MaxColors).Select(i => (uint)(i * 0x010101)))]));
+
+        session.FillBlanks();
+
+        var cell = session.Document[0, 0];
+        Assert.Equal(Session.MaxColors, session.Document.Palette.Count);
+        Assert.NotEqual(session.Document.Palette[cell.Background], session.Document.Palette[cell.Foreground]);
+    }
 }

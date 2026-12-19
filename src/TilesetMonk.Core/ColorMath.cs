@@ -131,6 +131,21 @@ public static class ColorMath
     }
 
     /// <summary>
+    /// A color a little lighter than <paramref name="color"/>, or a little darker when it is nearly white, with the same hue: for
+    /// a faint texture on an area of the color. Near black the step is larger, because a small one could not be seen.
+    /// </summary>
+    /// <param name="color">The color as 0xRRGGBB.</param>
+    /// <returns>The shade, never the color itself.</returns>
+    public static uint Shade(uint color)
+    {
+        const double step = 0.045;
+        const double nearlyWhite = 0.9;
+        const double darkestVisible = 0.19;
+        var c = ToOklch(color);
+        return FromOklch(c with { L = c.L > nearlyWhite ? c.L - step : Math.Max(c.L + step, darkestVisible) });
+    }
+
+    /// <summary>
     /// A variation of a color, a number of steps away in hue (8 degrees a step), lightness (0.035 a step) and saturation (about a
     /// sixth of the chroma a step, and at least a little, so a gray can get some color). 0, 0, 0 is the color itself.
     /// </summary>

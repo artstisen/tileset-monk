@@ -89,6 +89,8 @@ internal sealed partial class MonkApp
         "                              (also Ctrl+click a color in the panel)",
         "  empty <color> [<old color>] give every empty cell (no tile shape shown) a color: a palette number",
         "                              or #rrggbb; with an old color, only the empty cells in that color",
+        "  fill                        give every empty cell a random tile, a little lighter than its color (or",
+        "                              darker on white), for texture on flat areas; also Fill blanks in the panel",
         "  canvas [color]              the canvas color: the empty cells in the color most of them show; a",
         "                              palette number or #rrggbb; without one, open the color editor (also",
         "                              the color button under Canvas in the panel)",
@@ -322,6 +324,12 @@ internal sealed partial class MonkApp
                 break;
             case "empty":
                 RecolorEmpty(args);
+                break;
+            case "fill":
+                var filled = session.FillBlanks();
+                Say(filled == 0
+                    ? "No empty cells to fill."
+                    : string.Create(CultureInfo.InvariantCulture, $"{filled} empty cells filled with random tiles. Ctrl+Z undoes it."));
                 break;
             case "canvas":
                 if (args.Length == 0)

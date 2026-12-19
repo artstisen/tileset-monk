@@ -446,4 +446,14 @@ public sealed class ScreenLayoutTests
         Assert.True(_layout.EditorDoneColumn + 6 <= _layout.View.Right);
         Assert.True(_layout.Editor(3, 5).Top > row);
     }
+
+    [Fact]
+    public void IsFillBlanks_UnderTheOutlineControls_IsHit()
+    {
+        Assert.Equal(_layout.OutlineControlRow + 1, _layout.FillBlanksRow);
+        Assert.True(_layout.IsFillBlanks(_layout.PanelLeft, _layout.FillBlanksRow));
+        Assert.True(_layout.IsFillBlanks(_layout.PanelLeft + 12, _layout.FillBlanksRow));
+        Assert.False(_layout.IsFillBlanks(_layout.PanelLeft + 13, _layout.FillBlanksRow));
+        Assert.True(_layout.GridHeadingRow > _layout.FillBlanksRow + 1);
+    }
 }

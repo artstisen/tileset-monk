@@ -293,11 +293,23 @@ public sealed class Session
         return null;
     }
 
-    /// <summary>Every document color that color <paramref name="index"/> of the selected palette painted (most often one, or none).</summary>
-    public IReadOnlyList<int> DocumentColorsOf(int index)
+    /// <summary>
+    /// The document's palette as it would be with color <paramref name="index"/> of the selected palette changed: every document
+    /// color painted from it, and the shades of it (<see cref="FillBlanks"/>), follow.
+    /// </summary>
+    public Palette DocumentPaletteWith(int index, uint color)
     {
-        var origin = new ColorOrigin(Palettes.CurrentId, index);
-        return [.. Enumerable.Range(0, Document.Palette.Count).Where(i => ColorOriginOf(i) == origin)];
+        var palette = Colors.With(index, color);
+        var result = Document.Palette;
+        for (var i = 0; i < result.Count; i++)
+        {
+            if (ColorOriginOf(i) is { } origin && origin.Palette == Palettes.CurrentId && origin.Index == index)
+            {
+                result = result.With(i, origin.ColorIn(palette));
+            }
+        }
+
+        return result;
     }
 
     // The document color for a palette color: the one there is, or the place it gets when added (after those in addedColors).
@@ -326,7 +338,7 @@ public sealed class Session
     // The palette index (of the selected palette) a document color stands for: the color it was painted from, or the same color.
     private int? PaletteIndexOf(int documentColor)
     {
-        if (ColorOriginOf(documentColor) is { } origin && origin.Palette == Palettes.CurrentId && origin.Index < Colors.Count)
+        if (ColorOriginOf(documentColor) is { IsShade: false } origin && origin.Palette == Palettes.CurrentId && origin.Index < Colors.Count)
         {
             return origin.Index;
         }
@@ -1062,6 +1074,116 @@ public sealed class Session
     }
 
     /// <summary>
+    /// Gives every empty cell (<see cref="IsEmpty"/>) a random tile, as one undo step, for a faint texture on flat areas: the
+    /// background stays the color the cell shows, and the foreground is a shade of it (<see cref="ColorMath.Shade"/>). The tiles
+    /// are those of the tileset shown that converting uses and that have a shape (set and clear pixels). A shade belongs to the
+    /// palette color it is made from, and follows when that color changes. A drawing with no room for a shade uses the nearest
+    /// color it has.
+    /// </summary>
+    /// <returns>The number of cells filled.</returns>
+    /// <exception cref="InvalidOperationException">The tileset shown has no tile with a shape that the drawing can take.</exception>
+    public int FillBlanks()
+    {
+        var document = Document;
+        var blanks = new List<(int Column, int Row)>();
+        for (var row = 0; row < document.Rows; row++)
+        {
+            for (var column = 0; column < document.Columns; column++)
+            {
+                if (IsEmpty(document[column, row]))
+                {
+                    blanks.Add((column, row));
+                }
+            }
+        }
+
+        if (blanks.Count == 0)
+        {
+            return 0;
+        }
+
+        var shapes = ShapesToFillWith();
+        Checkpoint();
+        var places = new Dictionary<Tile, int>();
+        var shades = new Dictionary<byte, byte>();
+        foreach (var (column, row) in blanks)
+        {
+            var tile = shapes[_random.Next(shapes.Count)];
+            if (!places.TryGetValue(tile, out var place))
+            {
+                place = DocumentTileOf(tile, Library.CurrentId);
+                if (place < 0)
+                {
+                    place = document.Tileset.Count;
+                    document.Tileset = document.Tileset.Add(tile);
+                }
+
+                Claim(place, Library.CurrentId);
+                places[tile] = place;
+            }
+
+            var background = document[column, row].Background;
+            if (!shades.TryGetValue(background, out var shade))
+            {
+                shades[background] = shade = ShadeOf(background);
+            }
+
+            document[column, row] = new TileCell(place, shade, background);
+        }
+
+        AppearanceChanged?.Invoke();
+        return blanks.Count;
+    }
+
+    // The tiles FillBlanks picks from: those in the document, and as many others as it has room for.
+    private List<Tile> ShapesToFillWith()
+    {
+        var pixels = Tiles.Width * Tiles.Height;
+        var shapes = Tiles.Tiles.Take(UsedTiles).Where(tile => tile.Mask.SetCount > 0 && tile.Mask.SetCount < pixels).ToList();
+        if (shapes.Count == 0)
+        {
+            throw new InvalidOperationException("The tiles used have no shape to fill with; show another tileset.");
+        }
+
+        var room = Tileset.MaxTiles - Document.Tileset.Count;
+        var usable = shapes.Where(tile => DocumentTileOf(tile, Library.CurrentId) >= 0 || room-- > 0).ToList();
+        if (usable.Count == 0 || Tiles.Width != Document.Tileset.Width || Tiles.Height != Document.Tileset.Height)
+        {
+            CheckCanAdd(shapes[0]);
+        }
+
+        return usable;
+    }
+
+    // The document color that is the shade of another one, added when there is none yet; when the document is full of colors, the
+    // color nearest to the shade that looks different.
+    private byte ShadeOf(byte color)
+    {
+        var palette = Document.Palette;
+        var shade = ColorMath.Shade(palette[color]);
+        var origin = ColorOriginOf(color) is { IsShade: false } owner ? owner with { IsShade = true } : (ColorOrigin?)null;
+        for (var i = 0; i < palette.Count; i++)
+        {
+            if (palette[i] == shade && ColorOriginOf(i) == origin)
+            {
+                return (byte)i;
+            }
+        }
+
+        if (palette.Count >= MaxColors)
+        {
+            return (byte)Enumerable.Range(0, palette.Count)
+                .Where(i => palette[i] != palette[color])
+                .DefaultIfEmpty(color)
+                .MinBy(i => ColorMath.Distance(palette[i], shade));
+        }
+
+        Document.Palette = new Palette([.. palette.Colors, shade]);
+        SetColorOrigin(palette.Count, origin);
+        return (byte)palette.Count;
+    }
+
+    /// <summary>
     /// Takes the palette from another picture (the colors that represent it best, as many as <see cref="PaletteSize"/>) or project
     /// (its palette as it is) as the picture palette, selected and kept. Only colors change: the cells painted from the picture
     /// palette or from the palette shown get the nearest colors of the new one (and belong to the picture palette from then on),
@@ -1086,15 +1208,19 @@ public sealed class Session
         var shown = Palettes.CurrentId;
         Palettes = Palettes.WithPicture(palette);
         var pictureId = Palettes.CurrentId;
-        var colors = Document.Palette.Colors.ToArray();
+        var before = Document.Palette;
+        var origins = _colorOrigins;
+        var colors = before.Colors.ToArray();
         var changed = new bool[colors.Length];
         for (var i = 0; i < colors.Length; i++)
         {
             if (ColorOriginOf(i) is { } origin && (origin.Palette == shown || origin.Palette == oldPicture))
             {
-                var nearest = palette.Nearest(colors[i]);
-                colors[i] = palette[nearest];
-                SetColorOrigin(i, new ColorOrigin(pictureId, nearest));
+                // A shade follows the color it is a shade of, so it stays a shade of the new color of those cells.
+                var source = origin.IsShade ? Array.IndexOf(origins, origin with { IsShade = false }) : i;
+                var taken = new ColorOrigin(pictureId, palette.Nearest(before[source < 0 ? i : source]), origin.IsShade);
+                colors[i] = taken.ColorIn(palette);
+                SetColorOrigin(i, taken);
                 changed[i] = true;
             }
         }
@@ -1195,7 +1321,7 @@ public sealed class Session
                 {
                     if (origin.Index < palette.Count)
                     {
-                        colors[i] = palette[origin.Index];
+                        colors[i] = origin.ColorIn(palette);
                     }
                     else
                     {
@@ -1563,6 +1689,9 @@ public sealed class Session
         int? TileCount,
         (int Width, int Height)? SourceSize);
 
-    // A color of a palette: the palette's id and the index in it.
-    private readonly record struct ColorOrigin(Guid Palette, int Index);
+    // A color of a palette: the palette's id and the index in it; or the shade of it that FillBlanks draws its tiles in.
+    private readonly record struct ColorOrigin(Guid Palette, int Index, bool IsShade = false)
+    {
+        public uint ColorIn(Palette palette) => IsShade ? ColorMath.Shade(palette[Index]) : palette[Index];
+    }
 }
