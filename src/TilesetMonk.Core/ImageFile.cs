@@ -108,7 +108,9 @@ public static class ImageFile
                 $"The picture is {codec.Info.Width}x{codec.Info.Height} pixels; at most {maxPixels / 1_000_000} megapixels are allowed.");
         }
 
-        var info = codec.Info.WithColorType(SKColorType.Rgba8888).WithAlphaType(SKAlphaType.Unpremul);
+        // In sRGB, whatever profile the file has (phones save photos in Display P3): the app has only numbers, without a profile.
+        using var srgb = SKColorSpace.CreateSrgb();
+        var info = codec.Info.WithColorType(SKColorType.Rgba8888).WithAlphaType(SKAlphaType.Unpremul).WithColorSpace(srgb);
         var bitmap = new SKBitmap(info);
         var result = codec.GetPixels(info, bitmap.GetPixels());
         if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))

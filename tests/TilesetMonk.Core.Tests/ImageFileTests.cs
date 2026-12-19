@@ -125,4 +125,26 @@ public sealed class ImageFileTests
         Assert.True((image[x, y] & 0xFF) > 200);
         Assert.True((image[width - 1 - x, height - 1 - y] & 0xFF) < 50);
     }
+
+    // Phones save photos with a profile (Display P3): the numbers in the file then mean other colors than in sRGB.
+    [Theory]
+    [InlineData(SKEncodedImageFormat.Png)]
+    [InlineData(SKEncodedImageFormat.Jpeg)]
+    public void Load_PictureWithAColorProfile_GivesTheColorsItShows(SKEncodedImageFormat format)
+    {
+        using var profile = SKColorSpace.CreateRgb(SKColorSpaceTransferFn.Srgb, SKColorSpaceXyz.DisplayP3);
+        using var color = new SKPaint { Color = new SKColor(0xE6, 0x28, 0x1E) };
+        using var photo = new SKBitmap(new SKImageInfo(16, 16, SKColorType.Rgba8888, SKAlphaType.Opaque, profile));
+        using (var canvas = new SKCanvas(photo))
+        {
+            canvas.DrawRect(0, 0, 16, 16, color);
+        }
+
+        using var encoded = photo.Encode(format, 100);
+        using var stream = encoded.AsStream();
+
+        var image = ImageFile.Load(stream);
+
+        Assert.True(ColorMath.Distance(0xE6281E, image[8, 8]) < 60, ColorMath.ToHex(image[8, 8]));
+    }
 }
