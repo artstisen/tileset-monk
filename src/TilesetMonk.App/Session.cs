@@ -39,6 +39,9 @@ public sealed class Session
     // for a color of no palette (one added for empty cells, or changed by itself). Replaced, never changed in place.
     private ColorOrigin?[] _colorOrigins = [];
 
+    // The palette id in the origin of a shade whose color belongs to no palette: the index is then of the document's palette.
+    private static readonly Guid _documentColors = Guid.Empty;
+
     // The owner of the document's blank tile that the eraser paints: no tileset has this id.
     private static readonly Guid _eraserOrigin = Guid.Empty;
 
@@ -177,6 +180,58 @@ public sealed class Session
     /// </summary>
     public bool AutoFillBlanks { get; set; } = true;
 
+    /// <summary>
+    /// How far the shades of <see cref="FillBlanks"/> are from the color of their cells (<see cref="ColorMath.Shade"/>). Saved with
+    /// the project and part of undo.
+    /// </summary>
+    public int ShadeOffset { get; private set; } = ColorMath.DefaultShadeOffset;
+
+    /// <summary>
+    /// Sets <see cref="ShadeOffset"/> and gives the shades in the drawing their new colors; the tiles stay. An undo step when the
+    /// drawing has shades and <paramref name="checkpoint"/> is true (false for the next clicks of a row).
+    /// </summary>
+    public void SetShadeOffset(int offset, bool checkpoint = true)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(offset, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, ColorMath.MaxShadeOffset);
+        if (offset == ShadeOffset)
+        {
+            return;
+        }
+
+        // Converting the picture again gives the same shades, so a picture just converted has nothing to lose.
+        var fresh = _freshConversion;
+        var hasShades = Array.Exists(_colorOrigins, origin => origin is { IsShade: true });
+        if (hasShades && checkpoint)
+        {
+            Checkpoint();
+        }
+
+        ShadeOffset = offset;
+        IsDirty = true;
+        _freshConversion = fresh;
+        if (!hasShades)
+        {
+            return;
+        }
+
+        var colors = Document.Palette.Colors.ToArray();
+        for (var i = 0; i < colors.Length; i++)
+        {
+            if (ColorOriginOf(i) is { IsShade: true } shade)
+            {
+                var source = shade.Palette == _documentColors ? shade.Index : Array.IndexOf(_colorOrigins, shade with { IsShade = false });
+                if (source >= 0)
+                {
+                    colors[i] = ColorMath.Shade(colors[source], offset);
+                }
+            }
+        }
+
+        Document.Palette = new Palette(colors);
+        AppearanceChanged?.Invoke();
+    }
+
     /// <summary>Raised when the tileset or palette object changes, so the screen can update glyphs and colors.</summary>
     public event Action? AppearanceChanged;
 
@@ -311,7 +366,7 @@ public sealed class Session
         {
             if (ColorOriginOf(i) is { } origin && origin.Palette == Palettes.CurrentId && origin.Index == index)
             {
-                result = result.With(i, origin.ColorIn(palette));
+                result = result.With(i, origin.ColorIn(palette, ShadeOffset));
             }
         }
 
@@ -633,7 +688,8 @@ public sealed class Session
 
         Replace(project.Document);
         _origins = [];
-        TakePicturePalette(SavedShades(Document));
+        ShadeOffset = project.ShadeOffset;
+        TakePicturePalette(SavedShades(Document, ShadeOffset));
         _sourceSize = null;
         ProjectPath = full;
         SourceImage = project.SourceImage;
@@ -676,7 +732,7 @@ public sealed class Session
             Preprocessing = Preprocessing,
             TileCount = TileCount,
         };
-        ProjectFile.Save(new TileProject(Document, SourceImage, conversion), target);
+        ProjectFile.Save(new TileProject(Document, SourceImage, conversion, ShadeOffset), target);
         ProjectPath = target;
         IsDirty = false;
     }
@@ -1192,7 +1248,7 @@ public sealed class Session
 
     // The shades at the end of a document's palette, where FillBlanks adds them: for each, the color it is made from. A project
     // file holds only colors, so a shade is known by its use: it is drawn only on the color it is the shade of.
-    private static List<int> SavedShades(TileDocument document)
+    private static List<int> SavedShades(TileDocument document, int offset)
     {
         var palette = document.Palette;
         var usedOn = new Dictionary<int, HashSet<int>>();
@@ -1211,7 +1267,7 @@ public sealed class Session
         var sources = new List<int>();
         for (var i = palette.Count - 1; i > 0; i--)
         {
-            if (backgrounds.Contains(i) || !usedOn.TryGetValue(i, out var on) || on.Count != 1 || ColorMath.Shade(palette[on.First()]) != palette[i])
+            if (backgrounds.Contains(i) || !usedOn.TryGetValue(i, out var on) || on.Count != 1 || ColorMath.Shade(palette[on.First()], offset) != palette[i])
             {
                 break;
             }
@@ -1228,16 +1284,16 @@ public sealed class Session
         return sources;
     }
 
-    private static Palette PaletteWithoutShades(TileDocument document) =>
-        new(document.Palette.Colors.Take(document.Palette.Count - SavedShades(document).Count));
+    private static Palette PaletteWithoutShades(TileProject project) =>
+        new(project.Document.Palette.Colors.Take(project.Document.Palette.Count - SavedShades(project.Document, project.ShadeOffset).Count));
 
     // The document color that is the shade of another one, added when there is none yet; when the document is full of colors, the
     // color nearest to the shade that looks different.
     private byte ShadeOf(byte color)
     {
         var palette = Document.Palette;
-        var shade = ColorMath.Shade(palette[color]);
-        var origin = ColorOriginOf(color) is { IsShade: false } owner ? owner with { IsShade = true } : (ColorOrigin?)null;
+        var shade = ColorMath.Shade(palette[color], ShadeOffset);
+        var origin = ColorOriginOf(color) is { IsShade: false } owner ? owner with { IsShade = true } : new ColorOrigin(_documentColors, color, IsShade: true);
         for (var i = 0; i < palette.Count; i++)
         {
             if (palette[i] == shade && ColorOriginOf(i) == origin)
@@ -1272,7 +1328,7 @@ public sealed class Session
     {
         var full = Path.GetFullPath(path);
         var palette = Path.GetExtension(full).Equals(".tmonk", StringComparison.OrdinalIgnoreCase)
-            ? PaletteWithoutShades(ProjectFile.Load(full).Document)
+            ? PaletteWithoutShades(ProjectFile.Load(full))
             : PaletteFitter.Fit(ImageFile.Load(full).Pixels, Math.Min(PaletteSize, MaxColors));
         if (palette.Count > MaxColors)
         {
@@ -1295,7 +1351,7 @@ public sealed class Session
                 // A shade follows the color it is a shade of, so it stays a shade of the new color of those cells.
                 var source = origin.IsShade ? Array.IndexOf(origins, origin with { IsShade = false }) : i;
                 var taken = new ColorOrigin(pictureId, palette.Nearest(before[source < 0 ? i : source]), origin.IsShade);
-                colors[i] = taken.ColorIn(palette);
+                colors[i] = taken.ColorIn(palette, ShadeOffset);
                 SetColorOrigin(i, taken);
                 changed[i] = true;
             }
@@ -1397,7 +1453,7 @@ public sealed class Session
                 {
                     if (origin.Index < palette.Count)
                     {
-                        colors[i] = origin.ColorIn(palette);
+                        colors[i] = origin.ColorIn(palette, ShadeOffset);
                     }
                     else
                     {
@@ -1471,6 +1527,7 @@ public sealed class Session
         Preprocessing = default;
         RandomTiles = false;
         AutoFillBlanks = true;
+        ShadeOffset = ColorMath.DefaultShadeOffset;
         Brush = new Brush(1, 1, 0, BrushMode.All);
         ClampBrush();
         IsDirty = false;
@@ -1705,7 +1762,7 @@ public sealed class Session
 
         var snapshot = from[^1];
         to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty));
-        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, _sourceSize) = snapshot.Files;
+        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _sourceSize) = snapshot.Files;
         Document = snapshot.Document;
 
         // The set shown stays shown when both libraries hold it; when the step added or deleted a set, the selection of the
@@ -1741,7 +1798,7 @@ public sealed class Session
         return -1;
     }
 
-    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, _sourceSize);
+    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _sourceSize);
 
     // The document, the tilesets, the palettes and the owners of the document's tiles and colors as they were before a change.
     private sealed record Snapshot(
@@ -1764,11 +1821,12 @@ public sealed class Session
         bool KeepPalette,
         bool SampledPalette,
         int? TileCount,
+        int ShadeOffset,
         (int Width, int Height)? SourceSize);
 
     // A color of a palette: the palette's id and the index in it; or the shade of it that FillBlanks draws its tiles in.
     private readonly record struct ColorOrigin(Guid Palette, int Index, bool IsShade = false)
     {
-        public uint ColorIn(Palette palette) => IsShade ? ColorMath.Shade(palette[Index]) : palette[Index];
+        public uint ColorIn(Palette palette, int shadeOffset) => IsShade ? ColorMath.Shade(palette[Index], shadeOffset) : palette[Index];
     }
 }

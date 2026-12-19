@@ -93,6 +93,8 @@ internal sealed partial class MonkApp
         "                              darker on white), for texture on flat areas; also Fill blanks in the panel",
         "  fill auto on|off            do that each time a picture is opened or converted (on at start); also the",
         "                              box by Fill blanks",
+        "  fill offset <1-10>          how much the tiles in filled cells stand out, also those filled before (3 at",
+        "                              start); also Offset under Fill blanks",
         "  canvas [color]              the canvas color: the empty cells in the color most of them show; a",
         "                              palette number or #rrggbb; without one, open the color editor (also",
         "                              the color button under Canvas in the panel)",
@@ -559,9 +561,19 @@ internal sealed partial class MonkApp
             : string.Create(CultureInfo.InvariantCulture, $"{changed} empty cells set to {ColorMath.ToHex(color)}."));
     }
 
+    private void SayShadeOffset() =>
+        Say(string.Create(CultureInfo.InvariantCulture, $"Fill blanks offset {_session.ShadeOffset} of {ColorMath.MaxShadeOffset}: how much the tiles in filled cells stand out."));
+
     private void FillBlanks(string[] args)
     {
-        const string usage = "fill, or fill auto on|off";
+        const string usage = "fill, fill auto on|off, or fill offset <1-10>";
+        if (args.Length > 0 && args[0].Equals("offset", StringComparison.OrdinalIgnoreCase))
+        {
+            _session.SetShadeOffset(Number(Arg(args, 1, usage), 1, ColorMath.MaxShadeOffset));
+            SayShadeOffset();
+            return;
+        }
+
         if (args.Length > 0)
         {
             _session.AutoFillBlanks = (args[0].ToLowerInvariant(), Arg(args, 1, usage).ToLowerInvariant()) switch

@@ -354,8 +354,14 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public bool IsAutoFill(int column, int row) => row == FillBlanksRow && Within(column, AutoFillColumn, 8);
 
+    /// <summary>The row with the offset of the shades Fill blanks uses: - and + in the columns of the outline's, the value between them.</summary>
+    public int ShadeOffsetRow => FillBlanksRow + 1;
+
+    public int? ShadeOffsetButtonAt(int column, int row) =>
+        row == ShadeOffsetRow ? MinusPlusAt(column, OutlineMinusColumn, OutlinePlusColumn, 3) : null;
+
     /// <summary>The Grid heading, with the size now and any size it will get from Resample.</summary>
-    public int GridHeadingRow => FillBlanksRow + 2;
+    public int GridHeadingRow => ShadeOffsetRow + 2;
 
     /// <summary>The row with - (3 wide), the column count, + (3 wide) and Resample (10 wide).</summary>
     public int GridControlRow => GridHeadingRow + 1;

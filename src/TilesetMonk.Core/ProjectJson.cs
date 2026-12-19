@@ -14,7 +14,8 @@ internal sealed record ProjectDto(
     List<string?> Cells,
     string? SourceImage = null,
     ConversionDto? Conversion = null,
-    OutlineDto? Outline = null);
+    OutlineDto? Outline = null,
+    int ShadeOffset = ColorMath.DefaultShadeOffset);
 
 internal sealed record OutlineDto(bool Visible, string Color, double Width);
 

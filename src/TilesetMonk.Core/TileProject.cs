@@ -4,4 +4,9 @@ namespace TilesetMonk;
 /// <param name="Document">The tiles, colors and cells.</param>
 /// <param name="SourceImage">The full path of the picture the document was converted from, if any.</param>
 /// <param name="Conversion">The settings of that conversion, if any. A fixed <see cref="ConversionOptions.Palette"/> is not saved.</param>
-public sealed record TileProject(TileDocument Document, string? SourceImage = null, ConversionOptions? Conversion = null);
+/// <param name="ShadeOffset">The offset (<see cref="ColorMath.Shade"/>) of the shades that empty cells were filled with.</param>
+public sealed record TileProject(
+    TileDocument Document,
+    string? SourceImage = null,
+    ConversionOptions? Conversion = null,
+    int ShadeOffset = ColorMath.DefaultShadeOffset);

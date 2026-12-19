@@ -7,12 +7,11 @@ internal sealed partial class MonkApp
 {
     private static readonly string[] _hints =
     [
-        "L paint, R pick",
-        "Alt+L erase, Ctrl+Z undo",
-        "M or Ctrl+L drag scroll",
+        "L paint, Alt+L erase",
+        "R pick, M/Ctrl+L scroll",
         "Tile: L brush, R edit",
         "Color: L fg, R bg",
-        "Ctrl+wheel zoom, F1 help",
+        "Ctrl: Z undo, wheel zoom",
     ];
 
     /// <summary>Redraws the whole screen and presents it. Tile glyphs and the palette go out with the same frame as the cells.</summary>
@@ -439,6 +438,11 @@ internal sealed partial class MonkApp
         var canvasColor = _session.CanvasColor;
         canvas.Write(x0, layout.FillBlanksRow, " Fill blanks ", canvasColor is not null ? UiColors.Button : UiColors.ButtonDim);
         canvas.Write(layout.AutoFillColumn, layout.FillBlanksRow, _session.AutoFillBlanks ? "[x] auto" : "[ ] auto", _session.AutoFillBlanks ? text : dim);
+        var offset = _session.ShadeOffset;
+        canvas.Write(x0, layout.ShadeOffsetRow, "Offset", dim);
+        canvas.Write(layout.OutlineMinusColumn, layout.ShadeOffsetRow, " - ", offset > 1 ? UiColors.Button : UiColors.ButtonDim);
+        canvas.Write(layout.OutlineMinusColumn + 4, layout.ShadeOffsetRow, offset.ToString(CultureInfo.InvariantCulture), text);
+        canvas.Write(layout.OutlinePlusColumn, layout.ShadeOffsetRow, " + ", offset < ColorMath.MaxShadeOffset ? UiColors.Button : UiColors.ButtonDim);
         var canvasEdited = _colorEditor is { Target: ColorEditorTarget.Canvas } canvasEditor ? canvasEditor.Current : canvasColor;
         canvas.Write(x0, layout.CanvasHeadingRow, "Canvas", heading);
         canvas.Write(x0 + 7, layout.CanvasHeadingRow, canvasEdited is { } shown ? ColorMath.ToHex(shown) : "no empty cells", dim);

@@ -5,6 +5,12 @@ namespace TilesetMonk;
 /// <summary>Color helpers. Colors are 0xRRGGBB.</summary>
 public static class ColorMath
 {
+    /// <summary>The largest offset of <see cref="Shade"/>.</summary>
+    public const int MaxShadeOffset = 10;
+
+    /// <summary>The offset of <see cref="Shade"/> for a faint texture.</summary>
+    public const int DefaultShadeOffset = 3;
+
     /// <summary>
     /// The difference between two colors: squared RGB distance weighted 2:4:3, a cheap approximation of how different
     /// colors look (green differences show most, blue least). 0 for equal colors.
@@ -131,18 +137,21 @@ public static class ColorMath
     }
 
     /// <summary>
-    /// A color a little lighter than <paramref name="color"/>, or a little darker when it is nearly white, with the same hue: for
-    /// a faint texture on an area of the color. Near black the step is larger, because a small one could not be seen.
+    /// A color a little lighter than <paramref name="color"/>, or a little darker when a lighter one would be nearly white, with
+    /// the same hue: for a texture on an area of the color. Near black the step is larger, because a small one could not be seen.
     /// </summary>
     /// <param name="color">The color as 0xRRGGBB.</param>
+    /// <param name="offset">How far from the color, 1 (barely visible) to <see cref="MaxShadeOffset"/> (clearly visible).</param>
     /// <returns>The shade, never the color itself.</returns>
-    public static uint Shade(uint color)
+    public static uint Shade(uint color, int offset = DefaultShadeOffset)
     {
-        const double step = 0.045;
-        const double nearlyWhite = 0.9;
-        const double darkestVisible = 0.19;
+        ArgumentOutOfRangeException.ThrowIfLessThan(offset, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, MaxShadeOffset);
+        const double nearlyWhite = 0.945;
+        var step = offset * 0.015;
+        var darkestVisible = 0.16 + (offset * 0.01);
         var c = ToOklch(color);
-        return FromOklch(c with { L = c.L > nearlyWhite ? c.L - step : Math.Max(c.L + step, darkestVisible) });
+        return FromOklch(c with { L = c.L + step > nearlyWhite ? c.L - step : Math.Max(c.L + step, darkestVisible) });
     }
 
     /// <summary>

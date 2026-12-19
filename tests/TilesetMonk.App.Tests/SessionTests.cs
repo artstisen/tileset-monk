@@ -1860,4 +1860,66 @@ public sealed class SessionTests : IDisposable
         ImageFile.SavePng(new RgbImage(6, 10, 0x203080), picture);
         return picture;
     }
+
+    [Fact]
+    public void SetShadeOffset_FilledDrawing_ChangesTheShadesAndKeepsTheTiles()
+    {
+        var session = new Session(new Random(1));
+        session.FillBlanks();
+        var cells = session.Document.Cells.ToArray();
+        var color = session.Document.Palette[cells[0].Background];
+
+        session.SetShadeOffset(8);
+        session.SetShadeOffset(9, checkpoint: false);
+
+        Assert.Equal(cells, session.Document.Cells.ToArray());
+        Assert.Equal(ColorMath.Shade(color, 9), session.Document.Palette[cells[0].Foreground]);
+        session.Undo();
+        Assert.Equal(3, session.ShadeOffset);
+        Assert.Equal(ColorMath.Shade(color), session.Document.Palette[cells[0].Foreground]);
+    }
+
+    [Fact]
+    public void SetShadeOffset_FilledCanvasColor_ChangesTheShade()
+    {
+        // A canvas color belongs to no palette, so its shade does not either.
+        var session = new Session(new Random(1));
+        session.SetCanvasColor(0x335577);
+        session.FillBlanks();
+
+        session.SetShadeOffset(6);
+
+        var cell = session.Document[0, 0];
+        Assert.Equal(0x335577u, session.Document.Palette[cell.Background]);
+        Assert.Equal(ColorMath.Shade(0x335577, 6), session.Document.Palette[cell.Foreground]);
+    }
+
+    [Fact]
+    public void SetShadeOffset_PictureJustConverted_HasNothingToLoseAndIsUsedAgain()
+    {
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.OpenPicture(FlatPicture());
+
+        session.SetShadeOffset(6);
+        Assert.False(session.HasUnsavedEdits);
+        session.Reconvert();
+
+        Assert.Equal(ColorMath.Shade(0x203080, 6), session.Document.Palette[session.Document[0, 0].Foreground]);
+    }
+
+    [Fact]
+    public void OpenProject_OtherShadeOffset_KeepsItAndTheShadesOutOfThePalette()
+    {
+        var project = Path.Combine(_folder, "offset.tmonk");
+        var saved = new Session(new Random(1)) { Columns = 2 };
+        saved.OpenPicture(FlatPicture());
+        saved.SetShadeOffset(8);
+        saved.SaveProject(project);
+        var session = new Session();
+
+        session.OpenProject(project);
+
+        Assert.Equal(8, session.ShadeOffset);
+        Assert.Equal(1, session.Colors.Count);
+    }
 }

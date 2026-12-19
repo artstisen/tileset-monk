@@ -73,7 +73,8 @@ public static class ProjectFile
                         : [.. c.Preprocessing.Shifts.Select(shift => new ShiftDto(ColorMath.ToHex(shift.From), ColorMath.ToHex(shift.To), shift.Range))],
                     c.Preprocessing.Contrast,
                     c.TileCount),
-            new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width));
+            new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width),
+            project.ShadeOffset);
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
 
@@ -88,6 +89,7 @@ public static class ProjectFile
         Expect(dto.Format == ProjectFormat, $"Not a Tileset Monk project (format '{dto.Format}').");
         Expect(dto.Columns is >= 1 and <= TileDocument.MaxSize && dto.Rows is >= 1 and <= TileDocument.MaxSize, "The grid size is out of range.");
         Expect(dto.Cells.Count == dto.Rows, $"Expected {dto.Rows} rows of cells, found {dto.Cells.Count}.");
+        Expect(dto.ShadeOffset is >= 1 and <= ColorMath.MaxShadeOffset, "The shade offset is out of range.");
         var cellRows = Required(dto.Cells, "A row of cells is missing.");
         var colors = Required(dto.Palette, "A palette color is missing.");
 
@@ -115,7 +117,7 @@ public static class ProjectFile
         var conversion = dto.Conversion is null
             ? null
             : ConversionOf(dto.Conversion);
-        return new TileProject(document, source, conversion);
+        return new TileProject(document, source, conversion, dto.ShadeOffset);
     }
 
     private static ConversionOptions ConversionOf(ConversionDto conversion)

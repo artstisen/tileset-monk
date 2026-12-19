@@ -52,4 +52,28 @@ public sealed class ColorMathTests
         Assert.Equal(lighter, after > before);
         Assert.InRange(Math.Abs(after - before), 0.03, 0.2);
     }
+
+    [Fact]
+    public void Shade_EveryOffset_DiffersAndStaysNearTheColor()
+    {
+        for (var offset = 1; offset <= ColorMath.MaxShadeOffset; offset++)
+        {
+            // Every 17th step of each channel, so black, white, grays and full colors are all tried.
+            for (var i = 0; i < 16 * 16 * 16; i++)
+            {
+                var color = (uint)((((i >> 8) * 17) << 16) | (((i >> 4) & 15) * 17 << 8) | ((i & 15) * 17));
+
+                var shade = ColorMath.Shade(color, offset);
+
+                Assert.NotEqual(color, shade);
+                Assert.InRange(Math.Abs(ColorMath.ToOklch(shade).L - ColorMath.ToOklch(color).L), 0.005, 0.27);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(11)]
+    public void Shade_OffsetOutOfRange_Throws(int offset) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => ColorMath.Shade(0x808080, offset));
 }

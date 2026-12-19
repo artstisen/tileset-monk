@@ -27,6 +27,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private int _canvasSlot;
     private readonly PaletteAdjuster _adjuster = new();
     private bool _outlineRow;
+    private bool _offsetRow;
     private int? _gridColumns;
     private Confirmation? _confirm;
     private string? _answerText;
@@ -309,6 +310,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         if (input is KeyEvent or TextEvent or PasteEvent || (pressed is not null && Layout.OutlineButtonAt(pressed.Column, pressed.Row) is null))
         {
             _outlineRow = false;
+        }
+
+        if (input is KeyEvent or TextEvent or PasteEvent || (pressed is not null && Layout.ShadeOffsetButtonAt(pressed.Column, pressed.Row) is null))
+        {
+            _offsetRow = false;
         }
 
         switch (input)
@@ -1050,6 +1056,15 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         if (layout.IsAutoFill(mouse.Column, mouse.Row))
         {
             Execute(_session.AutoFillBlanks ? "fill auto off" : "fill auto on");
+            return;
+        }
+
+        if (layout.ShadeOffsetButtonAt(mouse.Column, mouse.Row) is { } offsetStep)
+        {
+            // As the outline width, a row of clicks is one undo step.
+            _session.SetShadeOffset(Math.Clamp(_session.ShadeOffset + offsetStep, 1, ColorMath.MaxShadeOffset), checkpoint: !_offsetRow);
+            _offsetRow = true;
+            SayShadeOffset();
             return;
         }
 

@@ -465,4 +465,14 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsAutoFill(_layout.PanelLeft + 13, _layout.FillBlanksRow));
         Assert.True(_layout.AutoFillColumn + 8 < _layout.Panel.Right);
     }
+
+    [Fact]
+    public void ShadeOffsetButtonAt_UnderFillBlanks_FindsMinusAndPlus()
+    {
+        Assert.Equal(_layout.FillBlanksRow + 1, _layout.ShadeOffsetRow);
+        Assert.Equal(-1, _layout.ShadeOffsetButtonAt(_layout.OutlineMinusColumn, _layout.ShadeOffsetRow));
+        Assert.Equal(1, _layout.ShadeOffsetButtonAt(_layout.OutlinePlusColumn + 2, _layout.ShadeOffsetRow));
+        Assert.Null(_layout.ShadeOffsetButtonAt(_layout.OutlineMinusColumn + 3, _layout.ShadeOffsetRow));
+        Assert.Null(_layout.ShadeOffsetButtonAt(_layout.OutlineMinusColumn, _layout.FillBlanksRow));
+    }
 }
