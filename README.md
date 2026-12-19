@@ -33,7 +33,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles. Render on the Random row under the tiles does the same, and asks y/n first when unsaved changes would be lost |
 | `tab pre\|tiles\|pixel\|out` | Show a tab of the panel (or click it): Tiles has the tiles, palettes and drawing tools, Pre the preprocessing, Pixel the tools to draw pixels over the tiles, Out the frame that crops exports |
 | `out <file.png\|file.svg>` | Export what is in the frame of the Out tab (or Export PNG and Export SVG there) |
-| `out size <WxH>`, `out scale <n>`, `out at <x,y>`, `out center`, `out style square\|gap\|rounded`, `out edge <#rrggbb>\|auto` | Change the frame: the size of the picture, its pixels for each tile pixel, the corner in tile pixels or the middle, how pixels are drawn, and the color where the frame reaches past the drawing |
+| `out size <WxH>`, `out scale <n>`, `out at <x,y>`, `out center`, `out lines on\|off`, `out style square\|gap\|rounded`, `out edge <#rrggbb>\|auto` | Change the frame: the size of the picture, its pixels for each tile pixel, the corner in tile pixels or the middle, the lines that help to center it, how pixels are drawn, and the color where the frame reaches past the drawing |
 | `pixels pencil\|erase\|fill\|pick` | The tool of the left mouse button in the Pixel tab (or its button): draw pixels, show the tiles again, fill the area up to the pixels drawn, or take a color from the drawing |
 | `stamp <picture>` | Put a small picture on the drawing, pixel for pixel (or Stamp in the Pixel tab) |
 | `pixels color <#rrggbb>`, `pixels show\|hide\|clear` | Draw in a color the palette does not have; show or hide the pixels, also in exports, or remove them all |
@@ -140,12 +140,13 @@ project.
 The Out tab shows a frame over the drawing: what is in it is exported, at exactly the size you choose, such as 1280 x 640 for
 GitHub's social image. < and > go through common sizes, and a click on the size lets you type another. Scale is the number of
 output pixels for each tile pixel: a larger scale covers less of the drawing. Drag the frame with the mouse, or move it with the
-arrow keys. Where it reaches past the drawing, the edge color fills the picture. The view always shows square pixels; Square, Gap
+arrow keys. The see-through lines through the middle help to center the frame on a part of the drawing; switch them off with the
+box "center lines". They are never exported. Where the frame reaches past the drawing, the edge color fills the picture. The view always shows square pixels; Square, Gap
 and Rounded choose how the file is drawn.
 
 The drawing itself is never cropped, and the frame is saved with the project, so you can export the same picture again.
 
-Under "In the file" you see the texts that go into the exported file, where anyone can read them: click the title, the author or
+Under "Metadata" you see the texts that go into the exported file, where anyone can read them: click the title, the author or
 the copyright to change it. The program's name and version are always there. The date, file names and your user name are not.
 
 ## How a picture becomes tiles

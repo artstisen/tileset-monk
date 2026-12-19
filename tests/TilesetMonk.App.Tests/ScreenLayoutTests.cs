@@ -536,6 +536,8 @@ public sealed class ScreenLayoutTests
             Assert.NotEqual(style, layout.OutStyleAt(column + width, layout.OutStyleRow));
         }
 
+        Assert.True(layout.IsOutLines(layout.PanelLeft + 15, layout.OutPlaceRow + 1));
+        Assert.False(layout.IsOutLines(layout.PanelLeft, layout.OutPlaceRow));
         Assert.True(layout.IsOutEdge(layout.PanelLeft + 5, layout.OutEdgeRow));
         Assert.Equal(2, layout.OutTextAt(layout.OutTextColumn + 15, layout.OutTextRow(2)));
         Assert.Null(layout.OutTextAt(layout.OutTextColumn, layout.OutTextRow(3)));

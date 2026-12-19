@@ -18,11 +18,11 @@ internal sealed partial class MonkApp
     // Sizes that the < and > buttons go round; any other is typed.
     private static readonly (int Width, int Height, string Name)[] _outSizes =
     [
-        (1280, 640, "GitHub social image"),
-        (1200, 630, "link preview"),
-        (1920, 1080, "full HD"),
-        (1080, 1080, "square"),
-        (1500, 500, "banner"),
+        (1280, 640, "Social image"),
+        (1200, 630, "Link preview"),
+        (1920, 1080, "Full HD"),
+        (1080, 1080, "Square"),
+        (1500, 500, "Banner"),
     ];
 
     // Who made the pictures: written into exported files, and kept in the data folder (MakerFile).
@@ -31,6 +31,9 @@ internal sealed partial class MonkApp
     private string? _makerFile;
 
     private static readonly string[] _outTextLabels = ["Title", "Author", "Copyright"];
+
+    // See-through lines through the middle of the frame, to center it on a part of the drawing. Only on screen, never exported.
+    private bool _centerLines = true;
 
     // The frame's corner and the tile pixel under the pointer when a drag began.
     private ((int X, int Y) Corner, (double X, double Y) Pointer) _frameDrag;
@@ -114,6 +117,10 @@ internal sealed partial class MonkApp
         {
             Execute("out center");
         }
+        else if (layout.IsOutLines(column, row))
+        {
+            Execute(_centerLines ? "out lines off" : "out lines on");
+        }
         else if (layout.OutStyleAt(column, row) is { } style)
         {
             Execute($"out style {style.ToString().ToLowerInvariant()}");
@@ -137,7 +144,7 @@ internal sealed partial class MonkApp
 
     private void OutCommand(ParsedCommand parsed)
     {
-        const string usage = "out <file.png|file.svg>, out size <WxH>, out scale <n>, out at <x,y>, out center, out style square|gap|rounded, or out edge <#rrggbb>|auto";
+        const string usage = "out <file.png|file.svg>, out size <WxH>, out scale <n>, out at <x,y>, out center, out lines on|off, out style square|gap|rounded, or out edge <#rrggbb>|auto";
         var args = parsed.Arguments;
         var what = (args.Count > 0 ? args[0] : throw new FormatException($"Usage: {usage}.")).ToLowerInvariant();
         var value = args.Count == 2 ? args[1] : string.Empty;
@@ -155,6 +162,16 @@ internal sealed partial class MonkApp
                 var (x, y) = CornerArgument(value);
                 _session.SetFrame(frame with { X = x, Y = y });
                 break;
+            case "lines" when value.Length > 0:
+                _centerLines = value.ToLowerInvariant() switch
+                {
+                    "on" => true,
+                    "off" => false,
+                    _ => throw new FormatException("Usage: out lines on|off."),
+                };
+                SwitchTab(PanelTab.Out);
+                Say(_centerLines ? "Center lines on; they are not exported." : "Center lines off.");
+                return;
             case "center" when args.Count == 1:
                 _session.CenterFrame();
                 break;
@@ -251,7 +268,7 @@ internal sealed partial class MonkApp
         canvas.Write(x0, layout.OutSizeRow, " < ", UiColors.Button);
         canvas.Write(layout.OutSizeColumn, layout.OutSizeRow, string.Create(CultureInfo.InvariantCulture, $" {frame.Width}x{frame.Height} ").PadRight(13), UiColors.Button);
         canvas.Write(layout.OutNextSizeColumn, layout.OutSizeRow, " > ", UiColors.Button);
-        canvas.Write(x0, layout.OutSizeRow + 1, Array.Find(_outSizes, size => (size.Width, size.Height) == (frame.Width, frame.Height)).Name ?? "own size", dim);
+        canvas.Write(x0, layout.OutSizeRow + 1, Array.Find(_outSizes, size => (size.Width, size.Height) == (frame.Width, frame.Height)).Name ?? "Own size", dim);
 
         DrawStepper(layout, layout.OutScaleRow, "Scale", frame.Scale.ToString(CultureInfo.InvariantCulture), text);
         canvas.Write(
@@ -262,6 +279,7 @@ internal sealed partial class MonkApp
 
         canvas.Write(x0, layout.OutPlaceRow, string.Create(CultureInfo.InvariantCulture, $"At {frame.X},{frame.Y}"), text);
         canvas.Write(layout.OutCenterColumn, layout.OutPlaceRow, " Center ", UiColors.Button);
+        canvas.Write(x0, layout.OutPlaceRow + 1, _centerLines ? "[x] center lines" : "[ ] center lines", _centerLines ? text : dim);
         foreach (var style in Enum.GetValues<PixelStyle>())
         {
             canvas.Write(layout.OutStyleCell(style).Column, layout.OutStyleRow, $" {style} ", style == frame.Style ? UiColors.ButtonActive : UiColors.Button);
@@ -272,8 +290,8 @@ internal sealed partial class MonkApp
         canvas.Write(x0 + 5, layout.OutEdgeRow, "   ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)_canvasSlot)));
         canvas.Write(x0 + 9, layout.OutEdgeRow, ColorMath.ToHex(frame.EdgeOf(_session.Document)) + (frame.EdgeColor is null ? " auto" : string.Empty), dim);
 
-        canvas.Write(x0, layout.OutTextsHeadingRow, "In the file", heading);
-        canvas.Write(x0 + 12, layout.OutTextsHeadingRow, "for all to read", dim);
+        canvas.Write(x0, layout.OutTextsHeadingRow, "Metadata", heading);
+        canvas.Write(x0 + 9, layout.OutTextsHeadingRow, "for all to read", dim);
         var texts = OutTexts();
         for (var i = 0; i < texts.Length; i++)
         {
@@ -327,7 +345,10 @@ internal sealed partial class MonkApp
         var frame = _session.Frame;
         var document = _session.Document;
         var cell = CellSizeNow();
-        var scale = image.PixelSize;
+
+        // As many picture pixels a tile pixel as the zoom gives, so the lines are thin, whatever the drawing's picture has.
+        var enlarge = Math.Max(1, (int)(_drawing.Zoom / image.PixelSize));
+        var scale = image.PixelSize * enlarge;
         var bounds = OutBounds();
         var left = (int)Math.Floor(Math.Max(_drawing.ScrollX, bounds.Left));
         var top = (int)Math.Floor(Math.Max(_drawing.ScrollY, bounds.Top));
@@ -345,12 +366,13 @@ internal sealed partial class MonkApp
             (int)Math.Round(frame.TilePixelsHigh * scale));
         var line = Math.Max(1, (int)Math.Round(2 * scale / _drawing.Zoom));
         var edge = frame.EdgeOf(document);
-        object key = (_imageVersion, area, frameAt, line, edge);
+        object key = (_imageVersion, enlarge, area, frameAt, (line, _centerLines, edge));
         if (_framedPicture is not { } framed || !framed.Key.Equals(key))
         {
-            var drawingAt = (image.Cells.Column * document.Tileset.Width * scale, image.Cells.Row * document.Tileset.Height * scale, image.Width, image.Height);
+            var size = image.PixelSize;
+            var drawingAt = (image.Cells.Column * document.Tileset.Width * size, image.Cells.Row * document.Tileset.Height * size, image.Width, image.Height);
             var pixels = FramedPicture.Make(
-                image.Pixels, drawingAt, area, frameAt, line, (edge, UiColors.Values[UiColors.VoidOffset], UiColors.Values[UiColors.AccentOffset]));
+                image.Pixels, drawingAt, enlarge, area, frameAt, line, _centerLines, (edge, UiColors.Values[UiColors.VoidOffset], UiColors.Values[UiColors.AccentOffset]));
             framed = (key, new CanvasPicture(area.Item3, area.Item4, pixels));
             _framedPicture = framed;
         }

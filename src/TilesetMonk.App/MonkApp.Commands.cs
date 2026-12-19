@@ -120,6 +120,7 @@ internal sealed partial class MonkApp
         "  out size <WxH>, out scale <n>  the size of the picture, and its pixels for each tile pixel",
         "  out at <x,y>, out center    move the frame: its corner in tile pixels, or to the middle (or drag it; arrows",
         "                              move it one pixel, Shift+arrows ten)",
+        "  out lines on|off            see-through lines through the middle of the frame, to center it; not exported",
         "  out style square|gap|rounded, out edge <#rrggbb>|auto  how pixels are drawn; the color past the drawing",
         "Other",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
@@ -845,6 +846,7 @@ internal sealed partial class MonkApp
         _generateCount = 16;
         _generateVariety = 2;
         _pixelTool = PixelTool.Pencil;
+        _centerLines = true;
         _drawing = new DrawingView(DefaultZoom());
         _zoomChosen = false;
         DocumentReplaced();

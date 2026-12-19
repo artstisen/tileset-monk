@@ -136,7 +136,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public int OutCenterColumn => PanelLeft + 17;
 
-    public int OutStyleRow => OutPlaceRow + 2;
+    public int OutStyleRow => OutPlaceRow + 3;
 
     /// <summary>The row of the edge color: a label, its swatch and its code (24 wide in all).</summary>
     public int OutEdgeRow => OutStyleRow + 2;
@@ -171,6 +171,9 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         row == OutScaleRow ? MinusPlusAt(column, PreMinusColumn, PrePlusColumn, 3) : null;
 
     public bool IsOutCenter(int column, int row) => row == OutPlaceRow && Within(column, OutCenterColumn, 8);
+
+    /// <summary>The checkbox of the lines through the middle of the frame ("[x] center lines", 16 wide), under the corner.</summary>
+    public bool IsOutLines(int column, int row) => row == OutPlaceRow + 1 && Within(column, PanelLeft, 16);
 
     /// <summary>Where a style's button is (its name with a space on each side).</summary>
     public (int Column, int Width) OutStyleCell(PixelStyle style) => style switch
