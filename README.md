@@ -25,7 +25,7 @@ when unsaved changes would be lost, and Ctrl+Z brings the drawing back. The type
 Tab completes file and folder names on the command line, as a terminal does; with several matches it completes as far as they
 agree and lists them, and Tab again goes through them.
 
-Type commands in the line at the bottom (F1 shows them all; when the help is longer than the window, the wheel, PageUp/PageDown and the ▲ and ▼ buttons at the right scroll it):
+Type commands in the line at the bottom (F1 shows them all; when the help is longer than the window, the wheel, PageUp/PageDown and the ▲ and ▼ buttons at the right scroll it; Close, Esc or a click closes it):
 
 | Command | What it does |
 |---|---|

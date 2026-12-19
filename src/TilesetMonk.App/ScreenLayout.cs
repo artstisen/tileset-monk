@@ -293,6 +293,12 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>First column of the help's scroll buttons: up at the first help row, down at the last.</summary>
     public int HelpButtonColumn => Math.Max(View.X, View.Right - 4);
 
+    /// <summary>
+    /// The column of the help's Close (" Close ", 7 wide), three cells left of the scroll buttons. It is in the view's first row,
+    /// above the help's lines, so it covers no text.
+    /// </summary>
+    public int HelpCloseColumn => Math.Max(View.X, HelpButtonColumn - 10);
+
     /// <summary>-1 for the help's up button, 1 for the down button, or null.</summary>
     public int? HelpButtonAt(int column, int row) =>
         column < HelpButtonColumn || column >= HelpButtonColumn + 3 ? null

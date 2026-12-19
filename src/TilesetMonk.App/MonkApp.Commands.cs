@@ -111,6 +111,7 @@ internal sealed partial class MonkApp
         "  Export PNG, Export SVG and Colors from write the last one done, else one for the file open, else an",
         "  example; a click again writes an earlier one. Help opens this help.",
         "  In this help, the wheel, PageUp/PageDown and the arrow buttons at the right scroll it.",
+        "  Close, Esc or a click closes it.",
     ];
 
     /// <returns>False when the app should end.</returns>

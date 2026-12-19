@@ -275,7 +275,10 @@ internal sealed partial class MonkApp
             canvas.Write(view.X + 1, view.Y + 1 + i, line, new CellStyle(heading ? UiColors.Accent : UiColors.Text, UiColors.Panel));
         }
 
-        // The buttons show only when the help is longer than the view; one that cannot scroll further is dimmed.
+        // Close needs no hit test: a click anywhere on the help but on the scroll buttons closes it.
+        canvas.Write(layout.HelpCloseColumn, view.Y, " Close ", UiColors.ButtonActive);
+
+        // The scroll buttons show only when the help is longer than the view; one that cannot scroll further is dimmed.
         if (last > 0)
         {
             var button = UiColors.Button;

@@ -205,6 +205,13 @@ public sealed class ScreenLayoutTests
     }
 
     [Fact]
+    public void HelpCloseColumn_LeavesRoomToTheScrollButtons()
+    {
+        Assert.Equal(_layout.HelpButtonColumn - 3, _layout.HelpCloseColumn + " Close ".Length);
+        Assert.Null(_layout.HelpButtonAt(_layout.HelpCloseColumn, _layout.View.Y));
+    }
+
+    [Fact]
     public void TabAt_TabRow_GivesPreAndTiles()
     {
         Assert.Equal(_layout.Panel.Y, _layout.TabRow);
