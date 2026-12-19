@@ -20,7 +20,8 @@ src/
   AsciiCanvas.Core/        cells, canvas, drawing, input events, text terminal (from AsciiCanvas, changed here)
   AsciiCanvas.Avalonia/    CanvasView control, CanvasApp host, embedded fonts (from AsciiCanvas, changed here)
   TilesetMonk.Core/        tiles, palette fitting, converter, project files, SVG/PNG export
-  TilesetMonk.App/         the window: Session (state, undo), MonkApp (input, commands, drawing), ScreenLayout (geometry)
+  TilesetMonk.App/         the window: Session (state, undo), MonkApp (input, commands, drawing), both in partial files
+                           by part (Session.Palettes.cs, MonkApp.Panel.cs, ...), and ScreenLayout (geometry)
 tests/
   AsciiCanvas.Core.Tests/  xUnit v3; the canvas core
   TilesetMonk.Core.Tests/  xUnit v3; uses the example tiles in test-data/ and a picture drawn in code (TestData.Picture)

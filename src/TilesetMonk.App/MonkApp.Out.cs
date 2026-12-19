@@ -25,12 +25,12 @@ public sealed partial class MonkApp
         (1500, 500, "Banner"),
     ];
 
+    private static readonly string[] _outTextLabels = ["Title", "Author", "Copyright"];
+
     // Who made the pictures: written into exported files, and kept in the data folder (MakerFile).
     private string? _author;
     private string? _copyright;
     private string? _makerFile;
-
-    private static readonly string[] _outTextLabels = ["Title", "Author", "Copyright"];
 
     // See-through lines through the middle of the frame, to center it on a part of the drawing. Only on screen, never exported.
     private bool _centerLines = true;

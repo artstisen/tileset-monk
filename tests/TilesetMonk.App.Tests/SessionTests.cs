@@ -2447,7 +2447,7 @@ public sealed class SessionTests : IDisposable
         var file = Path.Combine(_folder, "my.tiles");
         ProjectFile.SaveTileset(new Tileset([new Tile("a", TileMask.Parse("#."))]), file);
         var pictures = Directory.CreateDirectory(Path.Combine(_folder, "pictures")).FullName;
-        ImageFile.SavePng(new RgbImage(2, 3, 0x000000), Path.Combine(pictures, "one.png"));
+        ImageFile.SavePng(new RgbImage(2, 3), Path.Combine(pictures, "one.png"));
         ImageFile.SavePng(new RgbImage(2, 3, 0xFFFFFF), Path.Combine(pictures, "two.PNG"));
         var session = new Session();
 
