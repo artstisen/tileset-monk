@@ -24,8 +24,8 @@ public static class PaletteStore
             return null;
         }
 
-        var sets = NumberedFiles.ReadAll(folder, PaletteLibrary.MaxSets, Extension, Read);
-        return sets.Count == 0 ? null : new PaletteLibrary(sets, NumberedFiles.ReadSelected(folder));
+        var (sets, selected) = NumberedFiles.ReadAll(folder, PaletteLibrary.MaxSets, Extension, Read);
+        return sets.Count == 0 ? null : new PaletteLibrary(sets, selected);
     }
 
     /// <summary>
@@ -37,17 +37,7 @@ public static class PaletteStore
     {
         ArgumentNullException.ThrowIfNull(library);
         Directory.CreateDirectory(folder);
-        var now = library.Saved.ToList();
-        var before = saved?.Saved.ToList();
-        for (var i = 0; i < now.Count; i++)
-        {
-            if (before is null || i >= before.Count || !ReferenceEquals(before[i], now[i]))
-            {
-                Write(now[i], NumberedFiles.FileFor(folder, i + 1, Extension));
-            }
-        }
-
-        NumberedFiles.DeleteAfter(folder, now.Count, PaletteLibrary.MaxSets, Extension);
+        NumberedFiles.SaveAll(folder, [.. library.Saved], [.. saved?.Saved ?? []], Extension, Write);
 
         // The selection is written when it moves among the saved palettes, also from the picture palette to the one after it
         // (whose position among the saved ones can equal the earlier one's).

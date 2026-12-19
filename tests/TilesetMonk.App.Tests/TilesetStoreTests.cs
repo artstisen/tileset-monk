@@ -42,6 +42,36 @@ public sealed class TilesetStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_TilesetComesBackInTheMiddle_IsNeverLostWhenAWriteFails()
+    {
+        var c = new Tileset([new Tile("c", TileMask.Parse("##", "##"))]);
+        var three = new TilesetLibrary([_a, _b, c], 1);
+        TilesetStore.Save(_root, three, saved: null);
+        var two = three.RemoveCurrent();
+        TilesetStore.Save(_root, two, three);
+
+        // The last file cannot be written: the one before it still has the only copy of its tileset.
+        Directory.CreateDirectory(Path.Combine(_root, "03.tiles"));
+        Assert.ThrowsAny<Exception>(() => TilesetStore.Save(_root, three, two));
+
+        Assert.Equal("c", ProjectFile.LoadTileset(Path.Combine(_root, "02.tiles"))[0].Name);
+    }
+
+    [Fact]
+    public void Load_GapInTheNumbers_ClosesItAndKeepsTheSelection()
+    {
+        TilesetStore.Save(_root, new TilesetLibrary([_a, _b, _a], 1), saved: null);
+        File.Delete(Path.Combine(_root, "01.tiles"));
+
+        var loaded = TilesetStore.Load(_root)!;
+
+        Assert.Equal((2, 0), (loaded.Count, loaded.Selected));
+        Assert.Equal(_b[0], loaded.Current[0]);
+        Assert.Equal((2, 0), (TilesetStore.Load(_root)!.Count, TilesetStore.Load(_root)!.Selected));
+        Assert.False(File.Exists(Path.Combine(_root, "03.tiles")));
+    }
+
+    [Fact]
     public void Save_FewerTilesets_DeletesFilesOfThoseGone()
     {
         var two = new TilesetLibrary([_a, _b], 1);

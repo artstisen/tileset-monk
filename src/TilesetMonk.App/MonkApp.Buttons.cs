@@ -139,11 +139,11 @@ public sealed partial class MonkApp
         try
         {
             CommandHistory.Write(_actionsFile, _actions);
+            _notSaved.Remove("last actions");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say($"The last actions could not be saved to the data folder ({ex.Message}).", error: true);
-            _actionsFile = null;
+            SayNotSaved("last actions", ex);
         }
     }
 

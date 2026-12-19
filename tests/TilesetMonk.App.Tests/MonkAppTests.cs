@@ -407,6 +407,59 @@ public sealed class MonkAppTests : IDisposable
         Assert.Contains("photo-tiles.png", Screen(canvas), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Step_TwoAppsOnOneDataFolder_NeitherDeletesWhatTheOtherAdded()
+    {
+        var first = Start(out _);
+        var second = Start(out _);
+        foreach (var command in (string[])["tileset add", "tileset add", "palette add", "palette add"])
+        {
+            Type(first, command);
+        }
+
+        Type(second, "tileset add");
+        Type(second, "palette add");
+
+        Assert.Equal((3, 3), (SavedFiles(TilesetStore.FolderName, "*.tiles"), SavedFiles(PaletteStore.FolderName, "*.colors")));
+    }
+
+    [Fact]
+    public void Start_FirstFilesMissing_KeepsTheOthers()
+    {
+        var app = Start(out _);
+        foreach (var command in (string[])["tileset add", "newtile mine", "tileset add", "palette add", "color 0 #123456", "palette add"])
+        {
+            Type(app, command);
+        }
+
+        File.Delete(Path.Combine(_folder, "data", TilesetStore.FolderName, "01.tiles"));
+        File.Delete(Path.Combine(_folder, "data", PaletteStore.FolderName, "01.colors"));
+
+        var restarted = Start(out _);
+
+        Assert.Equal((2, 2), (restarted.Session.Library.Count, restarted.Session.Palettes.Count));
+        Assert.Equal((2, 2), (SavedFiles(TilesetStore.FolderName, "*.tiles"), SavedFiles(PaletteStore.FolderName, "*.colors")));
+        Assert.True(File.Exists(Path.Combine(_folder, "data", TilesetStore.FolderName, "01.tiles")));
+    }
+
+    [Fact]
+    public void Step_AfterAFailedWrite_SavesAgain()
+    {
+        // A folder in the place of the file makes the write fail on every system.
+        var app = Start(out var canvas);
+        var blocked = Path.Combine(_folder, "data", TilesetStore.FolderName, "02.tiles");
+        Directory.CreateDirectory(blocked);
+        Type(app, "tileset add");
+        Assert.Contains("could not be saved", Screen(canvas), StringComparison.Ordinal);
+
+        Directory.Delete(blocked);
+        app.Step(new KeyEvent(Key.F1));
+
+        Assert.Equal(2, SavedFiles(TilesetStore.FolderName, "*.tiles"));
+    }
+
+    private int SavedFiles(string store, string pattern) => Directory.GetFiles(Path.Combine(_folder, "data", store), pattern).Length;
+
     private string SavePicture(string name)
     {
         var path = Path.Combine(_folder, name);

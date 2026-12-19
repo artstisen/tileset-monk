@@ -130,6 +130,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             }
 
             handled = true;
+            _saveAgain = input is KeyEvent or MouseEvent { Action: MouseAction.Press };
             SaveTilesetsIfChanged();
             SavePalettesIfChanged();
             Draw();

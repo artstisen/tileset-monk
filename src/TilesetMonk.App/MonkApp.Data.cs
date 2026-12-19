@@ -3,6 +3,15 @@ namespace TilesetMonk.App;
 // What is kept between runs in the data folder: tilesets, palettes and commands.
 public sealed partial class MonkApp
 {
+    // The libraries that could not be saved (another program can have a file open for a moment), and whether to try again now: at
+    // every key and click, not at every move of the mouse.
+    private TilesetLibrary? _failedLibrary;
+    private PaletteLibrary? _failedPalettes;
+    private bool _saveAgain;
+
+    // What could not be saved, told once until it works again.
+    private readonly HashSet<string> _notSaved = [];
+
     // The tilesets and the last commands come back at the next start: they are read from the data folder here, and saved when
     // they change.
     private void LoadDataFolder()
@@ -69,7 +78,7 @@ public sealed partial class MonkApp
         }
     }
 
-    // Saved after each command, so the commands typed are kept whenever the program stops. If saving fails, it stops trying.
+    // Saved after each command, so the commands typed are kept whenever the program stops.
     private void SaveHistory()
     {
         if (_historyFile is null)
@@ -80,21 +89,22 @@ public sealed partial class MonkApp
         try
         {
             CommandHistory.Write(_historyFile, _commandLine.History);
+            _notSaved.Remove("commands");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say($"The commands could not be saved to the data folder ({ex.Message}).", error: true);
-            _historyFile = null;
+            SayNotSaved("commands", ex);
         }
     }
 
     // Saved when the library object changes (it is immutable, so a new object is a change; only the tilesets that changed are
     // written), but not in the middle of a tile-editor stroke. The writes are safe (SafeFile), so a crash never leaves a half
-    // file. If saving fails, it stops trying.
+    // file.
     private void SaveTilesetsIfChanged()
     {
         var library = _session.Library;
-        if (_tilesetsFolder is null || _stroke != Stroke.None || ReferenceEquals(library, _savedLibrary))
+        if (_tilesetsFolder is null || _stroke != Stroke.None || ReferenceEquals(library, _savedLibrary)
+            || (ReferenceEquals(library, _failedLibrary) && !_saveAgain))
         {
             return;
         }
@@ -103,11 +113,13 @@ public sealed partial class MonkApp
         {
             TilesetStore.Save(_tilesetsFolder, library, _savedLibrary);
             _savedLibrary = library;
+            _failedLibrary = null;
+            _notSaved.Remove("tilesets");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say($"The tilesets could not be saved to the data folder ({ex.Message}).", error: true);
-            _tilesetsFolder = null;
+            _failedLibrary = library;
+            SayNotSaved("tilesets", ex);
         }
     }
 
@@ -115,7 +127,8 @@ public sealed partial class MonkApp
     private void SavePalettesIfChanged()
     {
         var palettes = _session.Palettes;
-        if (_palettesFolder is null || _stroke != Stroke.None || ReferenceEquals(palettes, _savedPalettes))
+        if (_palettesFolder is null || _stroke != Stroke.None || ReferenceEquals(palettes, _savedPalettes)
+            || (ReferenceEquals(palettes, _failedPalettes) && !_saveAgain))
         {
             return;
         }
@@ -124,11 +137,21 @@ public sealed partial class MonkApp
         {
             PaletteStore.Save(_palettesFolder, palettes, _savedPalettes);
             _savedPalettes = palettes;
+            _failedPalettes = null;
+            _notSaved.Remove("palettes");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say($"The palettes could not be saved to the data folder ({ex.Message}).", error: true);
-            _palettesFolder = null;
+            _failedPalettes = palettes;
+            SayNotSaved("palettes", ex);
+        }
+    }
+
+    private void SayNotSaved(string what, Exception error)
+    {
+        if (_notSaved.Add(what))
+        {
+            Say($"The {what} could not be saved to the data folder ({error.Message}); trying again as you go on.", error: true);
         }
     }
 }

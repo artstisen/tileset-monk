@@ -21,8 +21,8 @@ public static class TilesetStore
             return null;
         }
 
-        var sets = NumberedFiles.ReadAll(folder, TilesetLibrary.MaxSets, Extension, ProjectFile.LoadTileset);
-        return sets.Count == 0 ? null : new TilesetLibrary(sets, NumberedFiles.ReadSelected(folder));
+        var (sets, selected) = NumberedFiles.ReadAll(folder, TilesetLibrary.MaxSets, Extension, ProjectFile.LoadTileset);
+        return sets.Count == 0 ? null : new TilesetLibrary(sets, selected);
     }
 
     /// <summary>
@@ -33,15 +33,7 @@ public static class TilesetStore
     {
         ArgumentNullException.ThrowIfNull(library);
         Directory.CreateDirectory(folder);
-        for (var i = 0; i < library.Count; i++)
-        {
-            if (saved is null || i >= saved.Count || !ReferenceEquals(saved.Sets[i], library.Sets[i]))
-            {
-                ProjectFile.SaveTileset(library.Sets[i], NumberedFiles.FileFor(folder, i + 1, Extension));
-            }
-        }
-
-        NumberedFiles.DeleteAfter(folder, library.Count, TilesetLibrary.MaxSets, Extension);
+        NumberedFiles.SaveAll(folder, library.Sets, saved?.Sets ?? [], Extension, ProjectFile.SaveTileset);
         if (saved is null || saved.Selected != library.Selected)
         {
             NumberedFiles.WriteSelected(folder, library.Selected);
