@@ -2,10 +2,17 @@
 
 ![Tileset Monk: a bearded monk drawn in tiles, framed by bands of tile patterns](docs/social.png)
 
-A proof of concept for turning pictures into tile art. Define a small tileset of one-bit tiles (3 x 5 pixels), let the converter
-pick a palette and the best tile and two colors for every cell, touch up the result by hand, and export it as SVG or PNG.
-Runs on Windows and Linux (.NET 10). The window is drawn with AsciiCanvas, which is part of this repository, changed for
-Tileset Monk ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md); licenses in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
+Tileset Monk makes tile art, from a picture or from scratch:
+
+- **Convert a picture**: define a small tileset of one-bit tiles (3 x 5 pixels), and let the converter pick a palette, and the best
+  tile and two colors for every cell
+- **Draw directly** with tiles, and with single pixels on top of them, on an empty canvas or to touch up a converted picture
+- **Export** as scalable vector graphics (SVG), which stay sharp at any size, or as PNG
+
+It runs on Windows and Linux. .NET 10 is built into the program, so nothing else has to be installed. The window is drawn
+with AsciiCanvas, which is part of this repository, changed for Tileset Monk.
+
+To run it from the source code instead, you need the .NET 10 SDK:
 
 ```powershell
 dotnet run --project src/TilesetMonk.App -- path/to/picture.jpg
@@ -15,17 +22,17 @@ dotnet run --project src/TilesetMonk.App -- path/to/picture.jpg
 
 | | |
 |---|---|
-| ![Berlin at night, with the television tower in the middle and a smoking chimney at the left](docs/screenshots/river.png)<br>**Tiles tab**: a photo of Berlin at night, converted into tiles | ![A street in Berlin at night, with the moon between the houses](docs/screenshots/tiles.png)<br>**Tiles tab, closer**: a street in Berlin. Paint with tiles and colors, and adjust the palette |
-| ![Machu Picchu with the sky changed to orange](docs/screenshots/pre.png)<br>**Pre tab**: Machu Picchu with more contrast and the blue sky changed to orange, before it is converted | ![A monk drawn in pixels over colored tiles](docs/screenshots/pixel.png)<br>**Pixel tab**: draw pixels over the tiles |
-| ![A frame with center lines around the monk](docs/screenshots/out.png)<br>**Out tab**: crop what is exported, and give the picture a title | ![A corner of colored tiles with dark outlines, enlarged](docs/screenshots/detail.png)<br>**Up close**: every tile has two colors, here with an outline |
-| ![The mountain at Machu Picchu in tiles that look like stones](docs/screenshots/outline.png)<br>**Outline**: the mountain at Machu Picchu, with a thin line around every shape | ![Berlin at night in tiles with orange-brown outlines](docs/screenshots/outline-color.png)<br>**Colored outline**: the line can have any color |
-| ![Two tilesets side by side: shapes, and letters with digits](docs/screenshots/manager.png)<br>**Tileset manager**: arrange tiles, and take tiles from other sets | ![A tile of 3 x 5 pixels, enlarged, with a preview](docs/screenshots/tile-editor.png)<br>**Tile editor**: draw a tile, with a preview beside it |
+| ![The mountain at Machu Picchu in tiles that look like stones](docs/screenshots/outline.png)<br>**Outline**: the mountain at Machu Picchu, with a thin line around every shape | ![Two tilesets side by side: shapes, and letters with digits](docs/screenshots/manager.png)<br>**Tileset manager**: arrange tiles, and take tiles from other sets |
+| ![A tile of 3 x 5 pixels, enlarged, with a preview](docs/screenshots/tile-editor.png)<br>**Tile editor**: draw a tile, with a preview beside it | ![Berlin at night, with the television tower in the middle and a smoking chimney at the left](docs/screenshots/river.png)<br>**Tiles tab**: a photo of Berlin at night, converted into tiles |
+| ![A street in Berlin at night, with the moon between the houses](docs/screenshots/tiles.png)<br>**Tiles tab, closer**: a street in Berlin. Paint with tiles and colors, and adjust the palette | ![Machu Picchu with the sky changed to orange](docs/screenshots/pre.png)<br>**Preprocessing**: enhance contrast, sharpen the picture, change colors and more before converting to tiles |
+| ![A monk drawn in pixels over colored tiles](docs/screenshots/pixel.png)<br>**Pixel tab**: draw pixels over the tiles | ![A frame with center lines around the monk](docs/screenshots/out.png)<br>**Out tab**: crop what is exported, and give the picture a title |
+| ![A corner of colored tiles with dark outlines, enlarged](docs/screenshots/detail.png)<br>**Up close**: a manual drawing made in Tileset Monk. Every tile has two colors, here with an outline | ![Berlin at night in tiles with orange-brown outlines](docs/screenshots/outline-color.png)<br>**Colored outline**: the line can have any color |
 | ![The color editor over a street in Berlin](docs/screenshots/color-editor.png)<br>**Color editor**: choose a color, and see it in the drawing at once | ![Berlin at night in black and white](docs/screenshots/black-and-white.png)<br>**Black and white**: the same view of Berlin in two colors |
 | ![The help with a list of commands](docs/screenshots/help.png)<br>**Help**: F1 shows all commands and keys | The photo of Machu Picchu in Peru was taken on a trip in 2026, the others in Berlin, all by the author of Tileset Monk. |
 
 ## Install
 
-Download Tileset Monk from the [releases page](https://github.com/artstisen/tileset-monk/releases). .NET is in the program, so nothing else has to be installed.
+Download Tileset Monk from the [releases page](https://github.com/artstisen/tileset-monk/releases).
 `<version>` is the version, such as 0.1.0.
 
 **Windows.** Run the installer, `TilesetMonk-<version>-win-x64-setup.exe` (`win-arm64` for a computer with an ARM processor). It

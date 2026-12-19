@@ -7,7 +7,7 @@
 
 ## Project context
 
-- **What it is:** a proof of concept that turns pictures into tile art. You define a small tileset (12-24 one-bit tiles of 3 x 5 pixels), convert a picture into a grid of tiles with two palette colors each, adjust tiles and colors by hand, and export SVG or PNG.
+- **What it is:** a program that turns pictures into tile art. You define a small tileset (12-24 one-bit tiles of 3 x 5 pixels), convert a picture into a grid of tiles with two palette colors each, adjust tiles and colors by hand, and export SVG or PNG.
 - **Type:** class library (`TilesetMonk.Core`), desktop app (`TilesetMonk.App`), the AsciiCanvas libraries it is drawn with (`AsciiCanvas.Core`, `AsciiCanvas.Avalonia`) and tests.
 - **Target:** net10.0 / C# 14, Windows and Linux.
 - **Architecture:** `Core` has no UI dependency. The app draws on an AsciiCanvas `CellCanvas`: the drawing is a picture under the view's cells (`DocumentImage` in a `CellCanvas.PictureLayer`), the panel's tiles are custom glyphs U+E000 + i (`CellCanvas.SetGlyph`), and the colors of the palette shown go into the canvas palette (`CellCanvas.Palette`, 256 entries). AsciiCanvas is part of this repository, changed for Tileset Monk; changes made here do not go back to the AsciiCanvas repository (see [docs/ASCIICANVAS.md](docs/ASCIICANVAS.md) and [AsciiCanvas](#asciicanvas) below).
