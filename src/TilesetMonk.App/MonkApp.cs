@@ -114,6 +114,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
     /// <returns>False when the app should end.</returns>
     public bool Step(InputEvent input)
     {
+        var handled = false;
         try
         {
             // Handle everything waiting (a fast mouse drag sends many moves) before drawing once.
@@ -128,6 +129,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
                 return false;
             }
 
+            handled = true;
             SaveTilesetsIfChanged();
             SavePalettesIfChanged();
             Draw();
@@ -136,7 +138,9 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         {
             // The outermost boundary: an error no command expected would otherwise close the window and lose the drawing.
             // The editors and questions are closed and the zoom is reset, so the screen can be drawn again.
-            Recover(ex);
+            // When drawing failed, the command line is kept: a command is typed letter by letter, and each draws the screen.
+            var (said, typed) = (_message, _commandLine.Text);
+            Recover(ex, keepLine: handled);
             try
             {
                 Draw();
@@ -148,6 +152,8 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
                 canvas.Clear(UiColors.Normal);
                 canvas.Write(0, 0, $"The screen cannot be drawn ({again.GetType().Name}: {again.Message}).", UiColors.Normal);
                 canvas.Write(0, 1, "Type save <file.tmonk> and Enter to save the drawing, or Ctrl+Z to undo the last change.", UiColors.Normal);
+                canvas.Write(0, 2, $"> {typed}", UiColors.Normal);
+                canvas.Write(0, 3, said, UiColors.Normal);
                 canvas.Present();
             }
         }
@@ -355,6 +361,9 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
                 CompletePath();
                 break;
             case Key.F1:
+                // The help covers the drawing: a stroke would go on unseen.
+                EndStroke();
+                EndManagerDrag();
                 _showHelp = !_showHelp;
                 _helpTop = 0;
                 break;
@@ -619,19 +628,24 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         }
     }
 
-    private void Recover(Exception error)
+    private void Recover(Exception error, bool keepLine)
     {
         _managerOpen = false;
         EndManagerDrag();
         _colorEditor = null;
         _editingTile = null;
+        keepLine &= !_hexInput;
         _hexInput = false;
         _confirm = null;
         EndStroke();
         _showHelp = false;
         DropStamp();
         _tab = PanelTab.Tiles;
-        _commandLine.Clear();
+        if (!keepLine)
+        {
+            _commandLine.Clear();
+        }
+
         _drawing = new DrawingView(1);
         _zoomChosen = false;
         _image = null;

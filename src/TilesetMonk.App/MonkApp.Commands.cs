@@ -593,7 +593,6 @@ public sealed partial class MonkApp
         _managerOpen = false;
         EndManagerDrag();
         _editingTile = null;
-        _hexInput = false;
         _showHelp = false;
         _tileTop = 0;
         _shownBrushTile = -1;

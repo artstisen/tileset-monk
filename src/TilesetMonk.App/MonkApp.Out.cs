@@ -156,9 +156,9 @@ public sealed partial class MonkApp
             return;
         }
 
-        // A value may be typed with spaces in it (1280 x 640).
+        // A size and a corner may be typed with spaces in them (1280 x 640).
         var what = args[0].ToLowerInvariant();
-        var value = string.Concat(args.Skip(1));
+        var value = what is "size" or "at" ? string.Concat(args.Skip(1)) : args.Count == 2 ? args[1] : string.Empty;
         var frame = _session.Frame;
         switch (what)
         {

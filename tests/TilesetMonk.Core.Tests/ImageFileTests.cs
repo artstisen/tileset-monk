@@ -118,7 +118,9 @@ public sealed class ImageFileTests
         using var stream = new MemoryStream([.. bytes[..2], .. exif, .. bytes[2..]]);
 
         var image = ImageFile.Load(stream);
+        stream.Position = 0;
 
+        Assert.Equal((width, height), ImageFile.SizeOf(stream));
         Assert.Equal((width, height), (image.Width, image.Height));
         Assert.True((image[x, y] & 0xFF) > 200);
         Assert.True((image[width - 1 - x, height - 1 - y] & 0xFF) < 50);

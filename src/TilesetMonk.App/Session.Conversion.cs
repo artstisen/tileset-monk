@@ -5,7 +5,7 @@ namespace TilesetMonk.App;
 // From picture to tiles: the conversion, the samples it starts from, and the size of the grid.
 public sealed partial class Session
 {
-    // The size of the source picture, from the last conversion; unknown for a project until it is converted again.
+    // The size of the source picture; null when there is none, or it could not be read when the project was opened.
     private (int Width, int Height)? _sourceSize;
 
     // The source picture as last read, so the preview of the preprocessing does not read the file again for every change.
@@ -214,6 +214,19 @@ public sealed partial class Session
     /// <summary>The picture's own color of a sample (before preprocessing), or null outside the samples or without a picture.</summary>
     public uint? SourceColorAt(int x, int y) =>
         SourceSamples() is { } source && x >= 0 && y >= 0 && x < source.Width && y < source.Height ? source[x, y] : null;
+
+    // The size of the picture of a project, so the rows of another grid are known before it is converted; null when it is gone.
+    private static (int Width, int Height)? SizeOfPicture(string? path)
+    {
+        try
+        {
+            return path is null ? null : ImageFile.SizeOf(path);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     private RgbImage LoadPicture(string path)
     {

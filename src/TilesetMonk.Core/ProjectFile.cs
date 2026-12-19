@@ -254,17 +254,27 @@ public static class ProjectFile
         return FromDto(dto.Tileset);
     }
 
-    // Null for an empty layer that shows, as every drawing has at first.
-    private static PixelsDto? ToDto(TileDocument document) =>
-        document.Pixels.IsEmpty && document.PixelsVisible
-            ? null
-            : new PixelsDto(
-                document.PixelsVisible,
-                [.. document.Pixels.Runs()
-                    .GroupBy(run => run.Y)
-                    .Select(row => string.Create(
-                        CultureInfo.InvariantCulture,
-                        $"{row.Key}: {string.Join(' ', row.Select(run => string.Create(CultureInfo.InvariantCulture, $"{run.X}x{run.Length}{ColorMath.ToHex(run.Color)}")))}"))]);
+    // Null for an empty layer that shows, as every drawing has at first. What could not be opened again is not saved.
+    private static PixelsDto? ToDto(TileDocument document)
+    {
+        if (document.Pixels.IsEmpty && document.PixelsVisible)
+        {
+            return null;
+        }
+
+        if (document.Pixels.Runs().Sum(run => (long)run.Length) > MaxLayerPixels)
+        {
+            throw new InvalidOperationException($"The drawing has more than {MaxLayerPixels / 1_000_000} million pixels over the tiles, too many to save.");
+        }
+
+        return new PixelsDto(
+            document.PixelsVisible,
+            [.. document.Pixels.Runs()
+                .GroupBy(run => run.Y)
+                .Select(row => string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{row.Key}: {string.Join(' ', row.Select(run => string.Create(CultureInfo.InvariantCulture, $"{run.X}x{run.Length}{ColorMath.ToHex(run.Color)}")))}"))]);
+    }
 
     // Rows and runs come in order and never overlap, as they are written, so a small file cannot ask for endless work.
     private static IEnumerable<PixelRun> ParsePixels(List<string> rows, PixelLayer layer)

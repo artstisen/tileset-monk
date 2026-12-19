@@ -64,6 +64,13 @@ public sealed partial class MonkApp
         return zoom;
     }
 
+    // A very large drawing cannot be zoomed out so far that the cells in view are too many for one picture.
+    private double SmallestZoom()
+    {
+        var document = _session.Document;
+        return DrawingView.SmallestZoom(Layout.View, CellSizeNow(), document.Tileset, document.Columns, document.Rows);
+    }
+
     private void ClampDrawing()
     {
         if (!_zoomChosen)
@@ -71,10 +78,7 @@ public sealed partial class MonkApp
             _drawing = _drawing with { Zoom = DefaultZoom() };
         }
 
-        // A very large drawing cannot be zoomed out so far that the cells in view are too many for one picture.
-        var document = _session.Document;
-        var smallest = DrawingView.SmallestZoom(Layout.View, CellSizeNow(), document.Tileset, document.Columns, document.Rows);
-        _drawing = (_drawing with { Zoom = Math.Max(_drawing.Zoom, smallest) })
+        _drawing = (_drawing with { Zoom = Math.Max(_drawing.Zoom, SmallestZoom()) })
             .Clamped(Layout.View, CellSizeNow(), _tab == PanelTab.Out ? OutScrollArea() : DrawingArea());
     }
 
@@ -201,18 +205,22 @@ public sealed partial class MonkApp
         var view = layout.View;
         var cell = CellSizeNow();
         var point = around ?? ((view.X + (view.Width / 2.0)) * cell.Width, (view.Y + (view.Height / 2.0)) * cell.Height);
+
+        // Limited here, so the point stays in place at the smallest zoom too.
+        DrawingView ZoomedTo(double zoom) => _drawing.ZoomedAround(Math.Max(zoom, SmallestZoom()), point.Item1, point.Item2, view, cell);
+
         switch (how.ToLowerInvariant())
         {
             case "in" or "+":
-                _drawing = _drawing.ZoomedAround(_drawing.Zoom * DrawingView.Step, point.Item1, point.Item2, view, cell);
+                _drawing = ZoomedTo(_drawing.Zoom * DrawingView.Step);
                 _zoomChosen = true;
                 break;
             case "out" or "-":
-                _drawing = _drawing.ZoomedAround(_drawing.Zoom / DrawingView.Step, point.Item1, point.Item2, view, cell);
+                _drawing = ZoomedTo(_drawing.Zoom / DrawingView.Step);
                 _zoomChosen = true;
                 break;
             case "reset":
-                _drawing = _drawing.ZoomedAround(DefaultZoom(), point.Item1, point.Item2, view, cell);
+                _drawing = ZoomedTo(DefaultZoom());
                 _zoomChosen = false;
                 break;
             case "fit":
@@ -228,7 +236,7 @@ public sealed partial class MonkApp
                         $"Usage: zoom in|out|reset|fit|<n>, with n screen pixels a tile pixel, {DrawingView.MinZoom} to {DrawingView.MaxZoom}."));
                 }
 
-                _drawing = _drawing.ZoomedAround(zoom, point.Item1, point.Item2, view, cell);
+                _drawing = ZoomedTo(zoom);
                 _zoomChosen = true;
                 break;
         }

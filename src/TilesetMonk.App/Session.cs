@@ -454,9 +454,9 @@ public sealed partial class Session
         _frame = project.Frame;
         Title = project.Title;
         TakePicturePalette(ShadesOf(project));
-        _sourceSize = null;
         ProjectPath = full;
         SourceImage = project.SourceImage;
+        _sourceSize = SizeOfPicture(SourceImage);
         if (project.Conversion is { } conversion)
         {
             Columns = conversion.Columns;

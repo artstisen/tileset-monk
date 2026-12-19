@@ -27,7 +27,7 @@ public sealed class ParsedCommand
     /// <summary>The arguments after the command name, each without quotes.</summary>
     public IReadOnlyList<string> Arguments => [.. _words.Skip(1).Select(w => w.Text)];
 
-    /// <summary>Splits a line into words at white space; double quotes keep white space inside a word.</summary>
+    /// <summary>Splits a line into words at white space; double quotes keep white space inside a word. One that is not closed reaches to the end.</summary>
     public static ParsedCommand Parse(string line)
     {
         ArgumentNullException.ThrowIfNull(line);
@@ -45,7 +45,7 @@ public sealed class ParsedCommand
                 hadQuote = true;
                 start = start < 0 ? i : start;
             }
-            else if (char.IsWhiteSpace(c) && !quoted)
+            else if (i == line.Length || (char.IsWhiteSpace(c) && !quoted))
             {
                 if (start >= 0)
                 {

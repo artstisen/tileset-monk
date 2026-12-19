@@ -31,13 +31,14 @@ public sealed record ExportFrame(int Width, int Height, int Scale, int X, int Y)
         && Enum.IsDefined(Style);
 
     /// <summary>The frame with another size and scale, around the same middle.</summary>
+    /// <remarks>Halves are rounded to even: rounded to one side, the frame would walk when the scale goes up and down again.</remarks>
     public ExportFrame Resized(int width, int height, int scale) => this with
     {
         Width = width,
         Height = height,
         Scale = scale,
-        X = (int)Math.Round(X + (TilePixelsWide / 2) - ((double)width / scale / 2), MidpointRounding.AwayFromZero),
-        Y = (int)Math.Round(Y + (TilePixelsHigh / 2) - ((double)height / scale / 2), MidpointRounding.AwayFromZero),
+        X = (int)Math.Round(X + (TilePixelsWide / 2) - ((double)width / scale / 2)),
+        Y = (int)Math.Round(Y + (TilePixelsHigh / 2) - ((double)height / scale / 2)),
     };
 
     /// <summary>The frame in the middle of <paramref name="document"/>.</summary>

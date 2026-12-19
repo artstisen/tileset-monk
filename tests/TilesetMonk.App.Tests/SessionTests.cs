@@ -2392,6 +2392,25 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public void RowsForColumns_ProjectJustOpened_FollowsThePicture()
+    {
+        var picture = Path.Combine(_folder, "odd.png");
+        ImageFile.SavePng(new RgbImage(100, 37, 0x203080), picture);
+        var path = Path.Combine(_folder, "odd.tmonk");
+        var session = new Session(new Random(1)) { Columns = 4 };
+        session.OpenPicture(picture);
+        session.SaveProject(path);
+        var opened = new Session();
+
+        opened.OpenProject(path);
+
+        Assert.Equal(session.RowsForColumns(400), opened.RowsForColumns(400));
+        File.Delete(picture);
+        opened.OpenProject(path);
+        Assert.InRange(opened.RowsForColumns(4), 1, 4);
+    }
+
+    [Fact]
     public void Undo_TileCountOrOffsetChangedLater_KeepsThem()
     {
         var session = new Session(new Random(1));

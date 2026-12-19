@@ -81,6 +81,14 @@ public sealed class ParsedCommandTests
         Assert.Equal(Path.GetFullPath(Path.Combine(home, "pictures/city.png")), path);
     }
 
+    [Fact]
+    public void Parse_QuoteNotClosed_KeepsTheWord()
+    {
+        var parsed = ParsedCommand.Parse("open \"my picture.png");
+
+        Assert.Equal("my picture.png", parsed.Text(0));
+    }
+
     [Theory]
     [InlineData("1280x640", 1280, 640)]
     [InlineData("1X32768", 1, 32768)]

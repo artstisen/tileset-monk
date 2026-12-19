@@ -28,14 +28,80 @@ public sealed class MonkAppTests : IDisposable
     [Fact]
     public void Step_HugeDrawingZoomedOutOnALargeScreen_IsShown()
     {
-        var app = Start(out var canvas, 480, 110, new CellSize(8, 19));
+        // Higher than one picture can be, but narrow, so the test is quick.
+        var app = Start(out var canvas, 60, 240, new CellSize(8, 19));
 
-        Type(app, "grid 4096 2000");
+        Type(app, "grid 10 4096");
         Type(app, "zoom 0.25");
 
-        Assert.Equal(4096, app.Session.Document.Columns);
+        Assert.Equal(4096, app.Session.Document.Rows);
         Assert.NotNull(canvas.PictureLayer);
         Assert.DoesNotContain("did not work", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_ZoomOutAtTheLimit_LeavesTheDrawingWhereItIs()
+    {
+        var app = Start(out var canvas, 60, 240, new CellSize(8, 19));
+        Type(app, "grid 10 4096");
+        Type(app, "zoom 0.25");
+        app.Step(new KeyEvent(Key.Down, KeyModifiers.Control | KeyModifiers.Shift));
+        var before = (canvas.PictureLayer!.Scale, canvas.PictureLayer.OffsetY);
+        Assert.True(before.OffsetY > 0);
+
+        app.Step(new MouseEvent(10, 200, MouseButton.None, MouseAction.Wheel, -1, KeyModifiers.Control, 80, 3800));
+
+        Assert.Equal(before.Scale, canvas.PictureLayer!.Scale, 9);
+        Assert.Equal(before.OffsetY, canvas.PictureLayer.OffsetY, 6);
+    }
+
+    [Fact]
+    public void Step_ScreenThatCannotBeDrawn_StillSaves()
+    {
+        var app = Start(out var canvas);
+        var path = Path.Combine(_folder, "rescued.tmonk");
+
+        // A brush tile that is not there: the panel cannot show it, whatever is closed.
+        app.Session.Brush = app.Session.Brush with { Tile = 9999 };
+
+        // As typed: each letter is a step, and each step fails to draw.
+        foreach (var letter in $"save {path}")
+        {
+            app.Step(new TextEvent(letter.ToString()));
+        }
+
+        Assert.Contains("cannot be drawn", Screen(canvas), StringComparison.Ordinal);
+        Assert.Contains("rescued.tmonk", Screen(canvas), StringComparison.Ordinal);
+        app.Step(new KeyEvent(Key.Enter));
+
+        Assert.True(File.Exists(path));
+        Assert.Contains("Saved", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_HelpInTheMiddleOfAStroke_EndsTheStroke()
+    {
+        var app = Start(out _);
+        Mouse(app, MouseAction.Press, 4, 5);
+        app.Step(new KeyEvent(Key.F1));
+        var before = app.Session.Document.Cells.ToArray();
+
+        Mouse(app, MouseAction.Move, 20, 5);
+
+        Assert.Equal(before, app.Session.Document.Cells.ToArray());
+    }
+
+    [Fact]
+    public void Step_ClearWhileAColorCodeIsTyped_ClearsTheCommandLine()
+    {
+        var app = Start(out var canvas);
+        Type(app, "color 1");
+        Click(app, canvas, " Hex ");
+        app.Step(new TextEvent("ff00"));
+
+        Click(app, canvas, " Clear ");
+
+        Assert.DoesNotContain("ff00", Screen(canvas), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -183,6 +249,7 @@ public sealed class MonkAppTests : IDisposable
     [InlineData("out size", "out size <WxH>")]
     [InlineData("out center now", "out center")]
     [InlineData("out edge", "out edge <#rrggbb>|auto")]
+    [InlineData("out scale 1 2", "out scale <n>")]
     [InlineData("out at 12", "such as 12,30")]
     public void Step_OutSettingWithoutItsValue_SaysHowToWriteIt(string command, string expected)
     {
@@ -209,6 +276,7 @@ public sealed class MonkAppTests : IDisposable
     [Theory]
     [InlineData("The \"Big\" One", "The \"Big\" One")]
     [InlineData("\"Whole\"", "Whole")]
+    [InlineData("27\" screen", "27\" screen")]
     [InlineData("  two  spaces", "two  spaces")]
     public void Step_TitleWithQuotes_KeepsThem(string typed, string title)
     {

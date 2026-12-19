@@ -48,6 +48,29 @@ public static class ImageFile
         return image;
     }
 
+    /// <summary>The width and height <see cref="Load(string, uint)"/> would give, read from the start of the file without decoding it.</summary>
+    /// <param name="path">The file to read.</param>
+    /// <returns>The size in pixels.</returns>
+    /// <exception cref="InvalidDataException">The file is not a picture Skia can decode.</exception>
+    public static (int Width, int Height) SizeOf(string path)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        using var stream = File.OpenRead(path);
+        return SizeOf(stream);
+    }
+
+    /// <summary>The width and height <see cref="Load(Stream, uint)"/> would give.</summary>
+    /// <param name="stream">The encoded picture.</param>
+    /// <returns>The size in pixels.</returns>
+    /// <exception cref="InvalidDataException">The data is not a picture Skia can decode.</exception>
+    public static (int Width, int Height) SizeOf(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        using var data = SKData.Create(stream);
+        using var codec = OpenCodec(data);
+        return IsTurned(codec.EncodedOrigin) ? (codec.Info.Height, codec.Info.Width) : (codec.Info.Width, codec.Info.Height);
+    }
+
     /// <summary>Writes a picture as PNG.</summary>
     /// <param name="image">The picture.</param>
     /// <param name="path">The file to write; it is replaced if it exists.</param>
@@ -72,18 +95,13 @@ public static class ImageFile
 
     /// <summary>
     /// Decodes to unpremultiplied RGBA, so pixel bytes are R, G, B, A on every platform, and turns a photo upright that was saved
-    /// as the camera was held (the orientation in its EXIF data).
+    /// as the camera was held (the orientation in the EXIF data of a JPEG or WebP; Skia does not tell it for a PNG).
     /// </summary>
     internal static SKBitmap DecodeRgba(Stream stream, long maxPixels = MaxPixels)
     {
         ArgumentNullException.ThrowIfNull(stream);
         using var data = SKData.Create(stream);
-        using var codec = data is null ? null : SKCodec.Create(data);
-        if (codec is null)
-        {
-            throw new InvalidDataException("The data is not a picture in a known format.");
-        }
-
+        using var codec = OpenCodec(data);
         if ((long)codec.Info.Width * codec.Info.Height > maxPixels)
         {
             throw new InvalidDataException(
@@ -102,14 +120,20 @@ public static class ImageFile
         return codec.EncodedOrigin == SKEncodedOrigin.TopLeft ? bitmap : Upright(bitmap, codec.EncodedOrigin);
     }
 
+    private static SKCodec OpenCodec(SKData? data) =>
+        (data is null ? null : SKCodec.Create(data)) ?? throw new InvalidDataException("The data is not a picture in a known format.");
+
+    // True when width and height change places.
+    private static bool IsTurned(SKEncodedOrigin origin) =>
+        origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+
     // The origin says where the first row and column of the file belong, such as RightTop: the first row is the right side.
     private static SKBitmap Upright(SKBitmap saved, SKEncodedOrigin origin)
     {
         using (saved)
         {
             var (width, height) = (saved.Width, saved.Height);
-            var turned = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
-            var upright = new SKBitmap(turned ? saved.Info.WithSize(height, width) : saved.Info);
+            var upright = new SKBitmap(IsTurned(origin) ? saved.Info.WithSize(height, width) : saved.Info);
             var source = MemoryMarshal.Cast<byte, uint>(saved.GetPixelSpan());
             var target = MemoryMarshal.Cast<byte, uint>(upright.GetPixelSpan());
             for (var y = 0; y < upright.Height; y++)
