@@ -349,6 +349,11 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     public bool IsFillBlanks(int column, int row) => row == FillBlanksRow && Within(column, PanelLeft, 13);
 
+    /// <summary>The column of the checkbox right of Fill blanks ("[x] auto", 8 wide).</summary>
+    public int AutoFillColumn => PanelLeft + 14;
+
+    public bool IsAutoFill(int column, int row) => row == FillBlanksRow && Within(column, AutoFillColumn, 8);
+
     /// <summary>The Grid heading, with the size now and any size it will get from Resample.</summary>
     public int GridHeadingRow => FillBlanksRow + 2;
 

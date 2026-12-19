@@ -171,6 +171,12 @@ public sealed class Session
     /// </summary>
     public bool RandomTiles { get; set; }
 
+    /// <summary>
+    /// True (at start) to fill the empty cells (<see cref="FillBlanks"/>) each time a picture is converted, as part of the same undo
+    /// step. Not saved. Changing it does not change the drawing.
+    /// </summary>
+    public bool AutoFillBlanks { get; set; } = true;
+
     /// <summary>Raised when the tileset or palette object changes, so the screen can update glyphs and colors.</summary>
     public event Action? AppearanceChanged;
 
@@ -369,11 +375,14 @@ public sealed class Session
     private void OwnAllColors() =>
         _colorOrigins = [.. Enumerable.Range(0, Document.Palette.Count).Select(i => (ColorOrigin?)new ColorOrigin(Palettes.CurrentId, i))];
 
-    // A document just converted or opened: its palette becomes the picture palette, selected, and owns every color.
-    private void TakePicturePalette()
+    // A document just converted or opened: its palette becomes the picture palette, selected, and owns every color. Any shades a
+    // project was saved with (FillBlanks, SavedShades) are left out of the picture palette and belong to the colors they are made from.
+    private void TakePicturePalette(List<int> shades)
     {
-        Palettes = Palettes.WithPicture(Document.Palette);
-        OwnAllColors();
+        var count = Document.Palette.Count - shades.Count;
+        Palettes = Palettes.WithPicture(shades.Count == 0 ? Document.Palette : new Palette(Document.Palette.Colors.Take(count)));
+        var id = Palettes.CurrentId;
+        _colorOrigins = [.. Enumerable.Range(0, count).Select(i => (ColorOrigin?)new ColorOrigin(id, i)), .. shades.Select(source => (ColorOrigin?)new ColorOrigin(id, source, IsShade: true))];
         ClampBrush();
     }
 
@@ -582,10 +591,22 @@ public sealed class Session
         Replace(Convert(image, fitPalette: true));
         KeepPalette = false;
         SampledPalette = false;
-        ClaimAll(Library.CurrentId);
-        TakePicturePalette();
         SourceImage = full;
         ProjectPath = null;
+        FinishConversion();
+    }
+
+    // The document is a picture just converted: the tiles belong to the tileset shown, the colors are the picture palette, and the
+    // empty cells get their texture.
+    private void FinishConversion()
+    {
+        ClaimAll(Library.CurrentId);
+        TakePicturePalette([]);
+        if (AutoFillBlanks && Shapes().Count > 0)
+        {
+            Fill(EmptyCells(), ShapesToFillWith());
+        }
+
         _freshConversion = true;
     }
 
@@ -598,9 +619,7 @@ public sealed class Session
         }
 
         Replace(Convert(LoadPicture(SourceImage)));
-        ClaimAll(Library.CurrentId);
-        TakePicturePalette();
-        _freshConversion = true;
+        FinishConversion();
     }
 
     public void OpenProject(string path)
@@ -614,7 +633,7 @@ public sealed class Session
 
         Replace(project.Document);
         _origins = [];
-        TakePicturePalette();
+        TakePicturePalette(SavedShades(Document));
         _sourceSize = null;
         ProjectPath = full;
         SourceImage = project.SourceImage;
@@ -703,9 +722,7 @@ public sealed class Session
             Checkpoint();
             Library = library;
             Document = converted;
-            ClaimAll(Library.CurrentId);
-            TakePicturePalette();
-            _freshConversion = true;
+            FinishConversion();
         }
         else
         {
@@ -1084,6 +1101,20 @@ public sealed class Session
     /// <exception cref="InvalidOperationException">The tileset shown has no tile with a shape that the drawing can take.</exception>
     public int FillBlanks()
     {
+        var blanks = EmptyCells();
+        if (blanks.Count == 0)
+        {
+            return 0;
+        }
+
+        var shapes = ShapesToFillWith();
+        Checkpoint();
+        Fill(blanks, shapes);
+        return blanks.Count;
+    }
+
+    private List<(int Column, int Row)> EmptyCells()
+    {
         var document = Document;
         var blanks = new List<(int Column, int Row)>();
         for (var row = 0; row < document.Rows; row++)
@@ -1097,13 +1128,12 @@ public sealed class Session
             }
         }
 
-        if (blanks.Count == 0)
-        {
-            return 0;
-        }
+        return blanks;
+    }
 
-        var shapes = ShapesToFillWith();
-        Checkpoint();
+    private void Fill(List<(int Column, int Row)> blanks, List<Tile> shapes)
+    {
+        var document = Document;
         var places = new Dictionary<Tile, int>();
         var shades = new Dictionary<byte, byte>();
         foreach (var (column, row) in blanks)
@@ -1132,14 +1162,16 @@ public sealed class Session
         }
 
         AppearanceChanged?.Invoke();
-        return blanks.Count;
     }
+
+    // The tiles used that have a shape: set and clear pixels.
+    private List<Tile> Shapes() =>
+        [.. Tiles.Tiles.Take(UsedTiles).Where(tile => tile.Mask.SetCount > 0 && tile.Mask.SetCount < Tiles.Width * Tiles.Height)];
 
     // The tiles FillBlanks picks from: those in the document, and as many others as it has room for.
     private List<Tile> ShapesToFillWith()
     {
-        var pixels = Tiles.Width * Tiles.Height;
-        var shapes = Tiles.Tiles.Take(UsedTiles).Where(tile => tile.Mask.SetCount > 0 && tile.Mask.SetCount < pixels).ToList();
+        var shapes = Shapes();
         if (shapes.Count == 0)
         {
             throw new InvalidOperationException("The tiles used have no shape to fill with; show another tileset.");
@@ -1154,6 +1186,50 @@ public sealed class Session
 
         return usable;
     }
+
+    /// <summary>The number of colors of the document, without the shades its empty cells were filled with.</summary>
+    public int DocumentColorCount => Enumerable.Range(0, Document.Palette.Count).Count(i => ColorOriginOf(i) is not { IsShade: true });
+
+    // The shades at the end of a document's palette, where FillBlanks adds them: for each, the color it is made from. A project
+    // file holds only colors, so a shade is known by its use: it is drawn only on the color it is the shade of.
+    private static List<int> SavedShades(TileDocument document)
+    {
+        var palette = document.Palette;
+        var usedOn = new Dictionary<int, HashSet<int>>();
+        var backgrounds = new HashSet<int>();
+        foreach (var cell in document.Cells)
+        {
+            backgrounds.Add(cell.Background);
+            if (!usedOn.TryGetValue(cell.Foreground, out var on))
+            {
+                usedOn[cell.Foreground] = on = [];
+            }
+
+            on.Add(cell.Background);
+        }
+
+        var sources = new List<int>();
+        for (var i = palette.Count - 1; i > 0; i--)
+        {
+            if (backgrounds.Contains(i) || !usedOn.TryGetValue(i, out var on) || on.Count != 1 || ColorMath.Shade(palette[on.First()]) != palette[i])
+            {
+                break;
+            }
+
+            sources.Insert(0, on.First());
+        }
+
+        // A color that a shade is made from stays a color of the palette.
+        while (sources.Exists(source => source >= palette.Count - sources.Count))
+        {
+            sources.RemoveAt(0);
+        }
+
+        return sources;
+    }
+
+    private static Palette PaletteWithoutShades(TileDocument document) =>
+        new(document.Palette.Colors.Take(document.Palette.Count - SavedShades(document).Count));
 
     // The document color that is the shade of another one, added when there is none yet; when the document is full of colors, the
     // color nearest to the shade that looks different.
@@ -1196,7 +1272,7 @@ public sealed class Session
     {
         var full = Path.GetFullPath(path);
         var palette = Path.GetExtension(full).Equals(".tmonk", StringComparison.OrdinalIgnoreCase)
-            ? ProjectFile.Load(full).Document.Palette
+            ? PaletteWithoutShades(ProjectFile.Load(full).Document)
             : PaletteFitter.Fit(ImageFile.Load(full).Pixels, Math.Min(PaletteSize, MaxColors));
         if (palette.Count > MaxColors)
         {
@@ -1394,6 +1470,7 @@ public sealed class Session
         _sourceSize = null;
         Preprocessing = default;
         RandomTiles = false;
+        AutoFillBlanks = true;
         Brush = new Brush(1, 1, 0, BrushMode.All);
         ClampBrush();
         IsDirty = false;

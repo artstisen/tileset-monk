@@ -456,4 +456,13 @@ public sealed class ScreenLayoutTests
         Assert.False(_layout.IsFillBlanks(_layout.PanelLeft + 13, _layout.FillBlanksRow));
         Assert.True(_layout.GridHeadingRow > _layout.FillBlanksRow + 1);
     }
+
+    [Fact]
+    public void IsAutoFill_RightOfFillBlanks_IsHit()
+    {
+        Assert.True(_layout.IsAutoFill(_layout.PanelLeft + 14, _layout.FillBlanksRow));
+        Assert.True(_layout.IsAutoFill(_layout.AutoFillColumn + 7, _layout.FillBlanksRow));
+        Assert.False(_layout.IsAutoFill(_layout.PanelLeft + 13, _layout.FillBlanksRow));
+        Assert.True(_layout.AutoFillColumn + 8 < _layout.Panel.Right);
+    }
 }

@@ -438,6 +438,7 @@ internal sealed partial class MonkApp
         // Without one, no cell is empty and Fill blanks has nothing to do.
         var canvasColor = _session.CanvasColor;
         canvas.Write(x0, layout.FillBlanksRow, " Fill blanks ", canvasColor is not null ? UiColors.Button : UiColors.ButtonDim);
+        canvas.Write(layout.AutoFillColumn, layout.FillBlanksRow, _session.AutoFillBlanks ? "[x] auto" : "[ ] auto", _session.AutoFillBlanks ? text : dim);
         var canvasEdited = _colorEditor is { Target: ColorEditorTarget.Canvas } canvasEditor ? canvasEditor.Current : canvasColor;
         canvas.Write(x0, layout.CanvasHeadingRow, "Canvas", heading);
         canvas.Write(x0 + 7, layout.CanvasHeadingRow, canvasEdited is { } shown ? ColorMath.ToHex(shown) : "no empty cells", dim);

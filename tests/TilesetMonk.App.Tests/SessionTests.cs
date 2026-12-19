@@ -920,7 +920,7 @@ public sealed class SessionTests : IDisposable
     {
         var picture = Path.Combine(_folder, "picture.png");
         ImageFile.SavePng(new RgbImage(6, 10, 0x203040), picture);
-        var session = new Session { Columns = 2 };
+        var session = new Session { Columns = 2, AutoFillBlanks = false };
 
         session.OpenPicture(picture);
         session.SelectPalette(0);
@@ -1609,7 +1609,7 @@ public sealed class SessionTests : IDisposable
     {
         var picture = Path.Combine(_folder, "blue.png");
         ImageFile.SavePng(new RgbImage(6, 10, 0x203080), picture);
-        var session = new Session { Columns = 2, TileCount = 8, RandomTiles = true };
+        var session = new Session { Columns = 2, TileCount = 8, RandomTiles = true, AutoFillBlanks = false };
         session.OpenPicture(picture);
         session.SetColor(0, 0x445566);
         session.Preprocessing = session.Preprocessing with { Dark = 20 };
@@ -1623,6 +1623,7 @@ public sealed class SessionTests : IDisposable
         Assert.Null(session.TileCount);
         Assert.False(session.KeepPalette);
         Assert.False(session.RandomTiles);
+        Assert.True(session.AutoFillBlanks);
         Assert.False(session.IsDirty);
         Assert.Equal(120, session.Columns);
         Assert.Equal(default, session.Preprocessing);
@@ -1783,5 +1784,80 @@ public sealed class SessionTests : IDisposable
         var cell = session.Document[0, 0];
         Assert.Equal(Session.MaxColors, session.Document.Palette.Count);
         Assert.NotEqual(session.Document.Palette[cell.Background], session.Document.Palette[cell.Foreground]);
+    }
+
+    [Fact]
+    public void OpenPicture_AtStart_FillsTheEmptyCellsInTheSameUndoStep()
+    {
+        var session = new Session(new Random(1)) { Columns = 2 };
+
+        session.OpenPicture(FlatPicture());
+
+        Assert.Null(session.CanvasColor);
+        Assert.False(session.HasUnsavedEdits);
+        Assert.Equal(1, session.Colors.Count);
+        Assert.Equal(1, session.DocumentColorCount);
+        Assert.Equal(2, session.Document.Palette.Count);
+        Assert.True(session.Undo());
+        Assert.Null(session.SourceImage);
+        Assert.False(session.Undo());
+    }
+
+    [Fact]
+    public void Reconvert_AutoFillOff_LeavesTheCellsEmpty()
+    {
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.OpenPicture(FlatPicture());
+
+        session.AutoFillBlanks = false;
+        session.Reconvert();
+
+        Assert.Equal(0x203080u, session.CanvasColor);
+    }
+
+    [Fact]
+    public void OpenPicture_NoTileWithAShape_LeavesTheCellsEmpty()
+    {
+        var session = new Session(new Random(1)) { Columns = 2, TileCount = 2 };
+
+        session.OpenPicture(FlatPicture());
+
+        Assert.Equal(0x203080u, session.CanvasColor);
+    }
+
+    [Fact]
+    public void OpenProject_WithFilledCells_KeepsTheShadesOutOfThePalette()
+    {
+        var project = Path.Combine(_folder, "filled.tmonk");
+        var saved = new Session(new Random(1)) { Columns = 2 };
+        saved.OpenPicture(FlatPicture());
+        saved.SaveProject(project);
+        var session = new Session();
+
+        session.OpenProject(project);
+        session.SetColor(0, 0x804020);
+
+        Assert.Equal(1, session.Colors.Count);
+        var cell = session.Document[0, 0];
+        Assert.Equal(0x804020u, session.Document.Palette[cell.Background]);
+        Assert.Equal(ColorMath.Shade(0x804020), session.Document.Palette[cell.Foreground]);
+    }
+
+    [Fact]
+    public void UsePaletteFrom_ProjectWithFilledCells_TakesNoShades()
+    {
+        var project = Path.Combine(_folder, "filled.tmonk");
+        var saved = new Session(new Random(1)) { Columns = 2 };
+        saved.OpenPicture(FlatPicture());
+        saved.SaveProject(project);
+
+        Assert.Equal(1, new Session().UsePaletteFrom(project));
+    }
+
+    private string FlatPicture()
+    {
+        var picture = Path.Combine(_folder, "flat.png");
+        ImageFile.SavePng(new RgbImage(6, 10, 0x203080), picture);
+        return picture;
     }
 }

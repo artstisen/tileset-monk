@@ -1047,6 +1047,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
+        if (layout.IsAutoFill(mouse.Column, mouse.Row))
+        {
+            Execute(_session.AutoFillBlanks ? "fill auto off" : "fill auto on");
+            return;
+        }
+
         if (layout.IsOutlineToggle(mouse.Column, mouse.Row))
         {
             var outline = _session.Document.Outline with { Visible = !_session.Document.Outline.Visible };

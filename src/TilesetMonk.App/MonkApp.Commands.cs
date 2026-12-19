@@ -91,6 +91,8 @@ internal sealed partial class MonkApp
         "                              or #rrggbb; with an old color, only the empty cells in that color",
         "  fill                        give every empty cell a random tile, a little lighter than its color (or",
         "                              darker on white), for texture on flat areas; also Fill blanks in the panel",
+        "  fill auto on|off            do that each time a picture is opened or converted (on at start); also the",
+        "                              box by Fill blanks",
         "  canvas [color]              the canvas color: the empty cells in the color most of them show; a",
         "                              palette number or #rrggbb; without one, open the color editor (also",
         "                              the color button under Canvas in the panel)",
@@ -326,10 +328,7 @@ internal sealed partial class MonkApp
                 RecolorEmpty(args);
                 break;
             case "fill":
-                var filled = session.FillBlanks();
-                Say(filled == 0
-                    ? "No empty cells to fill."
-                    : string.Create(CultureInfo.InvariantCulture, $"{filled} empty cells filled with random tiles. Ctrl+Z undoes it."));
+                FillBlanks(args);
                 break;
             case "canvas":
                 if (args.Length == 0)
@@ -560,6 +559,29 @@ internal sealed partial class MonkApp
             : string.Create(CultureInfo.InvariantCulture, $"{changed} empty cells set to {ColorMath.ToHex(color)}."));
     }
 
+    private void FillBlanks(string[] args)
+    {
+        const string usage = "fill, or fill auto on|off";
+        if (args.Length > 0)
+        {
+            _session.AutoFillBlanks = (args[0].ToLowerInvariant(), Arg(args, 1, usage).ToLowerInvariant()) switch
+            {
+                ("auto", "on") => true,
+                ("auto", "off") => false,
+                _ => throw new FormatException($"Usage: {usage}."),
+            };
+            Say(_session.AutoFillBlanks
+                ? "Empty cells are filled each time a picture is opened or converted. Fill blanks fills those there are."
+                : "Empty cells stay empty when a picture is opened or converted (Render converts this one again).");
+            return;
+        }
+
+        var filled = _session.FillBlanks();
+        Say(filled == 0
+            ? "No empty cells to fill."
+            : string.Create(CultureInfo.InvariantCulture, $"{filled} empty cells filled with random tiles. Ctrl+Z undoes it."));
+    }
+
     // A color typed as a palette number (3) or as #rrggbb.
     private uint ColorArgument(string text)
     {
@@ -744,10 +766,10 @@ internal sealed partial class MonkApp
         return used < shown
             ? string.Create(
                 CultureInfo.InvariantCulture,
-                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles (the first {used} of the {shown} shown were used), {document.Palette.Count} colors")
+                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles (the first {used} of the {shown} shown were used), {_session.DocumentColorCount} colors")
             : string.Create(
                 CultureInfo.InvariantCulture,
-                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles, {document.Palette.Count} colors");
+                $"{document.Columns} x {document.Rows} cells, {document.Tileset.Count} tiles, {_session.DocumentColorCount} colors");
     }
 
     private static string PathArgument(ParsedCommand parsed, int from, int? to, string usage)
