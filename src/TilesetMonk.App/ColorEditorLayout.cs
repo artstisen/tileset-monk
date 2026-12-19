@@ -23,6 +23,9 @@ public readonly record struct ColorEditorLayout(int Left, int Top, int PaletteCo
     /// <summary>The Hex button (" Hex ") to the right of New, in its middle row: a color code typed on the command line.</summary>
     public CellRect Hex => new(Left + 24, Top + 4, 5, 1);
 
+    /// <summary>The Done button (" Done ") at the right of the title row: uses the color chosen, as Enter and New do.</summary>
+    public CellRect Done => new(Left + (Side * SwatchWidth) - 6, Top, 6, 1);
+
     /// <summary>The first row of palette swatches (2 cells wide, <see cref="ScreenLayout.SwatchesPerRow"/> a row), under a label.</summary>
     public int PaletteTop => Top + 8;
 

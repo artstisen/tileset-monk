@@ -426,4 +426,17 @@ public sealed class ScreenLayoutTests
         Assert.True(layout.InTiles(layout.TileScrollColumn + 1, layout.TilesTop));
         Assert.False(layout.InTiles(layout.PanelLeft, layout.TileInfoRow));
     }
+
+    [Fact]
+    public void IsEditorDone_RightOfTheTitle_IsHitAboveThePixelGrid()
+    {
+        var row = _layout.View.Y;
+
+        Assert.True(_layout.IsEditorDone(_layout.EditorDoneColumn, row));
+        Assert.True(_layout.IsEditorDone(_layout.EditorDoneColumn + 5, row));
+        Assert.False(_layout.IsEditorDone(_layout.EditorDoneColumn + 6, row));
+        Assert.False(_layout.IsEditorDone(_layout.EditorDoneColumn, row + 1));
+        Assert.True(_layout.EditorDoneColumn + 6 <= _layout.View.Right);
+        Assert.True(_layout.Editor(3, 5).Top > row);
+    }
 }

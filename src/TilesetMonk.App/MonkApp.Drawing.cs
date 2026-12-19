@@ -137,6 +137,7 @@ internal sealed partial class MonkApp
         var grid = layout.Editor(tileset.Width, tileset.Height);
         var view = layout.View;
         canvas.Write(view.X + 2, view.Y, $"Tile {index}: {tile.Name}", new CellStyle(UiColors.Accent, UiColors.Panel));
+        canvas.Write(layout.EditorDoneColumn, view.Y, " Done ", UiColors.ButtonActive);
 
         // Blocks keep a one-cell seam to the right and below when they are big enough, which reads as a grid.
         var seamX = grid.BlockWidth >= 4 ? 1 : 0;
@@ -165,7 +166,7 @@ internal sealed partial class MonkApp
         }
 
         canvas.Write(left, grid.Top + 8, "Click or drag to set/clear pixels.", new CellStyle(UiColors.Dim, UiColors.Panel));
-        canvas.Write(left, grid.Top + 9, "Esc or 'done' to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
+        canvas.Write(left, grid.Top + 9, "Done or Esc to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
     }
 
     // The canvas palette: the colors of the panel's palette (color i in slot i), then the canvas color's swatch, then the color
@@ -211,6 +212,7 @@ internal sealed partial class MonkApp
             _ => "Canvas color",
         };
         canvas.Write(place.Left, place.Top, title, heading);
+        canvas.Write(place.Done.X, place.Done.Y, " Done ", UiColors.ButtonActive);
         canvas.Write(place.Left, place.Top + 2, $"Old {ColorMath.ToHex(editor.Original)}", dim);
         canvas.Write(place.New.X, place.Top + 2, $"New {ColorMath.ToHex(editor.Current)}", text);
         canvas.Fill(place.Old, ' ', new CellStyle(UiColors.Text, Slot(0)));
@@ -253,7 +255,7 @@ internal sealed partial class MonkApp
         }
 
         canvas.Write(place.Left, place.HintsTop, "Click: select. Old: reset", dim);
-        canvas.Write(place.Left, place.HintsTop + 1, "Enter/New: use. Esc: cancel", dim);
+        canvas.Write(place.Left, place.HintsTop + 1, "Done/Enter: use. Esc: cancel", dim);
     }
 
     // Black or white, whichever stands out on the color.

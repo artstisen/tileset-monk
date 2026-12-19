@@ -581,7 +581,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 editor.Pick(color);
                 _hexInput = false;
                 _commandLine.Clear();
-                Say($"New color {ColorMath.ToHex(color)}. Enter or New uses it, Esc cancels.");
+                Say($"New color {ColorMath.ToHex(color)}. Done or Enter uses it, Esc cancels.");
                 return true;
             default:
                 return false;
@@ -681,7 +681,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _showHelp = false;
         _colorEditor = new ColorEditor(target, original, index);
         _editorPalette = _session.Palettes.CurrentId;
-        Say("Click a variation or a palette color to select it; arrows and PageUp/PageDown step. Enter uses the color, Esc cancels.");
+        Say("Click a variation or a palette color to select it; arrows and PageUp/PageDown step. Done or Enter uses the color, Esc cancels.");
     }
 
     private void UseEditedColor(ColorEditor editor)
@@ -761,7 +761,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         {
             editor.Reset();
         }
-        else if (place.New.Contains(mouse.Column, mouse.Row))
+        else if (place.New.Contains(mouse.Column, mouse.Row) || place.Done.Contains(mouse.Column, mouse.Row))
         {
             UseEditedColor(editor);
         }
@@ -807,6 +807,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         if (_editingTile is { } tile)
         {
+            if (mouse.Button == MouseButton.Left && layout.IsEditorDone(mouse.Column, mouse.Row))
+            {
+                Execute("done");
+                return;
+            }
+
             var grid = layout.Editor(_session.Tiles.Width, _session.Tiles.Height);
             if (mouse.Button == MouseButton.Left && grid.PixelAt(mouse.Column, mouse.Row) is var (x, y))
             {

@@ -70,7 +70,7 @@ internal sealed partial class MonkApp
         "                              (also the use button under the tiles: 8, 16, 24 or all); saved with the project",
         "  The tilesets are saved in the data folder next to the program, and come back at the next start.",
         "  savetiles <file.tiles>      save the tileset shown",
-        "  edit [n]                    edit a tile (right-click a tile); Esc or 'done' to finish",
+        "  edit [n]                    edit a tile (right-click a tile); Done, Esc or 'done' to finish",
         "  newtile [name]              add an empty tile and edit it",
         "Palettes",
         "  palette next|prev|<n>       show another palette to paint with (also < and > under the palette)",
@@ -264,7 +264,7 @@ internal sealed partial class MonkApp
                 var edited = args.Length > 0 ? Number(args[0], 0, session.Tiles.Count - 1) : session.Brush.Tile;
                 EditTile(edited);
                 session.Brush = session.Brush with { Tile = edited };
-                Say("Click pixels to set or clear them. Esc or 'done' when finished.");
+                Say("Click pixels to set or clear them. Done or Esc when finished.");
                 break;
             case "newtile":
                 var index = session.AddTile(args.Length > 0 ? string.Join(' ', args) : $"tile{session.Tiles.Count + 1}");

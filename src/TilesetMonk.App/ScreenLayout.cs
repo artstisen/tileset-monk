@@ -477,6 +477,12 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         return new EditorGrid(view.X + 2, view.Y + 2, height * 2, height, tileWidth, tileHeight);
     }
 
+    /// <summary>The column of the tile editor's Done (" Done ", 6 wide), at the right of the title in the view's first row.</summary>
+    public int EditorDoneColumn => Math.Max(View.X, View.Right - 8);
+
+    /// <summary>True for a cell of the tile editor's Done.</summary>
+    public bool IsEditorDone(int column, int row) => row == View.Y && Within(column, EditorDoneColumn, 6);
+
     private static int RowsFor(int count, int perRow) => (count + perRow - 1) / perRow;
 
     // True for a column from start up to, but not including, start + width.

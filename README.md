@@ -101,7 +101,7 @@ written to) and come back at the next start. So do the last 50 commands typed (`
 The color editor shows the color, the color chosen so far, the palette, and variations around the chosen color: hue to the
 left and right, lighter and darker up and down, and a row from less to more saturated. Click a palette color to start from it,
 and click a variation (or use the arrow keys and PageUp/PageDown) to go there; the picture shows the new color while you
-choose. Hex, next to New, takes a color code typed on the command line (`#rrggbb`; Enter takes it, Esc stops typing and keeps the editor open). Enter or a click on New uses the color, Esc cancels. The color button by Outline (or `outline color` without a color) opens
+choose. Hex, next to New, takes a color code typed on the command line (`#rrggbb`; Enter takes it, Esc stops typing and keeps the editor open). Done, Enter or a click on New uses the color, Esc cancels. The color button by Outline (or `outline color` without a color) opens
 the editor for the outline color, and using a color there switches the outline on.
 
 Mouse: left paints, Alt+left (or the brush in erase mode) erases (a blank tile in the canvas color), right picks a cell's tile and colors, middle drag, Ctrl+left drag or the wheel scrolls. In the panel, left-click a tile to

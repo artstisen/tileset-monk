@@ -138,7 +138,7 @@ internal sealed partial class MonkApp
     private void OpenPictureColorEditor(uint color, int index)
     {
         _colorEditor = new ColorEditor(ColorEditorTarget.PictureColor, color, index);
-        Say($"{ColorMath.ToHex(color)}: choose the new color; the view shows it. Enter uses it, Esc cancels; Range sets how far around it.");
+        Say($"{ColorMath.ToHex(color)}: choose the new color; the view shows it. Done or Enter uses it, Esc cancels; Range sets how far around it.");
     }
 
     private void UsePictureColor(ColorEditor editor)

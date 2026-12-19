@@ -105,4 +105,15 @@ public sealed class ColorEditorLayoutTests
         Assert.True(_place.Box.Contains(_place.Hex.Right - 1, _place.Hex.Y));
         Assert.True(_place.Hex.Right < _place.Box.Right);
     }
+
+    [Fact]
+    public void Done_RightOfTitle_IsInTheBoxClearOfTheOtherParts()
+    {
+        var done = _place.Done;
+
+        Assert.Equal(_place.Top, done.Y);
+        Assert.Equal(_place.GridSwatch(ColorEditor.Reach, 0).Right, done.Right);
+        Assert.True(_place.Box.Contains(done.Right - 1, done.Y));
+        Assert.True(done.X > _place.Left + "Outline color".Length);
+    }
 }
