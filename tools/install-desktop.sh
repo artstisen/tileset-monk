@@ -4,8 +4,8 @@
 # picture.png" in a terminal (a link in ~/.local/bin). Run it in the folder of Tileset Monk, next to the program, once, and
 # again after the folder is moved:
 #
-#   ./install-desktop.sh            add Tileset Monk
-#   ./install-desktop.sh --remove   take it away again (the folder of Tileset Monk stays)
+#   sh install-desktop.sh            add Tileset Monk
+#   sh install-desktop.sh --remove   take it away again (the folder of Tileset Monk stays)
 #
 # It writes tileset-monk.desktop with the path of this folder, the file type of projects and the link ~/.local/bin/tilesetmonk.
 # Nothing else is changed: pictures open with the program chosen for them
@@ -44,13 +44,19 @@ case "${1:-}" in
     "")
         ;;
     *)
-        echo "Usage: ./install-desktop.sh (add Tileset Monk), ./install-desktop.sh --remove (take it away)" >&2
+        echo "Usage: sh install-desktop.sh (add Tileset Monk), sh install-desktop.sh --remove (take it away)" >&2
         exit 2
         ;;
 esac
 
-if [ ! -x "$folder/TilesetMonk" ]; then
+if [ ! -f "$folder/TilesetMonk" ]; then
     echo "Run it in the folder of Tileset Monk: the program TilesetMonk is not next to it ($folder)" >&2
+    exit 1
+fi
+# The permission to run is in the archive, but is lost when it is unpacked on Windows or on a USB stick, say
+[ -x "$folder/TilesetMonk" ] || chmod +x "$folder/TilesetMonk" 2>/dev/null || true
+if [ ! -x "$folder/TilesetMonk" ]; then
+    echo "The program cannot be given the permission to run in $folder: move the folder to your home folder, and try again" >&2
     exit 1
 fi
 

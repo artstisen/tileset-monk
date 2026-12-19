@@ -33,9 +33,13 @@ needs no administrator rights, adds Tileset Monk to the start menu and, if you w
 not signed, so Windows may warn at the first start: choose "More info", then "Run anyway".
 
 **Linux.** Unpack `TilesetMonk-<version>-linux-x64.tar.gz` anywhere (`linux-arm64` or `linux-arm` for a computer with an ARM
-processor), and run `./install-desktop.sh` once in the folder. It needs no root, adds Tileset Monk to the menu of programs with the
+processor), and run `sh install-desktop.sh` once in the folder. It needs no root, adds Tileset Monk to the menu of programs with the
 monk icon, opens projects with it, adds it to "Open with" for pictures, and adds the command `tilesetmonk`. Run it again after the
-folder is moved; `./install-desktop.sh --remove` takes all of it away. Without the script, start `./TilesetMonk`.
+folder is moved; `sh install-desktop.sh --remove` takes all of it away. Without the script, start `./TilesetMonk`.
+
+If Linux says "Permission denied", the files have lost the permission to run, as when the archive is unpacked on Windows or on a USB
+stick. `sh install-desktop.sh` gives it back to the program, and so does `chmod +x TilesetMonk`. On a drive that cannot hold the
+permission, move the folder to your home folder first.
 
 Tileset Monk keeps tilesets, palettes and earlier commands in a folder `data` next to the program, or in your application data when
 the program folder cannot be written to. The folder stays when you uninstall Tileset Monk or install a new version.
