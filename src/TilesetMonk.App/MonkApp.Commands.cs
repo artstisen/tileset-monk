@@ -32,6 +32,8 @@ internal sealed partial class MonkApp
         "  adjust reset                back to the colors before all those changes (or Reset in the panel)",
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
+        "                              size=1280x640 makes the picture that size, with the drawing as large as fits in",
+        "                              the middle; edge=#101010 is the color around it",
         "Preprocess (the Pre tab)",
         "  tab pre|tiles|pixel         show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
         "  pre dark|mid|bright <n>     lighten (up to 100) or darken (down to -100) the dark, middle or bright tones",
@@ -686,7 +688,7 @@ internal sealed partial class MonkApp
     {
         // The file name runs up to the first name=value setting, so it may contain spaces.
         var settingsFrom = parsed.FirstSetting(1);
-        var path = PathArgument(parsed, 0, settingsFrom, "export <file.svg|file.png> [style=...] [scale=N] [gap=F] [grout=#rrggbb]");
+        var path = PathArgument(parsed, 0, settingsFrom, "export <file.svg|file.png> [style=...] [scale=N] [size=WxH] [edge=#rrggbb] [gap=F] [grout=#rrggbb]");
         var options = new ExportOptions();
         foreach (var setting in parsed.Arguments.Skip(settingsFrom))
         {
@@ -701,6 +703,8 @@ internal sealed partial class MonkApp
                         : throw new FormatException($"Unknown style '{value}'; use square, gap or rounded."),
                 },
                 "scale" => options with { PixelSize = Number(value, 1, ExportOptions.MaxPixelSize) },
+                "size" => options with { Size = SizeArgument(value) },
+                "edge" => options with { EdgeColor = HexArgument(value) },
                 "gap" => options with { Gap = Fraction(value) },
                 "radius" => options with { CornerRadius = Fraction(value) },
                 "grout" => options with
@@ -709,6 +713,16 @@ internal sealed partial class MonkApp
                 },
                 _ => throw new FormatException($"Unknown export setting '{parts[0]}'."),
             };
+        }
+
+        if (options.Size is null && options.EdgeColor is not null)
+        {
+            throw new FormatException("edge needs size=WxH, such as size=1280x640: it is the color around the drawing.");
+        }
+
+        if (options.Size is not null && parsed.Arguments.Skip(settingsFrom).Any(setting => setting.StartsWith("scale=", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new FormatException("Use scale or size, not both: size chooses the largest scale that fits.");
         }
 
         var extension = Path.GetExtension(path).ToLowerInvariant();
@@ -725,6 +739,18 @@ internal sealed partial class MonkApp
         }
 
         Say($"Exported {Path.GetFullPath(path)}");
+    }
+
+    // A size typed as 1280x640.
+    private static (int Width, int Height) SizeArgument(string text)
+    {
+        var parts = text.Split('x', 'X');
+        return parts.Length == 2
+            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var width)
+            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var height)
+            && width is >= 1 and <= PngExporter.MaxDimension && height is >= 1 and <= PngExporter.MaxDimension
+                ? (width, height)
+                : throw new FormatException($"'{text}' is not a size; use width x height in pixels, such as size=1280x640 (at most {PngExporter.MaxDimension} each way).");
     }
 
     private void ConvertIfPicture(string what)

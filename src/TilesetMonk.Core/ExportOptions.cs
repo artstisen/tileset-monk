@@ -14,6 +14,18 @@ public sealed record ExportOptions
     /// </summary>
     public int PixelSize { get; init; } = 8;
 
+    /// <summary>
+    /// An exact size for the picture, in output pixels, or null for the size of the drawing. The drawing is centered at the largest
+    /// whole pixel size that fits (<see cref="PixelSize"/> is not used), and <see cref="EdgeColor"/> fills the rest.
+    /// </summary>
+    public (int Width, int Height)? Size { get; init; }
+
+    /// <summary>
+    /// The color around the drawing with <see cref="Size"/>, as 0xRRGGBB. Null for the background color most cells have, or the
+    /// grout color in the stone styles.
+    /// </summary>
+    public uint? EdgeColor { get; init; }
+
     /// <summary>How each tile pixel is drawn.</summary>
     public PixelStyle Style { get; init; } = PixelStyle.Square;
 
@@ -31,6 +43,11 @@ public sealed record ExportOptions
         if (PixelSize is < 1 or > MaxPixelSize)
         {
             throw new ArgumentException($"PixelSize must be 1 to {MaxPixelSize}; got {PixelSize}.", nameof(PixelSize));
+        }
+
+        if (Size is { Width: < 1 } or { Height: < 1 } or { Width: > PngExporter.MaxDimension } or { Height: > PngExporter.MaxDimension })
+        {
+            throw new ArgumentException($"Size must be 1 to {PngExporter.MaxDimension} each way; got {Size}.", nameof(Size));
         }
 
         if (Gap is < 0 or > 0.5 || double.IsNaN(Gap))

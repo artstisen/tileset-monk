@@ -38,9 +38,10 @@ internal sealed partial class MonkApp
         SwitchTab(PanelTab.Pixel);
         _stamp = stamp;
         _stampPointer = null;
-        var view = Layout.View;
-        var cell = CellSizeNow();
-        CenterStamp(_drawing.CellAt((view.X + (view.Width / 2.0)) * cell.Width, (view.Y + (view.Height / 2.0)) * cell.Height, view, cell, 1, 1));
+
+        // In the middle of what the view shows of the drawing, which can be smaller than the view.
+        var (column, row, columns, rows) = _drawing.VisibleCells(Layout.View, CellSizeNow(), 1, 1, pixels.Width, pixels.Height);
+        CenterStamp((column + (columns / 2), row + (rows / 2)));
         var name = Path.GetFileName(path);
         Say(stamp.Scale == 1
             ? $"{name}, {stamp.Width} x {stamp.Height} pixels: click to stamp it, arrows move it; Esc ends."

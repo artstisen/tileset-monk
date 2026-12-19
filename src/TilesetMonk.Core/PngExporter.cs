@@ -41,10 +41,7 @@ public static class PngExporter
     {
         ArgumentNullException.ThrowIfNull(document);
         options.Validate();
-        var tileset = document.Tileset;
-        var size = options.PixelSize;
-        var width = (long)document.Columns * tileset.Width * size;
-        var height = (long)document.Rows * tileset.Height * size;
+        var (size, width, height, left, top, edge) = ExportPlace.For(document, options);
         if (width > MaxDimension || height > MaxDimension)
         {
             throw new ArgumentException(
@@ -54,15 +51,22 @@ public static class PngExporter
         var bitmap = new SKBitmap(new SKImageInfo((int)width, (int)height, SKColorType.Rgba8888, SKAlphaType.Opaque));
         using var canvas = new SKCanvas(bitmap);
         using var paint = new SKPaint();
-        paint.IsAntialias = options.Style == PixelStyle.Rounded;
+        if (options.Size is not null)
+        {
+            options = options with { PixelSize = size };
+            canvas.Clear(ToSk(edge));
+            canvas.Translate(left, top);
+        }
 
+        paint.IsAntialias = options.Style == PixelStyle.Rounded;
         if (options.Style == PixelStyle.Square)
         {
             DrawSquares(canvas, paint, document, size);
         }
         else
         {
-            canvas.Clear(ToSk(options.GroutColor));
+            paint.Color = ToSk(options.GroutColor);
+            canvas.DrawRect(0, 0, document.Pixels.Width * size, document.Pixels.Height * size, paint);
             DrawStones(canvas, paint, document, options);
         }
 

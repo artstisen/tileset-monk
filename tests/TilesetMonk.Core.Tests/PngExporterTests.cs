@@ -93,4 +93,46 @@ public sealed class PngExporterTests
         document.PixelsVisible = false;
         Assert.Equal(before.Pixels.ToArray(), PngExporter.Render(document, options).Pixels.ToArray());
     }
+
+    [Theory]
+    [InlineData(PixelStyle.Square)]
+    [InlineData(PixelStyle.Gap)]
+    [InlineData(PixelStyle.Rounded)]
+    public void Render_ExactSize_CentersTheDrawingAndFillsTheEdges(PixelStyle style)
+    {
+        // 8 x 2 cells are 24 x 10 tile pixels: 4 output pixels each fit in 101 x 60, with edges of 2 and 10.
+        var document = TestData.SampleDocument();
+        document.Pixels = document.Pixels.With([(0, 0, 0xFF00FFu)]);
+        var options = new ExportOptions { Style = style, PixelSize = 4 };
+        var plain = PngExporter.Render(document, options);
+
+        var sized = PngExporter.Render(document, options with { PixelSize = 8, Size = (101, 60), EdgeColor = 0x123456 });
+
+        Assert.Equal((101, 60), (sized.Width, sized.Height));
+        for (var y = 0; y < 60; y++)
+        {
+            for (var x = 0; x < 101; x++)
+            {
+                var inside = x >= 2 && x < 98 && y >= 10 && y < 50;
+                Assert.Equal(inside ? plain[x - 2, y - 10] : 0x123456u, sized[x, y]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Render_ExactSizeWithoutEdgeColor_UsesTheMostUsedBackgroundOrTheGrout()
+    {
+        var document = TestData.SampleDocument();
+        document[0, 0] = new TileCell(0, 1, 2);
+
+        Assert.Equal(document.Palette[2], PngExporter.Render(document, new ExportOptions { Size = (100, 100) })[0, 0]);
+        Assert.Equal(0x050505u, PngExporter.Render(document, new ExportOptions { Size = (100, 100), Style = PixelStyle.Gap, GroutColor = 0x050505 })[0, 0]);
+    }
+
+    [Theory]
+    [InlineData(23, 100)]
+    [InlineData(0, 100)]
+    [InlineData(100, 40000)]
+    public void Render_ExactSizeTooSmallOrOutOfRange_Throws(int width, int height) =>
+        Assert.Throws<ArgumentException>(() => PngExporter.Render(TestData.SampleDocument(), new ExportOptions { Size = (width, height) }));
 }

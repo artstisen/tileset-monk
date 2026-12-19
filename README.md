@@ -66,7 +66,8 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `canvas [color]` | The canvas color: the color most empty cells show, such as the background of a drawing. Gives those cells another color, a palette number or `#rrggbb`; without a color, or with the color button under "Canvas" in the panel, open the color editor |
 | `outline on\|off`, `outline color [#rrggbb]`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports; also On/Off, - and + for the width, and a color button that opens the color editor, under "Outline" in the panel |
 | `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset shown |
-| `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export |
+| `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export. `scale` is the number of output pixels for each tile pixel (8 without it) |
+| `export <file> size=1280x640 [edge=#101010]` | Export a picture of exactly that size, such as GitHub's social image: the drawing is as large as fits in whole pixels, in the middle, with `edge` as the color around it (without it, the background color most cells have, or the grout) |
 | `zoom in\|out\|reset\|fit\|<n>` | Zoom the drawing (n screen pixels a tile pixel, 0.25 to 64), apart from the panel and the command line; also Ctrl+wheel (around the pointer), Ctrl+plus, Ctrl+minus, Ctrl+0 and the - , + and Fit buttons under the drawing. Tile pixels are square on the screen |
 | `ui size in\|out\|reset\|<size>` | The size of the text of the whole screen (the font size, 6 to 72) |
 | `undo`, `redo`, `quit` | |

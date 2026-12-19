@@ -145,4 +145,15 @@ public sealed class SvgExporterTests
 
         Assert.DoesNotContain("pixels", ToSvg(document, new ExportOptions()), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void SvgWrite_ExactSize_HasThatSizeAndAnEdge()
+    {
+        var svg = ToSvg(TestData.SampleDocument(), new ExportOptions { Size = (100, 60), EdgeColor = 0x123456 });
+
+        // 4 pixels a tile pixel: edges of 2 and 10 pixels are 0.5 and 2.5 tile pixels.
+        Assert.NotNull(XDocument.Parse(svg).Root);
+        Assert.Contains("""width="100" height="60" viewBox="-0.5 -2.5 25 15" """, svg, StringComparison.Ordinal);
+        Assert.Contains("""<rect x="-0.5" y="-2.5" width="25" height="15" fill="#123456"/>""", svg, StringComparison.Ordinal);
+    }
 }

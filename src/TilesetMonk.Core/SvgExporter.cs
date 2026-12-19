@@ -39,9 +39,14 @@ public static class SvgExporter
         var width = document.Columns * tileset.Width;
         var height = document.Rows * tileset.Height;
         var stones = options.Style != PixelStyle.Square;
+        var place = ExportPlace.For(document, options);
+
+        // The size and the edges in tile pixels.
+        var (boxX, boxY) = (0 - ((double)place.Left / place.PixelSize), 0 - ((double)place.Top / place.PixelSize));
+        var (boxWidth, boxHeight) = ((double)place.Width / place.PixelSize, (double)place.Height / place.PixelSize);
 
         writer.Write(Invariant(
-            $"""<svg xmlns="http://www.w3.org/2000/svg" width="{width * options.PixelSize}" height="{height * options.PixelSize}" viewBox="0 0 {width} {height}" """));
+            $"""<svg xmlns="http://www.w3.org/2000/svg" width="{place.Width}" height="{place.Height}" viewBox="{N(boxX)} {N(boxY)} {N(boxWidth)} {N(boxHeight)}" """));
         writer.WriteLine(stones ? ">" : """shape-rendering="crispEdges">""");
 
         var used = new bool[tileset.Count];
@@ -70,6 +75,12 @@ public static class SvgExporter
         }
 
         writer.WriteLine("</defs>");
+
+        if (options.Size is not null)
+        {
+            writer.WriteLine(Invariant(
+                $"""<rect x="{N(boxX)}" y="{N(boxY)}" width="{N(boxWidth)}" height="{N(boxHeight)}" fill="{ColorMath.ToHex(place.EdgeColor)}"/>"""));
+        }
 
         if (stones)
         {
