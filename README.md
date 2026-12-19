@@ -10,7 +10,8 @@ Tileset Monk makes tile art, from a picture or from scratch:
 - **Export** as scalable vector graphics (SVG), which stay sharp at any size, or as PNG
 
 It runs on Windows and Linux. .NET 10 is built into the program, so nothing else has to be installed. The window is drawn
-with AsciiCanvas, which is part of this repository, changed for Tileset Monk.
+with AsciiCanvas, which is part of this repository, changed for Tileset Monk. The code is written in C# with the rules of
+[CSharp Coding Kit](https://github.com/artstisen/csharp-coding-kit).
 
 To run it from the source code instead, you need the .NET 10 SDK:
 
