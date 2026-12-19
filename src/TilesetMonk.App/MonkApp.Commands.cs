@@ -32,8 +32,8 @@ internal sealed partial class MonkApp
         "  adjust reset                back to the colors before all those changes (or Reset in the panel)",
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
-        "Preprocess (the Pre tab; Tiles is the other tab)",
-        "  tab pre|tiles               show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
+        "Preprocess (the Pre tab)",
+        "  tab pre|tiles|pixel         show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
         "  pre dark|mid|bright <n>     lighten (up to 100) or darken (down to -100) the dark, middle or bright tones",
         "  pre contrast <n>            spread the lightness from the picture's average (up to 100) or draw it in (-100)",
         "  pre saturation <n>          more (up to 100, double) or less (down to -100, gray) saturated colors",
@@ -102,6 +102,12 @@ internal sealed partial class MonkApp
         "  outline color [#rrggbb]     the color of the outline; without a color, open the color editor",
         "                              (also the color button by Outline in the panel)",
         "  outline width <n>           thickness as a part of a tile pixel, up to 0.5 (0.15 is thin)",
+        "Pixels (the Pixel tab): drawn over the tiles, which stay as they are; one for each tile pixel",
+        "  pixels pencil|erase         the tool of the left button: draw, or show the tiles again",
+        "  pixels fill|pick            fill up to the pixels drawn, or take a color from the drawing",
+        "  pixels color <#rrggbb>      draw in a color the palette does not have",
+        "  pixels show|hide|clear      show or hide the pixels, also in exports, or remove them all",
+        "Other",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
         "  zoom in|out|reset|fit|<n>   zoom the drawing (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0, or - + Fit",
         "                              under it): n screen pixels a tile pixel; the panel keeps its size",
@@ -110,6 +116,7 @@ internal sealed partial class MonkApp
         "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
         "Mouse: left paints, Alt+left erases, right picks tile and colors;",
         "  middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways). In the Pre tab, left picks a color to change.",
+        "  In the Pixel tab, left uses the tool, Alt+left erases and right picks a color.",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
         "  Tab completes a file or folder name after open, save, export, colors from, tiles and savetiles;",
         "  Tab again goes through the matches when there are several.",
@@ -192,12 +199,16 @@ internal sealed partial class MonkApp
                 ClearAll();
                 break;
             case "tab":
-                SwitchTab(Arg(args, 0, "tab pre|tiles").ToLowerInvariant() switch
+                SwitchTab(Arg(args, 0, "tab pre|tiles|pixel").ToLowerInvariant() switch
                 {
                     "pre" => PanelTab.Pre,
                     "tiles" => PanelTab.Tiles,
-                    _ => throw new FormatException("Usage: tab pre|tiles."),
+                    "pixel" => PanelTab.Pixel,
+                    _ => throw new FormatException("Usage: tab pre|tiles|pixel."),
                 });
+                break;
+            case "pixels":
+                PixelsCommand(args);
                 break;
             case "pre":
                 PreCommand(args);
@@ -729,7 +740,7 @@ internal sealed partial class MonkApp
     // The Clear button: starts again as at start, asking first when there are unsaved changes it would lose (the typed clear does not).
     private void AskClear()
     {
-        if (!_session.HasUnsavedEdits)
+        if (!_session.HasUnsavedEdits && !_session.HasUnsavedPixels)
         {
             RunSafely(ClearAll);
             return;
@@ -753,6 +764,7 @@ internal sealed partial class MonkApp
         _shownBrushTile = -1;
         _generateCount = 16;
         _generateVariety = 2;
+        _pixelTool = PixelTool.Pencil;
         _drawing = new DrawingView(DefaultZoom());
         _zoomChosen = false;
         DocumentReplaced();

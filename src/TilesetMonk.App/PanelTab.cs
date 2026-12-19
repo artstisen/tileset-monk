@@ -8,4 +8,7 @@ public enum PanelTab
 
     /// <summary>The preprocessing of the picture; the view shows the samples the tiles are fitted to.</summary>
     Pre,
+
+    /// <summary>Drawing pixels over the tiles; the view shows the drawing.</summary>
+    Pixel,
 }

@@ -1973,4 +1973,150 @@ public sealed class SessionTests : IDisposable
         session.ResetTiles();
         Assert.Equal(outline, session.Document.Outline);
     }
+
+    [Fact]
+    public void DrawPixels_Stroke_IsOneUndoStepAndShowsAHiddenLayer()
+    {
+        var session = new Session(new Random(1));
+        session.ShowPixels(false);
+
+        Assert.True(session.DrawPixels([(1, 1), (2, 1)], 0xFF0000, checkpoint: true));
+        Assert.True(session.DrawPixels([(3, 1)], 0xFF0000, checkpoint: false));
+
+        Assert.True(session.Document.PixelsVisible);
+        Assert.Equal([new PixelRun(1, 1, 3, 0xFF0000)], session.Document.Pixels.Runs());
+        session.Undo();
+        Assert.True(session.Document.Pixels.IsEmpty);
+        Assert.False(session.Document.PixelsVisible);
+    }
+
+    [Fact]
+    public void DrawPixels_NothingChanges_TakesNoUndoStep()
+    {
+        var session = new Session(new Random(1));
+
+        Assert.False(session.DrawPixels([(1, 1), (-5, 0)], null, checkpoint: true));
+
+        Assert.False(session.IsDirty);
+        Assert.False(session.Undo());
+    }
+
+    [Fact]
+    public void DrawPixels_PictureJustConverted_IsNoEditForConvertingButIsForClear()
+    {
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.OpenPicture(FlatPicture());
+
+        session.DrawPixels([(1, 1)], 0xFF0000, checkpoint: true);
+
+        Assert.False(session.HasUnsavedEdits);
+        Assert.True(session.HasUnsavedPixels);
+    }
+
+    [Fact]
+    public void ColorAt_PixelOverATile_IsThePixelUntilItIsErasedOrHidden()
+    {
+        var session = new Session(new Random(1));
+        session.Paint(0, 0, checkpoint: true);
+        var tile = session.ColorAt(1, 1);
+        session.DrawPixels([(1, 1)], 0x123456, checkpoint: true);
+
+        Assert.Equal(session.Colors[1], tile);
+        Assert.Equal(0x123456u, session.ColorAt(1, 1));
+        session.ShowPixels(false);
+        Assert.Equal(tile, session.ColorAt(1, 1));
+        session.DrawPixels([(1, 1)], null, checkpoint: true);
+        Assert.Equal(tile, session.ColorAt(1, 1));
+        Assert.Null(session.ColorAt(-1, 0));
+        Assert.Null(session.ColorAt(80 * 3, 0));
+    }
+
+    [Fact]
+    public void FillPixels_InsideAClosedLineOnTexturedTiles_StopsAtTheLineOnly()
+    {
+        var session = new Session(new Random(1));
+        session.FillBlanks();
+        session.SetPixelColor(0x112233);
+        var line = Enumerable.Range(0, 6).SelectMany(i => new[] { (10 + i, 10), (10 + i, 15), (10, 10 + i), (15, 10 + i) });
+        session.DrawPixels(line, 0xFF0000, checkpoint: true);
+
+        var filled = session.FillPixels(12, 12);
+
+        Assert.Equal(16, filled);
+        Assert.Equal(0x112233u, session.ColorAt(14, 14));
+        Assert.Equal(0xFF0000u, session.ColorAt(15, 14));
+        Assert.Null(session.Document.Pixels[9, 12]);
+        Assert.Equal(0, session.FillPixels(12, 12));
+        session.Undo();
+        Assert.Null(session.Document.Pixels[12, 12]);
+    }
+
+    [Fact]
+    public void FillPixels_ShapeWithBays_FillsItAll()
+    {
+        // A comb: teeth that hang from one row, so the fill has to turn down and up again.
+        var session = new Session(new Random(1));
+        session.SetPixelColor(0x112233);
+        var comb = Enumerable.Range(0, 9).Select(x => (20 + x, 20)).Concat(
+            from tooth in Enumerable.Range(0, 5) from y in Enumerable.Range(1, 7) select (20 + (tooth * 2), 20 + y)).ToList();
+        session.DrawPixels(comb, 0xFF0000, checkpoint: true);
+
+        Assert.Equal(comb.Count, session.FillPixels(28, 27));
+        Assert.All(comb, at => Assert.Equal(0x112233u, session.ColorAt(at.Item1, at.Item2)));
+    }
+
+    [Fact]
+    public void FillPixels_EmptyDrawing_FillsEveryPixel()
+    {
+        var session = new Session(new Random(1));
+        session.SetPixelColor(0x112233);
+
+        Assert.Equal(80 * 3 * 30 * 5, session.FillPixels(0, 0));
+    }
+
+    [Fact]
+    public void PickPixel_ColorOfThePalette_IsTheForegroundAndAnotherIsKeptApart()
+    {
+        var session = new Session(new Random(1));
+        session.DrawPixels([(1, 1)], session.Colors[5], checkpoint: true);
+        session.DrawPixels([(2, 1)], 0x123457, checkpoint: true);
+
+        session.PickPixel(1, 1);
+        Assert.Equal(5, session.Brush.Foreground);
+        Assert.Null(session.OtherPixelColor);
+
+        session.PickPixel(2, 1);
+        Assert.Equal(5, session.Brush.Foreground);
+        Assert.Equal(0x123457u, session.PixelColor);
+
+        session.Brush = session.Brush with { Foreground = 3 };
+        Assert.Equal(session.Colors[3], session.PixelColor);
+    }
+
+    [Fact]
+    public void ClearPixels_WithPixels_RemovesThemInOneUndoStep()
+    {
+        var session = new Session(new Random(1));
+        Assert.False(session.ClearPixels());
+        session.DrawPixels([(1, 1)], 0xFF0000, checkpoint: true);
+
+        Assert.True(session.ClearPixels());
+
+        Assert.True(session.Document.Pixels.IsEmpty);
+        session.Undo();
+        Assert.Equal(0xFF0000u, session.Document.Pixels[1, 1]);
+    }
+
+    [Fact]
+    public void ResampleCutsPixels_UnsavedPixelOutsideASmallerGrid_IsTrue()
+    {
+        var session = new Session(new Random(1));
+        session.DrawPixels([(100, 5)], 0xFF0000, checkpoint: true);
+
+        Assert.True(session.ResampleCutsPixels(30));
+        Assert.False(session.ResampleCutsPixels(60));
+        Assert.False(session.ResampleCutsPixels(160));
+        session.SaveProject(Path.Combine(_folder, "cut.tmonk"));
+        Assert.False(session.ResampleCutsPixels(30));
+    }
 }

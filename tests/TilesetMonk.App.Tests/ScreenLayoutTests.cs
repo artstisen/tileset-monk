@@ -475,4 +475,39 @@ public sealed class ScreenLayoutTests
         Assert.Null(_layout.ShadeOffsetButtonAt(_layout.OutlineMinusColumn + 3, _layout.ShadeOffsetRow));
         Assert.Null(_layout.ShadeOffsetButtonAt(_layout.OutlineMinusColumn, _layout.FillBlanksRow));
     }
+
+    [Fact]
+    public void PixelTab_Parts_AreFoundAndDoNotOverlap()
+    {
+        var layout = _layout with { Tab = PanelTab.Pixel };
+
+        Assert.Equal(PanelTab.Pixel, layout.TabAt(layout.PixelTabColumn + 6, layout.TabRow));
+        Assert.Null(layout.TabAt(layout.PixelTabColumn - 1, layout.TabRow));
+        foreach (var tool in Enum.GetValues<PixelTool>())
+        {
+            var (column, row, width) = layout.PixelToolCell(tool);
+            Assert.Equal(tool.ToString().Length + 2, width);
+            Assert.Equal(tool, layout.PixelToolAt(column, row));
+            Assert.Equal(tool, layout.PixelToolAt(column + width - 1, row));
+            Assert.NotEqual(tool, layout.PixelToolAt(column + width, row));
+        }
+
+        Assert.True(layout.IsPixelsShown(layout.PanelLeft + 7, layout.PixelLayerRow));
+        Assert.False(layout.IsPixelsShown(layout.PanelLeft + 8, layout.PixelLayerRow));
+        Assert.True(layout.IsClearPixels(layout.ClearPixelsColumn + 13, layout.PixelLayerRow));
+        Assert.True(layout.ClearPixelsColumn + 14 <= layout.Panel.Right);
+        Assert.True(layout.PaletteHeaderRow > layout.PixelLayerRow);
+        Assert.True(layout.PixelHintsTop + 5 <= layout.Panel.Bottom);
+    }
+
+    [Fact]
+    public void SwatchAt_PixelTab_FollowsThePaletteThere()
+    {
+        var layout = _layout with { Tab = PanelTab.Pixel };
+        var (column, row) = layout.SwatchCell(13);
+
+        Assert.Equal(13, layout.SwatchAt(column, row));
+        Assert.NotEqual(_layout.SwatchCell(13), (column, row));
+        Assert.Equal(1, layout.PaletteButtonAt(layout.TilesetNextColumn, layout.PaletteSetRow));
+    }
 }

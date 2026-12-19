@@ -41,7 +41,13 @@ internal sealed partial class MonkApp
             ShowTab(PanelTab.Tiles);
         }
 
-        if (_tab == PanelTab.Tiles && _colorEditor is { Target: ColorEditorTarget.PictureColor })
+        // A tile editor opened by a command shows the Tiles tab.
+        if (_tab == PanelTab.Pixel && _editingTile is not null)
+        {
+            ShowTab(PanelTab.Tiles);
+        }
+
+        if (_tab != PanelTab.Pre && _colorEditor is { Target: ColorEditorTarget.PictureColor })
         {
             _colorEditor = null;
         }
@@ -52,7 +58,7 @@ internal sealed partial class MonkApp
         }
 
         // The tileset manager belongs to the Tiles tab, and a color editor opened takes its place.
-        if (_tab == PanelTab.Pre || _colorEditor is not null)
+        if (_tab != PanelTab.Tiles || _colorEditor is not null)
         {
             _managerOpen = false;
         }
@@ -120,7 +126,14 @@ internal sealed partial class MonkApp
         var text = string.Create(
             CultureInfo.InvariantCulture,
             $" Tileset Monk   {DocumentName()}{(_session.IsDirty ? " *" : string.Empty)}   {document.Columns} x {document.Rows}   zoom {_drawing.Zoom:0.##}");
-        if (_hover is var (x, y) && x >= 0 && y >= 0 && x < document.Columns && y < document.Rows)
+        if (_tab == PanelTab.Pixel)
+        {
+            if (_hover is var (pixelX, pixelY) && _session.ColorAt(pixelX, pixelY) is { } color)
+            {
+                text += string.Create(CultureInfo.InvariantCulture, $"   pixel {pixelX},{pixelY}: {ColorMath.ToHex(color)}");
+            }
+        }
+        else if (_hover is var (x, y) && x >= 0 && y >= 0 && x < document.Columns && y < document.Rows)
         {
             var cell = document[x, y];
             text += string.Create(CultureInfo.InvariantCulture, $"   cell {x},{y}: tile {cell.Tile} fg {cell.Foreground} bg {cell.Background}");
@@ -168,13 +181,16 @@ internal sealed partial class MonkApp
         canvas.Write(left, grid.Top + 9, "Done or Esc to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
     }
 
-    // The canvas palette: the colors of the panel's palette (color i in slot i), then the canvas color's swatch, then the color
+    // The canvas palette: the colors of the panel's palette (color i in slot i), then the canvas color's swatch (in the
+    // Pixel tab the pixel color's), then the color
     // editor's swatches. The drawing is a picture with colors of its own (DrawDrawing), so only the panel and the editor need
     // slots. While a palette color is edited, its swatch shows the color chosen so far. Sets _canvasSlot and _editorFirst.
     private ColorPalette BuildCanvasPalette(TileDocument document, ColorEditor? editor)
     {
         var colors = editor is { Target: ColorEditorTarget.PaletteColor } edited ? _session.Colors.With(edited.Index, editor.Current) : _session.Colors;
-        var canvasColor = editor is { Target: ColorEditorTarget.Canvas } ? editor.Current : _session.CanvasColor ?? 0;
+        var canvasColor = editor is { Target: ColorEditorTarget.Canvas } ? editor.Current
+            : _tab == PanelTab.Pixel ? _session.OtherPixelColor ?? colors[_session.Brush.Foreground]
+            : _session.CanvasColor ?? 0;
         var outline = editor is { Target: ColorEditorTarget.Outline } ? editor.Current : document.Outline.Color;
 
         // A full palette (240 colors) leaves no slot for the canvas color: its swatch shows the nearest color of the palette.
@@ -305,6 +321,12 @@ internal sealed partial class MonkApp
             return;
         }
 
+        if (_tab == PanelTab.Pixel)
+        {
+            DrawPixelPanel(layout);
+            return;
+        }
+
         var tiles = _session.Tiles;
         canvas.Write(x0, layout.TilesHeadingRow, string.Create(CultureInfo.InvariantCulture, $"Tiles ({tiles.Count})"), heading);
         var glyphStyle = new CellStyle(UiColors.PixelSet, UiColors.PixelClear);
@@ -361,24 +383,8 @@ internal sealed partial class MonkApp
             " Render ",
             _session.SourceImage is not null ? UiColors.ButtonActive : UiColors.ButtonDim);
 
-        canvas.Write(layout.SwapColorsColumn, layout.PaletteHeaderRow, " / ", UiColors.Button);
-        // The heading says which palette is shown: the picture palette (as picked from the picture, sampled from another one, or
-        // edited by hand), or a saved one.
-        var palettes = _session.Palettes;
+        DrawPalette(layout);
         var colors = _session.Colors;
-        var paletteKind = !palettes.PictureSelected ? "saved"
-            : !_session.KeepPalette ? "picture"
-            : _session.SampledPalette ? "sampled" : "edited";
-        canvas.Write(x0, layout.PaletteHeaderRow, string.Create(CultureInfo.InvariantCulture, $"Palette ({colors.Count}, {paletteKind})"), heading);
-        for (var i = 0; i < colors.Count; i++)
-        {
-            var (column, row) = layout.SwatchCell(i);
-            var label = (i == brush.Foreground ? "F" : " ") + (i == brush.Background ? "B" : " ");
-            canvas.Write(column, row, label, new CellStyle(InkFor(colors[i]), CellColor.FromIndex((byte)i)));
-        }
-
-        DrawSetRow(layout, layout.PaletteSetRow, palettes.Selected, palettes.Count, palettes.SavedCount < PaletteLibrary.MaxSets);
-
         var brushText = string.Create(
             CultureInfo.InvariantCulture,
             $"fg {brush.Foreground} {ColorMath.ToHex(colors[brush.Foreground])}  bg {brush.Background}");
@@ -452,12 +458,44 @@ internal sealed partial class MonkApp
             canvas.Write(x0 + 4, layout.CanvasControlRow, "empty cells", dim);
         }
 
-        // Hint lines the panel has no room for are left out; the last line shown then points to the help, which has them all.
-        var room = layout.Panel.Y + layout.Panel.Height - layout.HintsTop;
-        for (var i = 0; i < Math.Min(room, _hints.Length); i++)
+        DrawHints(layout, layout.HintsTop, _hints);
+    }
+
+    // The palette's heading, swatches and set row, which the Tiles tab and the Pixel tab share.
+    private void DrawPalette(ScreenLayout layout)
+    {
+        canvas.Write(layout.SwapColorsColumn, layout.PaletteHeaderRow, " / ", UiColors.Button);
+        // The heading says which palette is shown: the picture palette (as picked from the picture, sampled from another one, or
+        // edited by hand), or a saved one.
+        var palettes = _session.Palettes;
+        var colors = _session.Colors;
+        var brush = _session.Brush;
+        var paletteKind = !palettes.PictureSelected ? "saved"
+            : !_session.KeepPalette ? "picture"
+            : _session.SampledPalette ? "sampled" : "edited";
+        canvas.Write(
+            layout.PanelLeft,
+            layout.PaletteHeaderRow,
+            string.Create(CultureInfo.InvariantCulture, $"Palette ({colors.Count}, {paletteKind})"),
+            new CellStyle(UiColors.Accent, UiColors.Panel));
+        for (var i = 0; i < colors.Count; i++)
         {
-            var hint = room < _hints.Length && i == room - 1 ? "F1: help with all keys" : _hints[i];
-            canvas.Write(x0, layout.HintsTop + i, hint, dim);
+            var (column, row) = layout.SwatchCell(i);
+            var label = (i == brush.Foreground ? "F" : " ") + (i == brush.Background ? "B" : " ");
+            canvas.Write(column, row, label, new CellStyle(InkFor(colors[i]), CellColor.FromIndex((byte)i)));
+        }
+
+        DrawSetRow(layout, layout.PaletteSetRow, palettes.Selected, palettes.Count, palettes.SavedCount < PaletteLibrary.MaxSets);
+    }
+
+    // Hint lines the panel has no room for are left out; the last line shown then points to the help, which has them all.
+    private void DrawHints(ScreenLayout layout, int top, string[] hints)
+    {
+        var room = layout.Panel.Y + layout.Panel.Height - top;
+        for (var i = 0; i < Math.Min(room, hints.Length); i++)
+        {
+            var hint = room < hints.Length && i == room - 1 ? "F1: help with all keys" : hints[i];
+            canvas.Write(layout.PanelLeft, top + i, hint, new CellStyle(UiColors.Dim, UiColors.Panel));
         }
     }
 

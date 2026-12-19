@@ -41,24 +41,26 @@ internal sealed partial class MonkApp
 
         // Each tab closes the other's editors.
         _colorEditor = null;
-        if (tab == PanelTab.Pre)
+        if (tab != PanelTab.Tiles)
         {
             _editingTile = null;
         }
 
         ShowTab(tab);
-        Say(tab == PanelTab.Pre
-            ? _session.SourceImage is null
-                ? "Pre: open a picture first."
-                : "Pre: change the tones, or click the view to change a color; then Process. Ctrl+drag scrolls."
-            : "Tiles.");
+        Say(tab switch
+        {
+            PanelTab.Tiles => "Tiles.",
+            PanelTab.Pixel => "Pixel: draw pixels over the tiles; the tiles stay as they are.",
+            _ when _session.SourceImage is null => "Pre: open a picture first.",
+            _ => "Pre: change the tones, or click the view to change a color; then Process. Ctrl+drag scrolls.",
+        });
     }
 
-    // The Pre tab and the Tiles tab share the zoom and the scroll: a sample is a tile pixel, so both show the same part of the
+    // The tabs share the zoom and the scroll: a sample is a tile pixel, so all show the same part of the
     // picture.
     private void ShowTab(PanelTab tab)
     {
-        // The status bar's cell readout belongs to the Tiles tab.
+        // The status bar's readout is a cell in the Tiles tab and a pixel in the Pixel tab.
         _hover = null;
         _tab = tab;
         ClampDrawing();
@@ -208,6 +210,7 @@ internal sealed partial class MonkApp
         var inactive = UiColors.Button;
         canvas.Write(layout.PreTabColumn, layout.TabRow, " Pre ", _tab == PanelTab.Pre ? active : inactive);
         canvas.Write(layout.TilesTabColumn, layout.TabRow, " Tiles ", _tab == PanelTab.Tiles ? active : inactive);
+        canvas.Write(layout.PixelTabColumn, layout.TabRow, " Pixel ", _tab == PanelTab.Pixel ? active : inactive);
     }
 
     private void PressInPrePanel(MouseEvent mouse, ScreenLayout layout)

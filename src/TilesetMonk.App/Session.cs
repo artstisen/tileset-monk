@@ -5,7 +5,7 @@ namespace TilesetMonk.App;
 /// Everything here is independent of the screen, so it can be tested without a window. It starts with the built-in tiles and
 /// palette.
 /// </summary>
-public sealed class Session
+public sealed partial class Session
 {
     /// <summary>The most colors a document can have in the app; the canvas palette's top entries are the interface's.</summary>
     public const int MaxColors = 240;
@@ -81,7 +81,19 @@ public sealed class Session
     /// <summary>The selected tileset: the tiles in the panel, which painting, the tile editor and converting use.</summary>
     public Tileset Tiles => Library.Current;
 
-    public Brush Brush { get; set; } = new(1, 1, 0, BrushMode.All);
+    public Brush Brush
+    {
+        get;
+        set
+        {
+            if (value.Foreground != field.Foreground)
+            {
+                OtherPixelColor = null;
+            }
+
+            field = value;
+        }
+    } = new(1, 1, 0, BrushMode.All);
 
     public string? ProjectPath { get; private set; }
 
@@ -1533,6 +1545,7 @@ public sealed class Session
         AutoFillBlanks = true;
         ShadeOffset = ColorMath.DefaultShadeOffset;
         Brush = new Brush(1, 1, 0, BrushMode.All);
+        OtherPixelColor = null;
         ClampBrush();
         IsDirty = false;
         _freshConversion = false;

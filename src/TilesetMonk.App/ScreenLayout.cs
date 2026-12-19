@@ -6,13 +6,13 @@ namespace TilesetMonk.App;
 /// Where things are on the screen, and what is under a cell. Pure math, so drawing and mouse handling agree and it can be tested.
 /// <code>
 /// row 0        status bar
-/// rows 1..     document view (or tile editor) | separator | panel: tabs, then tiles, palette, brush, hints (or the Pre tab)
+/// rows 1..     document view (or tile editor) | separator | panel: tabs, then tiles, palette, brush, hints (or the Pre or Pixel tab)
 /// row R-3      buttons that write commands (Open, Save, Export PNG, Export SVG, Colors from, Help)
 /// row R-2      message
 /// row R-1      command line
 /// </code>
 /// </summary>
-public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount, int ColorCount, int TileTop = 0)
+public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount, int ColorCount, int TileTop = 0, PanelTab Tab = PanelTab.Tiles)
 {
     /// <summary>The most tile rows the panel shows at once; a larger tileset scrolls (<see cref="TileTop"/>).</summary>
     public const int TileRowsShown = 3;
@@ -112,6 +112,51 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The first column of the Tiles tab (" Tiles ", 7 wide).</summary>
     public int TilesTabColumn => PanelLeft + 6;
 
+    /// <summary>The first column of the Pixel tab (" Pixel ", 7 wide).</summary>
+    public int PixelTabColumn => PanelLeft + 14;
+
+    /// <summary>The heading of the Pixel tab.</summary>
+    public int PixelHeadingRow => TabRow + 2;
+
+    /// <summary>The row of the checkbox that shows the pixel layer ("[x] show", 8 wide) and of Clear pixels.</summary>
+    public int PixelLayerRow => PixelHeadingRow + 4;
+
+    /// <summary>The first column of Clear pixels (" Clear pixels ", 14 wide).</summary>
+    public int ClearPixelsColumn => PanelLeft + 10;
+
+    /// <summary>The row with the pixel color: its swatch and code.</summary>
+    public int PixelColorRow => PaletteSetRow + 2;
+
+    public int PixelHintsTop => PixelColorRow + 2;
+
+    /// <summary>Where a tool's button is (its name with a space on each side), in two rows under the heading.</summary>
+    public (int Column, int Row, int Width) PixelToolCell(PixelTool tool) => tool switch
+    {
+        PixelTool.Pencil => (PanelLeft, PixelHeadingRow + 1, 8),
+        PixelTool.Erase => (PanelLeft + 9, PixelHeadingRow + 1, 7),
+        PixelTool.Fill => (PanelLeft, PixelHeadingRow + 2, 6),
+        _ => (PanelLeft + 9, PixelHeadingRow + 2, 6),
+    };
+
+    /// <summary>The Pixel tab's tool under a cell, or null.</summary>
+    public PixelTool? PixelToolAt(int column, int row)
+    {
+        foreach (var tool in Enum.GetValues<PixelTool>())
+        {
+            var (start, toolRow, width) = PixelToolCell(tool);
+            if (row == toolRow && Within(column, start, width))
+            {
+                return tool;
+            }
+        }
+
+        return null;
+    }
+
+    public bool IsPixelsShown(int column, int row) => row == PixelLayerRow && Within(column, PanelLeft, 8);
+
+    public bool IsClearPixels(int column, int row) => row == PixelLayerRow && Within(column, ClearPixelsColumn, 14);
+
     /// <summary>The heading of the Tiles tab: "Tiles (n)".</summary>
     public int TilesHeadingRow => TabRow + 2;
 
@@ -160,7 +205,8 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The row with the Random button (8 wide), under the tilesets row.</summary>
     public int RandomRow => TilesetRow + 1;
 
-    public int PaletteHeaderRow => RandomRow + 2;
+    /// <summary>The palette's heading; the palette is in the Tiles tab and, under the layer's row, in the Pixel tab.</summary>
+    public int PaletteHeaderRow => Tab == PanelTab.Pixel ? PixelLayerRow + 2 : RandomRow + 2;
 
     /// <summary>
     /// The "/" button that swaps the brush's foreground and background: 3 wide at the end of the palette heading, after even the
@@ -191,6 +237,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         row != TabRow ? null
         : Within(column, PreTabColumn, 5) ? PanelTab.Pre
         : Within(column, TilesTabColumn, 7) ? PanelTab.Tiles
+        : Within(column, PixelTabColumn, 7) ? PanelTab.Pixel
         : null;
 
     /// <summary>The heading of the Pre tab.</summary>

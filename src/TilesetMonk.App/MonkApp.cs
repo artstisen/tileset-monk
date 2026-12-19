@@ -66,10 +66,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         Erase,
         Pixels,
         Pan,
+        DrawPixels,
+        RubPixels,
     }
 
     private ScreenLayout Layout =>
-        new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Colors.Count, _tileTop);
+        new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Colors.Count, _tileTop, _tab);
 
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -497,7 +499,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         var tiles = _session.Document.Tileset;
         var (docX, docY) = _drawing.CellAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow(), tiles.Width, tiles.Height);
 
-        _hover = inView && _editingTile is null && !_managerOpen && _tab == PanelTab.Tiles ? (docX, docY) : null;
+        _hover = !inView || _editingTile is not null || _managerOpen ? null
+            : _tab == PanelTab.Tiles ? (docX, docY)
+            : _tab == PanelTab.Pixel ? PixelUnder(mouse, layout)
+            : null;
 
         switch (mouse.Action)
         {
@@ -638,8 +643,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
 
         // Only unsaved changes can be lost: a saved document can be opened again, and a picture just converted is converted
-        // again the same way.
-        if (!_session.HasUnsavedEdits)
+        // again the same way. Pixels are kept, but for those outside a smaller grid.
+        var cuts = _session.ResampleCutsPixels(columns);
+        if (!_session.HasUnsavedEdits && !cuts)
         {
             RunSafely(Resample);
             return;
@@ -649,7 +655,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         var question = _session.SourceImage is not null
             ? $"Resample to {columns} x {rows}? The picture is converted again, losing any unsaved changes. y/n"
             : $"Scale the drawing to {columns} x {rows}? Cells are repeated or left out to fit, losing any unsaved changes. y/n";
-        Ask(question, Resample, "Grid not changed.");
+        Ask(cuts ? $"Pixels outside the new grid are cut off. {question}" : question, Resample, "Grid not changed.");
     }
 
     // index is the palette index, for a palette color.
@@ -789,8 +795,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             var control = (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
             if (mouse.Button is MouseButton.Middle || (mouse.Button is MouseButton.Left && control))
             {
-                _stroke = Stroke.Pan;
-                _panStartPixel = (mouse.PixelX, mouse.PixelY, _drawing.ScrollX, _drawing.ScrollY);
+                StartPan(mouse);
             }
             else if (mouse.Button is MouseButton.Left && !PressInColorEditor(mouse, layout))
             {
@@ -802,6 +807,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         if (PressInColorEditor(mouse, layout))
         {
+            return;
+        }
+
+        if (_tab == PanelTab.Pixel)
+        {
+            PressPixel(mouse, layout);
             return;
         }
 
@@ -837,8 +848,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             // Ctrl+left drag scrolls as the middle button does, for a mouse or touchpad without a middle button.
             case MouseButton.Left when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
             case MouseButton.Middle:
-                _stroke = Stroke.Pan;
-                _panStartPixel = (mouse.PixelX, mouse.PixelY, _drawing.ScrollX, _drawing.ScrollY);
+                StartPan(mouse);
                 break;
             case MouseButton.Left when (mouse.Modifiers & KeyModifiers.Alt) != 0 || _session.Brush.Mode == BrushMode.Erase:
                 // Alt+left (or the brush in erase mode, for desktops that keep Alt+drag to move windows) erases: a blank tile in the
@@ -925,21 +935,32 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
-        if (layout.IsBrushMode(mouse.Column, mouse.Row))
-        {
-            Execute($"brush {NextBrushMode(_session.Brush.Mode)}");
-            return;
-        }
-
         if (layout.TabAt(mouse.Column, mouse.Row) is { } tab)
         {
-            Execute(tab == PanelTab.Pre ? "tab pre" : "tab tiles");
+            Execute($"tab {tab.ToString().ToLowerInvariant()}");
             return;
         }
 
         if (_tab == PanelTab.Pre)
         {
             PressInPrePanel(mouse, layout);
+            return;
+        }
+
+        if (_tab == PanelTab.Pixel)
+        {
+            PressInPixelPanel(mouse, layout);
+            return;
+        }
+
+        if (PressInPalette(mouse, layout))
+        {
+            return;
+        }
+
+        if (layout.IsBrushMode(mouse.Column, mouse.Row))
+        {
+            Execute($"brush {NextBrushMode(_session.Brush.Mode)}");
             return;
         }
 
@@ -959,17 +980,6 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
             _adjuster.Step(_session, direction);
             Say($"Palette {_adjuster.Kind.ToString().ToLowerInvariant()} {_adjuster.Describe(_adjuster.Kind)}; Reset goes back to the original.");
-            return;
-        }
-
-        if (layout.PaletteButtonAt(mouse.Column, mouse.Row) is { } paletteButton)
-        {
-            Execute(paletteButton switch
-            {
-                -1 => "palette prev",
-                1 => "palette next",
-                _ => "palette add",
-            });
             return;
         }
 
@@ -1005,12 +1015,6 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         if (layout.IsRandomToggle(mouse.Column, mouse.Row))
         {
             Execute(_session.RandomTiles ? "random off" : "random on");
-            return;
-        }
-
-        if (layout.IsSwapColors(mouse.Column, mouse.Row))
-        {
-            Execute("swap");
             return;
         }
 
@@ -1103,17 +1107,48 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 EditTile(tile);
             }
         }
-        else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } color
-            && (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+    }
+
+    // The palette's rows, which the Tiles tab and the Pixel tab share: true when the click was on one of their parts.
+    private bool PressInPalette(MouseEvent mouse, ScreenLayout layout)
+    {
+        if (layout.PaletteButtonAt(mouse.Column, mouse.Row) is { } paletteButton)
+        {
+            Execute(paletteButton switch
+            {
+                -1 => "palette prev",
+                1 => "palette next",
+                _ => "palette add",
+            });
+            return true;
+        }
+
+        if (layout.IsSwapColors(mouse.Column, mouse.Row))
+        {
+            Execute("swap");
+            return true;
+        }
+
+        if (layout.SwatchAt(mouse.Column, mouse.Row) is not { } color)
+        {
+            return false;
+        }
+
+        if ((mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
         {
             OpenColorEditor(ColorEditorTarget.PaletteColor, color);
         }
-        else if (layout.SwatchAt(mouse.Column, mouse.Row) is { } brushColor)
+        else if (mouse.Button == MouseButton.Right)
         {
-            _session.Brush = mouse.Button == MouseButton.Right
-                ? _session.Brush with { Background = (byte)brushColor }
-                : _session.Brush with { Foreground = (byte)brushColor };
+            _session.Brush = _session.Brush with { Background = (byte)color };
         }
+        else
+        {
+            _session.Brush = _session.Brush with { Foreground = (byte)color };
+            _session.UsePaletteForPixels();
+        }
+
+        return true;
     }
 
     private void DragTo(MouseEvent mouse, ScreenLayout layout, int docX, int docY)
@@ -1154,6 +1189,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                     SetPixel(tile, x, y);
                 }
 
+                break;
+            case Stroke.DrawPixels or Stroke.RubPixels when mouse.Button == MouseButton.Left:
+                DragPixels(mouse, layout);
                 break;
             case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left:
                 // Smooth: the drawing moves with the pointer, pixel for pixel.
