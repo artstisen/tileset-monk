@@ -63,6 +63,12 @@ public static class SvgExporter
             }
         }
 
+        var pixels = document.PixelsVisible && !document.Pixels.IsEmpty;
+        if (pixels && stones)
+        {
+            writer.WriteLine(Stone(0, 0, options, " id=\"p\""));
+        }
+
         writer.WriteLine("</defs>");
 
         if (stones)
@@ -80,7 +86,68 @@ public static class SvgExporter
             WriteOutlines(writer, document, stones);
         }
 
+        if (pixels)
+        {
+            WritePixels(writer, document.Pixels, options);
+        }
+
         writer.WriteLine("</svg>");
+    }
+
+    // The pixel layer over everything, by color, so other tools can change a color in one place. Square style: one path of the runs
+    // of each color. Stone styles: grout under all pixels, so no edge of the tiles or outlines below shows, and then a stone each.
+    private static void WritePixels(TextWriter writer, PixelLayer pixels, ExportOptions options)
+    {
+        var runs = pixels.Runs().ToList();
+        var square = options.Style == PixelStyle.Square;
+        writer.WriteLine("""<g id="pixels">""");
+        if (!square)
+        {
+            WriteRuns(writer, runs, options.GroutColor);
+        }
+
+        foreach (var color in runs.GroupBy(run => run.Color))
+        {
+            if (square)
+            {
+                WriteRuns(writer, color, color.Key);
+                continue;
+            }
+
+            writer.WriteLine($"""<g fill="{ColorMath.ToHex(color.Key)}">""");
+            foreach (var run in color)
+            {
+                for (var x = run.X; x < run.X + run.Length; x++)
+                {
+                    writer.WriteLine(Invariant($"""<use href="#p" x="{x}" y="{run.Y}"/>"""));
+                }
+            }
+
+            writer.WriteLine("</g>");
+        }
+
+        writer.WriteLine("</g>");
+    }
+
+    private static void WriteRuns(TextWriter writer, IEnumerable<PixelRun> runs, uint color)
+    {
+        writer.Write($"<path fill=\"{ColorMath.ToHex(color)}\" d=\"");
+        foreach (var run in runs)
+        {
+            writer.Write(Invariant($"M{run.X} {run.Y}h{run.Length}v1h-{run.Length}z"));
+        }
+
+        writer.WriteLine("\"/>");
+    }
+
+    // A pixel as a stone, inset from its square.
+    private static string Stone(int x, int y, ExportOptions options, string attributes = "")
+    {
+        var inset = options.Gap / 2;
+        var size = 1 - options.Gap;
+        var radius = options.Style == PixelStyle.Rounded ? options.CornerRadius * size : 0;
+        var corner = radius > 0 ? Invariant($" rx=\"{N(radius)}\"") : string.Empty;
+        return Invariant($"<rect{attributes} x=\"{N(x + inset)}\" y=\"{N(y + inset)}\" width=\"{N(size)}\" height=\"{N(size)}\"{corner}/>");
     }
 
     // Square style: set pixels next to each other in a row become one rectangle. Stone styles: one rounded rectangle per pixel,
@@ -117,10 +184,6 @@ public static class SvgExporter
             return;
         }
 
-        var inset = options.Gap / 2;
-        var size = 1 - options.Gap;
-        var radius = options.Style == PixelStyle.Rounded ? options.CornerRadius * size : 0;
-        var corner = radius > 0 ? Invariant($""" rx="{N(radius)}" """).TrimEnd() : string.Empty;
         foreach (var set in (ReadOnlySpan<bool>)[true, false])
         {
             writer.WriteLine(Invariant($"""<g id="t{index}{(set ? string.Empty : "c")}"><title>{name}</title>"""));
@@ -130,7 +193,7 @@ public static class SvgExporter
                 {
                     if (mask[x, y] == set)
                     {
-                        writer.WriteLine(Invariant($"""<rect x="{N(x + inset)}" y="{N(y + inset)}" width="{N(size)}" height="{N(size)}"{corner}/>"""));
+                        writer.WriteLine(Stone(x, y, options));
                     }
                 }
             }

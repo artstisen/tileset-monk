@@ -177,4 +177,18 @@ public sealed class DocumentImageTests
 
         Assert.Equal(0x123456u, image.Pixels[0]);
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    public void Constructor_PixelLayer_MatchesThePngExport(int pixelSize)
+    {
+        var document = Document();
+        document.Outline = new TileOutline { Visible = true };
+        document.Pixels = document.Pixels.With(Enumerable.Range(0, 40).Select(i => (i * 7 % document.Pixels.Width, i * 3 % document.Pixels.Height, (uint?)(uint)(i * 0x050301))));
+
+        var image = new DocumentImage(document, pixelSize);
+
+        Assert.Equal(PngExporter.Render(document, new ExportOptions { PixelSize = pixelSize }).Pixels.ToArray(), image.Pixels.ToArray());
+    }
 }

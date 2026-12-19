@@ -104,4 +104,45 @@ public sealed class SvgExporterTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public void SvgWrite_PixelLayer_IsOnePathForEachColorOverEverything()
+    {
+        var document = TestData.SampleDocument();
+        document.Outline = new TileOutline { Visible = true };
+        document.Pixels = document.Pixels.With([(1, 2, 0xFF0000u), (2, 2, 0xFF0000u), (3, 2, 0x00FF00u), (0, 9, 0xFF0000u)]);
+
+        var svg = ToSvg(document, new ExportOptions());
+
+        Assert.NotNull(XDocument.Parse(svg).Root);
+        Assert.Contains("""<path fill="#ff0000" d="M1 2h2v1h-2zM0 9h1v1h-1z"/>""", svg, StringComparison.Ordinal);
+        Assert.Contains("""<path fill="#00ff00" d="M3 2h1v1h-1z"/>""", svg, StringComparison.Ordinal);
+        Assert.True(svg.IndexOf("id=\"pixels\"", StringComparison.Ordinal) > svg.LastIndexOf("<use", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void SvgWrite_PixelLayerWithStones_DrawsGroutAndAStoneForEachPixel()
+    {
+        var document = TestData.SampleDocument();
+        document.Pixels = document.Pixels.With([(1, 2, 0xFF0000u), (2, 2, 0xFF0000u)]);
+
+        var svg = ToSvg(document, new ExportOptions { Style = PixelStyle.Rounded, GroutColor = 0x050505 });
+
+        Assert.NotNull(XDocument.Parse(svg).Root);
+        Assert.Contains("""<path fill="#050505" d="M1 2h2v1h-2z"/>""", svg, StringComparison.Ordinal);
+        Assert.Contains("""<rect id="p" x="0.075" """, svg, StringComparison.Ordinal);
+        Assert.Contains("""<use href="#p" x="2" y="2"/>""", svg, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SvgWrite_PixelLayerHiddenOrEmpty_IsLeftOut()
+    {
+        var document = TestData.SampleDocument();
+        Assert.DoesNotContain("pixels", ToSvg(document, new ExportOptions()), StringComparison.Ordinal);
+
+        document.Pixels = document.Pixels.With([(1, 2, 0xFF0000u)]);
+        document.PixelsVisible = false;
+
+        Assert.DoesNotContain("pixels", ToSvg(document, new ExportOptions()), StringComparison.Ordinal);
+    }
 }

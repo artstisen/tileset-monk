@@ -67,4 +67,30 @@ public sealed class PngExporterTests
         Assert.Equal(0x000002u, image[0, 0]);
         Assert.Equal(0x101010u, image[4, 4]);
     }
+
+    [Theory]
+    [InlineData(PixelStyle.Square)]
+    [InlineData(PixelStyle.Gap)]
+    [InlineData(PixelStyle.Rounded)]
+    public void Render_PixelLayer_ReplacesThePixelUnderItAndNothingElse(PixelStyle style)
+    {
+        var document = TestData.SampleDocument();
+        document.Outline = new TileOutline { Visible = true };
+        var options = new ExportOptions { PixelSize = 8, Style = style, Gap = 0.25 };
+        var before = PngExporter.Render(document, options);
+
+        document.Pixels = document.Pixels.With([(4, 6, 0xFF00FFu)]);
+        var after = PngExporter.Render(document, options);
+
+        Assert.Equal(0xFF00FFu, after[36, 52]);
+        Assert.Equal(style == PixelStyle.Square ? 0xFF00FFu : options.GroutColor, after[32, 48]);
+        for (var i = 0; i < after.Pixels.Length; i++)
+        {
+            var (x, y) = (i % after.Width / 8, i / after.Width / 8);
+            Assert.True((x, y) == (4, 6) || after.Pixels[i] == before.Pixels[i], $"Pixel {x},{y} changed.");
+        }
+
+        document.PixelsVisible = false;
+        Assert.Equal(before.Pixels.ToArray(), PngExporter.Render(document, options).Pixels.ToArray());
+    }
 }

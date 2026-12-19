@@ -71,6 +71,11 @@ public static class PngExporter
             DrawOutlines(canvas, document, options);
         }
 
+        if (document.PixelsVisible)
+        {
+            DrawPixels(canvas, paint, document.Pixels, options);
+        }
+
         canvas.Flush();
         return bitmap;
     }
@@ -113,21 +118,7 @@ public static class PngExporter
     {
         var tileset = document.Tileset;
         var size = options.PixelSize;
-        float inset, stone, radius;
-        if (options.Style == PixelStyle.Rounded)
-        {
-            inset = (float)(options.Gap * size / 2);
-            stone = size - (2 * inset);
-            radius = (float)(options.CornerRadius * stone);
-        }
-        else
-        {
-            var gap = (int)Math.Round(options.Gap * size);
-            inset = (float)Math.Floor(gap / 2.0);
-            stone = size - gap;
-            radius = 0;
-        }
-
+        var (inset, stone, radius) = StoneOf(options);
         for (var row = 0; row < document.Rows; row++)
         {
             for (var column = 0; column < document.Columns; column++)
@@ -146,18 +137,61 @@ public static class PngExporter
                             (((row * tileset.Height) + y) * size) + inset,
                             stone,
                             stone);
-                        if (radius > 0)
-                        {
-                            canvas.DrawRoundRect(rect, radius, radius, paint);
-                        }
-                        else
-                        {
-                            canvas.DrawRect(rect, paint);
-                        }
+                        DrawStone(canvas, paint, rect, radius);
                     }
                 }
             }
         }
+    }
+
+    // The pixel layer over everything, in the style of the tiles. A stone gets grout under it first, so no edge of the tile or the
+    // outline below shows around its corners.
+    private static void DrawPixels(SKCanvas canvas, SKPaint paint, PixelLayer pixels, ExportOptions options)
+    {
+        var size = options.PixelSize;
+        var (inset, stone, radius) = StoneOf(options);
+        foreach (var run in pixels.Runs())
+        {
+            paint.Color = ToSk(options.Style == PixelStyle.Square ? run.Color : options.GroutColor);
+            canvas.DrawRect(run.X * size, run.Y * size, run.Length * size, size, paint);
+            if (options.Style == PixelStyle.Square)
+            {
+                continue;
+            }
+
+            paint.Color = ToSk(run.Color);
+            for (var x = run.X; x < run.X + run.Length; x++)
+            {
+                DrawStone(canvas, paint, SKRect.Create((x * size) + inset, (run.Y * size) + inset, stone, stone), radius);
+            }
+        }
+    }
+
+    private static void DrawStone(SKCanvas canvas, SKPaint paint, SKRect rect, float radius)
+    {
+        if (radius > 0)
+        {
+            canvas.DrawRoundRect(rect, radius, radius, paint);
+        }
+        else
+        {
+            canvas.DrawRect(rect, paint);
+        }
+    }
+
+    // Where a stone is in the square of its pixel, its side and its corner radius, in output pixels.
+    private static (float Inset, float Side, float Radius) StoneOf(ExportOptions options)
+    {
+        var size = options.PixelSize;
+        if (options.Style == PixelStyle.Rounded)
+        {
+            var inset = (float)(options.Gap * size / 2);
+            var side = size - (2 * inset);
+            return (inset, side, (float)(options.CornerRadius * side));
+        }
+
+        var gap = (int)Math.Round(options.Gap * size);
+        return ((float)Math.Floor(gap / 2.0), size - gap, 0);
     }
 
     // The outline over the cells: strips inside the shape (square style) or a line inside each set stone (stone styles).
@@ -176,25 +210,13 @@ public static class PngExporter
         float stoneInset = 0, stoneSide = 0, radius = 0;
         if (options.Style != PixelStyle.Square)
         {
-            float inset, stone;
-            if (options.Style == PixelStyle.Rounded)
-            {
-                inset = (float)(options.Gap * size / 2);
-                stone = size - (2 * inset);
-            }
-            else
-            {
-                var gap = (int)Math.Round(options.Gap * size);
-                inset = (float)Math.Floor(gap / 2.0);
-                stone = size - gap;
-            }
-
+            var (inset, stone, corner) = StoneOf(options);
             var stroke = (float)Math.Min(options.Style == PixelStyle.Rounded ? outline.Width * size : thickness, stone / 2);
             paint.Style = SKPaintStyle.Stroke;
             paint.StrokeWidth = stroke;
             stoneInset = inset + (stroke / 2);
             stoneSide = stone - stroke;
-            radius = options.Style == PixelStyle.Rounded ? Math.Max(0, (float)(options.CornerRadius * stone) - (stroke / 2)) : 0;
+            radius = options.Style == PixelStyle.Rounded ? Math.Max(0, corner - (stroke / 2)) : 0;
         }
 
         for (var row = 0; row < document.Rows; row++)
