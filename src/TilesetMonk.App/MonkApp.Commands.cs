@@ -67,7 +67,8 @@ public sealed partial class MonkApp
         switch (command)
         {
             case "quit" or "exit":
-                return false;
+                Leave();
+                return !_leaving;
             case "help" or "?":
                 _showHelp = true;
                 _helpTop = 0;
@@ -168,32 +169,33 @@ public sealed partial class MonkApp
                 {
                     session.SaveProject(project);
                     Say($"Saved {project}");
-                });
+                }, _pathComparer.Equals(project, session.ProjectPath));
                 break;
             case "export":
                 Export(parsed);
                 break;
             case "tiles" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):
-                SayTilesAdded(session.ResetTiles(), $"Built-in tiles added as tileset {session.Library.Count}.");
+                AddTileset(BuiltInTiles.Create(), "Built-in tiles");
                 break;
             case "tiles" when args.Length == 1 && args[0].Equals("letters", StringComparison.OrdinalIgnoreCase):
-                SayTilesAdded(session.AddLetters(), $"Letters and digits added as tileset {session.Library.Count}.");
+                AddTileset(BuiltInTiles.Letters(), "Letters and digits");
                 break;
             case "tiles":
                 // A last word with * or ? is the pattern; everything before it is the folder or file, spaces included.
                 var hasPattern = parsed.Count > 1 && args[^1].AsSpan().IndexOfAny('*', '?') >= 0;
-                var converted = session.LoadTiles(
+                var loaded = Session.ReadTiles(
                     PathArgument(parsed, 0, hasPattern ? parsed.Count - 1 : null, "tiles <folder|file.tiles> [pattern]"),
                     hasPattern ? args[^1] : "*.png");
-                SayTilesAdded(converted, $"{session.Tiles.Count} tiles loaded as tileset {session.Library.Count}.");
+                AddTileset(loaded, $"{loaded.Count} tiles");
                 break;
             case "savetiles":
                 var tilesFile = WithExtension(PathArgument(parsed, 0, null, "savetiles <file.tiles>"), ".tiles");
                 WriteFile(tilesFile, () =>
                 {
                     ProjectFile.SaveTileset(session.Tiles, tilesFile);
+                    _tilesFiles[tilesFile] = session.Library.CurrentId;
                     Say($"Saved {session.Tiles.Count} tiles to {tilesFile}");
-                });
+                }, _tilesFiles.TryGetValue(tilesFile, out var written) && written == session.Library.CurrentId);
                 break;
             case "edit":
                 var edited = args.Length > 0 ? Number(args[0], 0, session.Tiles.Count - 1) : session.Brush.Tile;
@@ -678,12 +680,30 @@ public sealed partial class MonkApp
         return string.IsNullOrWhiteSpace(text) ? throw new FormatException($"Usage: {usage}.") : ParsedCommand.ExpandPath(text);
     }
 
-    private void SayTilesAdded(bool converted, string added)
+    // Adds a tileset and converts the picture with it, asking first when that would lose unsaved changes; no only adds it.
+    private void AddTileset(Tileset tileset, string what)
     {
-        DocumentReplaced();
-        Say(converted || _session.SourceImage is null
-            ? $"{added} {Describe()}"
-            : $"{added} The picture {Path.GetFileName(_session.SourceImage)} cannot be read, so the drawing is not converted.");
+        void Add(bool convert)
+        {
+            var converted = _session.UseTileset(tileset, convert);
+            DocumentReplaced();
+            var added = $"{what} added as tileset {_session.Library.Count}.";
+            Say(converted || _session.SourceImage is null ? $"{added} {Describe()}"
+                : convert ? $"{added} The picture {Path.GetFileName(_session.SourceImage)} cannot be read, so the drawing is not converted."
+                : $"{added} Render converts the picture with it.");
+        }
+
+        if (!_session.CanConvert || (!_session.HasUnsavedEdits && !_session.HasUnsavedPixels))
+        {
+            Add(convert: true);
+            return;
+        }
+
+        Ask(
+            "Convert the picture with these tiles? Any unsaved changes are lost; n only adds the tiles. y/n",
+            () => Add(convert: true),
+            () => Add(convert: false),
+            enterIsYes: false);
     }
 
     private void UseTiles(string count)

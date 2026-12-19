@@ -60,7 +60,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `color <n> [#rrggbb]` | Change a color of the palette shown, in the cells painted with it; without a color, or with Ctrl+click on a color in the panel, open the color editor |
 | `colors from <file>` | Take the palette of another picture or project as the picture palette, and keep it: the tiles stay as they are, and the cells painted from the picture palette or the palette shown get the nearest new colors. Converting the picture again (Render, Resample, `grid`) keeps it; `colors <n>` goes back to fitting a palette to the picture, and opening another picture fits one to that picture |
 | `saturation <change>`, `hue <change>`, `lightness <change>`, `brightness <change>`, `contrast <change>` | Change the whole palette shown, and the cells painted with it: percent of saturation, degrees of hue, points of lightness (`saturation -20`), and percent of brightness (middle tones lighter or darker; black and white stay) and of contrast (lightness spread from the palette's average, or drawn to it). In the panel, click Sat, Hue, Light, Bright or Contrast under "Adjust palette", then - and +. The totals stay until the palette is changed another way (a new conversion, a color edited), and Reset or `adjust reset` goes back to the original colors |
-| `tiles reset` | Add the built-in tiles (24) as a tileset |
+| `tiles reset` | Add the built-in tiles (24) as a tileset. As with `tiles <file>`, the picture is converted with them; when that would lose unsaved changes, it asks y/n first, and n only adds the tiles |
 | `tiles letters` | Add the letters A to Z and the digits 0 to 9 as a tileset, after an empty tile (37 tiles), for text and ASCII-art pictures |
 | `fill` | Give every empty cell (a cell that shows no tile shape) a random tile, for texture on flat areas: the background keeps the color of the cell, and the tile is drawn a little lighter (a little darker on a nearly white cell). The tiles come from the tileset shown, as many as the use button says. Also Fill blanks under Outline in the panel. Ctrl+Z undoes it |
 | `fill auto on\|off` | Fill the empty cells each time a picture is opened or converted (on at start); also the box by Fill blanks in the panel. With it off, pictures keep their empty cells, and Fill blanks fills them when you want |
@@ -75,7 +75,8 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `metadata title\|author\|copyright <text>`, `metadata`, `metadata clear` | Texts written into exported files, next to the name and version of Tileset Monk; show them, or remove them (one without its text, or all). The title is saved with the project, the author and the copyright with the app. Nothing else about you or your computer is written |
 | `zoom in\|out\|reset\|fit\|<n>` | Zoom the drawing (n screen pixels a tile pixel, 0.25 to 64), apart from the panel and the command line; also Ctrl+wheel (around the pointer), Ctrl+plus, Ctrl+minus, Ctrl+0 and the - , + and Fit buttons under the drawing. Tile pixels are square on the screen |
 | `ui size in\|out\|reset\|<size>` | The size of the text of the whole screen (the font size, 6 to 72) |
-| `undo`, `redo`, `quit` | |
+| `undo`, `redo` | Also Ctrl+Z and Ctrl+Y |
+| `quit` | Close the app; as closing the window, it asks y/n first when there are unsaved changes |
 
 File names may contain spaces without quotes (`open C:\Pictures\my city.png`, `export my city.svg style=rounded`); `~` is
 the home folder. Decimal numbers take a point or a comma (`outline width 0.2` or `0,2`).

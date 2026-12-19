@@ -10,29 +10,32 @@ public sealed partial class MonkApp
     private readonly List<string> _drawingActions = [];
     private Guid _writtenFor;
 
-    // Writes a file through write, asking y/n first when it would replace one that was not written for this drawing.
-    private void WriteFile(string path, Action write)
+    // The tileset files saved, and which tileset went there.
+    private readonly Dictionary<string, Guid> _tilesFiles = new(_pathComparer);
+
+    // Writes a file through write, asking y/n first when it would replace one, unless that is known to be an earlier version of it
+    // (the project open, or a file written for this drawing).
+    private void WriteFile(string path, Action write, bool isEarlierVersion)
     {
         if (_pathComparer.Equals(path, _session.SourceImage))
         {
             throw new InvalidOperationException($"{Path.GetFileName(path)} is the picture of this drawing, which is never replaced; choose another name.");
         }
 
-        ForgetOtherDrawings();
-        void Write()
+        if (!File.Exists(path) || isEarlierVersion)
         {
             write();
-            _written.Add(path);
-        }
-
-        if (!File.Exists(path) || _written.Contains(path) || _pathComparer.Equals(path, _session.ProjectPath))
-        {
-            Write();
             return;
         }
 
         // Enter does not say yes: it would replace the file when pressed twice.
-        Ask($"{Path.GetFileName(path)} exists already. Replace it? y/n", Write, "Nothing is written.", enterIsYes: false);
+        Ask($"{Path.GetFileName(path)} exists already. Replace it? y/n", write, "Nothing is written.", enterIsYes: false);
+    }
+
+    private bool IsWritten(string path)
+    {
+        ForgetOtherDrawings();
+        return _written.Contains(path);
     }
 
     private void ForgetOtherDrawings()

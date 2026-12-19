@@ -61,7 +61,10 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
     private (int X, int Y) _lastPaint;
 
     // A yes/no question (shown on the message line when asked), such as before Resample; nothing else happens until it is answered.
-    private sealed record Confirmation(Action OnYes, string OnNo, bool EnterIsYes);
+    private sealed record Confirmation(Action OnYes, Action OnNo, bool EnterIsYes);
+
+    // True once the app should end.
+    private bool _leaving;
 
     private enum Stroke
     {
@@ -159,15 +162,27 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             }
         }
 
+        // Only then the window asks before it closes (CloseRequestedEvent): otherwise it closes at once, as when the computer is
+        // turned off.
+        canvas.InterceptClose = _session.HasUnsavedChanges;
         return true;
     }
 
-    // While a question waits: y or Enter says yes, n or Esc says no, a click anywhere says no. Typed text and other keys are
-    // ignored, so a stray key cannot answer it.
+    // While a question waits: y or Enter says yes, n or Esc says no, a click anywhere says no. Any other text typed or pasted says no
+    // too and goes to the command line: someone types another command, and a y in it must not answer.
     private void Answer(Confirmation question, InputEvent input)
     {
+        var typed = input switch
+        {
+            TextEvent { Text: not ("y" or "Y" or "n" or "N") } text when text.Text.Any(letter => !char.IsControl(letter)) => text.Text,
+            PasteEvent paste => paste.Text,
+            _ => null,
+        };
         bool? yes = input switch
         {
+            TextEvent { Text: "y" or "Y" } => true,
+            TextEvent { Text: "n" or "N" } => false,
+            _ when typed is not null => false,
             KeyEvent { Key: Key.Enter } when !question.EnterIsYes => null,
             KeyEvent { Key: Key.Y or Key.Enter } answer when (answer.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Alt)) == 0 => true,
             KeyEvent { Key: Key.N or Key.Escape } => false,
@@ -188,23 +203,51 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         }
         else
         {
-            Say(question.OnNo);
+            RunSafely(question.OnNo);
+        }
+
+        if (typed is not null)
+        {
+            _commandLine.Insert(typed);
         }
     }
 
-    private void Ask(string question, Action onYes, string onNo, bool enterIsYes = true)
+    private void Ask(string question, Action onYes, string onNo, bool enterIsYes = true) =>
+        Ask(question, onYes, () => Say(onNo), enterIsYes);
+
+    private void Ask(string question, Action onYes, Action onNo, bool enterIsYes = true)
     {
         _confirm = new Confirmation(onYes, onNo, enterIsYes);
         Say(question);
     }
 
+    // quit, or the window closed by the user. Enter does not say yes: unsaved work is gone then, with no way back.
+    private void Leave()
+    {
+        if (!_session.HasUnsavedChanges)
+        {
+            _leaving = true;
+            return;
+        }
+
+        Ask("Quit without saving? Any unsaved changes are lost. y/n", () => _leaving = true, "Not closed. Ctrl+S saves the project.", enterIsYes: false);
+    }
+
     /// <returns>False when the app should end.</returns>
     private bool Handle(InputEvent input)
     {
+        if (input is CloseRequestedEvent)
+        {
+            // Over any other question, which is then not answered.
+            _confirm = null;
+            Leave();
+            return !_leaving;
+        }
+
         if (_confirm is { } question)
         {
             Answer(question, input);
-            return true;
+            return !_leaving;
         }
 
         // A letter key arrives as a key press and then as typed text; the text of the y or n that answered is not typed.

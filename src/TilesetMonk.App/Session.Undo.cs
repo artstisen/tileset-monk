@@ -13,7 +13,7 @@ public sealed partial class Session
     /// </summary>
     private void Checkpoint(bool markDirty = true, FileState? files = null)
     {
-        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, files ?? Files(), markDirty, _freshConversion));
+        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, files ?? Files(), markDirty, _freshConversion, _keptChanges, _changedSettings));
         if (_undo.Count > MaxUndo)
         {
             _undo.RemoveAt(0);
@@ -38,7 +38,9 @@ public sealed partial class Session
         }
 
         var snapshot = from[^1];
-        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty, _freshConversion));
+        to.Add(new Snapshot(
+            Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty, _freshConversion, _keptChanges, _changedSettings));
+        _changedSettings = snapshot.Files.DrawingId == _drawingId ? _changedSettings : snapshot.ChangedSettings;
         SetFiles(InThisDrawing(snapshot));
         Document = snapshot.Document;
 
@@ -60,6 +62,7 @@ public sealed partial class Session
 
         // Back at a picture just converted there is again nothing to lose.
         _freshConversion = snapshot.IsFresh;
+        _keptChanges = snapshot.KeptChanges;
         ClampBrush();
         AppearanceChanged?.Invoke();
         return true;
@@ -104,7 +107,9 @@ public sealed partial class Session
         ColorOrigin?[] ColorOrigins,
         FileState Files,
         bool MarkDirty,
-        bool IsFresh);
+        bool IsFresh,
+        bool KeptChanges,
+        bool ChangedSettings);
 
     // The file and the settings that go with a document, so undo after opening another file gives the earlier file back (a save
     // then writes the file shown).

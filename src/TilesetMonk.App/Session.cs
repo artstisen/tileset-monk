@@ -32,8 +32,10 @@ public sealed partial class Session
     // True from a conversion until the next change that converting again would lose; see HasUnsavedEdits.
     private bool _freshConversion;
 
-    // True when something was changed that converting keeps, but Clear does not (title, frame, outline, pixels, settings).
+    // True when something was changed that converting keeps, but Clear does not: the first for what undo gives back (pixels, outline,
+    // shades), the second for what it does not (title, frame, settings).
     private bool _keptChanges;
+    private bool _changedSettings;
 
     // Which drawing is open: a new one for each picture or project opened and each Clear, the same when it is converted again or
     // saved under another name. Undo gives the file settings back only when it goes to another drawing (InThisDrawing).
@@ -193,6 +195,7 @@ public sealed partial class Session
             else
             {
                 _keptChanges = false;
+                _changedSettings = false;
             }
         }
     }
@@ -207,7 +210,7 @@ public sealed partial class Session
     /// True when Clear would lose unsaved changes: those of <see cref="HasUnsavedEdits"/>, and what converting keeps, such as pixels,
     /// the outline, the title and the settings of the Pre tab.
     /// </summary>
-    public bool HasUnsavedChanges => HasUnsavedEdits || (IsDirty && _keptChanges);
+    public bool HasUnsavedChanges => HasUnsavedEdits || (IsDirty && (_keptChanges || _changedSettings));
 
     /// <summary>
     /// True to paint each cell with a random tile from the tiles that have set pixels (empty tiles are skipped), to fill an area.
@@ -220,7 +223,7 @@ public sealed partial class Session
 
     // Marks the project as changed by something that converting the picture again keeps: a picture just converted, or a project
     // without unsaved changes, then still has nothing to lose by it (HasUnsavedEdits).
-    private void MarkChangedKeptByConverting(bool checkpoint = false)
+    private void MarkChangedKeptByConverting(bool checkpoint = false, bool isUndoStep = false)
     {
         var fresh = _freshConversion || !IsDirty;
         if (checkpoint)
@@ -230,7 +233,8 @@ public sealed partial class Session
 
         IsDirty = true;
         _freshConversion = fresh;
-        _keptChanges = true;
+        _keptChanges |= isUndoStep;
+        _changedSettings |= !isUndoStep;
     }
 
     /// <summary>
@@ -465,6 +469,8 @@ public sealed partial class Session
         ProjectPath = null;
         _frame = null;
         Title = null;
+        _keptChanges = false;
+        _changedSettings = false;
         FinishConversion();
     }
 
@@ -541,7 +547,7 @@ public sealed partial class Session
             return;
         }
 
-        MarkChangedKeptByConverting(checkpoint);
+        MarkChangedKeptByConverting(checkpoint, isUndoStep: true);
         Document.Outline = outline;
         AppearanceChanged?.Invoke();
     }

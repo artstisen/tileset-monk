@@ -31,7 +31,7 @@ public sealed partial class Session
 
         // Converting the picture again gives the same shades.
         var hasShades = HasShades(_colorOrigins);
-        MarkChangedKeptByConverting(checkpoint: hasShades && checkpoint);
+        MarkChangedKeptByConverting(checkpoint: hasShades && checkpoint, isUndoStep: hasShades);
         ShadeOffset = offset;
         if (!hasShades)
         {

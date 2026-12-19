@@ -204,7 +204,7 @@ public sealed partial class Session
 
     private void ChangePixels(PixelLayer layer, bool visible, bool checkpoint)
     {
-        MarkChangedKeptByConverting(checkpoint);
+        MarkChangedKeptByConverting(checkpoint, isUndoStep: true);
         Document.Pixels = layer;
         Document.PixelsVisible = visible;
     }

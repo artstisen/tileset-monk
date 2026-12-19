@@ -68,8 +68,10 @@ public sealed partial class MonkApp
         WriteFile(path, () =>
         {
             save(_session.Document, path, options);
+            ForgetOtherDrawings();
+            _written.Add(path);
             Say($"Exported {path}");
-        });
+        }, IsWritten(path));
     }
 
     private static double Fraction(string text) =>

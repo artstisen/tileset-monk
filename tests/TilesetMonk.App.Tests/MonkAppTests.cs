@@ -544,6 +544,149 @@ public sealed class MonkAppTests : IDisposable
         Assert.Equal(0xFFFFFFu, app.Session.CanvasColor);
     }
 
+    [Fact]
+    public void Step_AnotherCommandTypedAtAQuestion_MeansNoAndIsTyped()
+    {
+        var app = Start(out var canvas);
+        var path = Path.Combine(_folder, "art.tmonk");
+        File.WriteAllText(path, "mine");
+        Type(app, $"save {path}");
+
+        TypeKeys(app, "fill my");
+
+        Assert.Equal("mine", File.ReadAllText(path));
+        Assert.Contains("> fill my", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("y", "y")]
+    [InlineData("Y", "Y")]
+    public void Step_YesTyped_AnswersAndIsNotTyped(string letter, string typed)
+    {
+        var app = Start(out var canvas);
+        var path = Path.Combine(_folder, "art.tmonk");
+        File.WriteAllText(path, "mine");
+        Type(app, $"save {path}");
+
+        app.Step(new KeyEvent(Key.Y));
+        app.Step(new TextEvent(letter));
+
+        Assert.NotEqual("mine", File.ReadAllText(path));
+        Assert.DoesNotContain($"> {typed}", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_QuitOrCloseWithUnsavedWork_AsksFirst()
+    {
+        var app = Start(out var canvas);
+        Assert.False(canvas.InterceptClose);
+        app.Session.Paint(1, 1, checkpoint: true);
+        app.Step(new TextEvent("quit"));
+        Assert.True(canvas.InterceptClose);
+
+        Assert.True(app.Step(new KeyEvent(Key.Enter)));
+        Assert.True(app.Step(new KeyEvent(Key.Enter)));
+        Assert.True(app.Step(new KeyEvent(Key.N)));
+        Assert.True(app.Step(new TextEvent("n")));
+        Assert.True(app.Step(new CloseRequestedEvent()));
+        Assert.Contains("y/n", Screen(canvas), StringComparison.Ordinal);
+
+        // Closing again asks again, also over another question.
+        Assert.True(app.Step(new CloseRequestedEvent()));
+        Assert.False(app.Step(new KeyEvent(Key.Y)));
+    }
+
+    [Fact]
+    public void Step_QuitWithNothingUnsaved_Leaves()
+    {
+        var app = Start(out var canvas);
+        Type(app, $"open {SavePicture("photo.png")}");
+        Assert.False(canvas.InterceptClose);
+
+        Assert.False(app.Step(new CloseRequestedEvent()));
+    }
+
+    [Fact]
+    public void Step_ClearAfterAnotherPictureOrAnUndonePixel_NeedsNoQuestion()
+    {
+        var app = Start(out var canvas);
+        Type(app, $"open {SavePicture("a.png")}");
+        Type(app, "metadata title T");
+        Type(app, $"open {SavePicture("b.png")}");
+        app.Session.DrawPixels([(1, 1)], 0xFF0000, checkpoint: true);
+        Type(app, "undo");
+
+        Click(app, canvas, " Clear ");
+
+        Assert.Null(app.Session.SourceImage);
+    }
+
+    [Fact]
+    public void Step_ClearAfterUndoBroughtPixelsBack_AsksFirst()
+    {
+        var app = Start(out var canvas);
+        Type(app, $"open {SavePicture("a.png")}");
+        app.Session.DrawPixels([(1, 1)], 0xFF0000, checkpoint: true);
+        Type(app, "clear");
+        Type(app, "undo");
+
+        Click(app, canvas, " Clear ");
+
+        Assert.False(app.Session.Document.Pixels.IsEmpty);
+        app.Step(new KeyEvent(Key.N));
+        Type(app, "metadata title T");
+        Type(app, "pixels clear");
+        Type(app, "undo");
+        Type(app, "undo");
+        Assert.True(app.Session.HasUnsavedChanges);
+    }
+
+    [Fact]
+    public void Step_TilesAddedOverUnsavedEdits_AsksAndNoOnlyAddsThem()
+    {
+        var app = Start(out var canvas);
+        Type(app, $"open {SavePicture("a.png")}");
+        app.Session.Paint(1, 1, checkpoint: true);
+        var before = app.Session.Document.Cells.ToArray();
+
+        Type(app, "tiles letters");
+        Assert.Contains("y/n", Screen(canvas), StringComparison.Ordinal);
+        app.Step(new KeyEvent(Key.N));
+        Assert.Equal(before, app.Session.Document.Cells.ToArray());
+        Assert.Equal(2, app.Session.Library.Count);
+
+        Type(app, "tiles reset");
+        app.Step(new KeyEvent(Key.Y));
+        Assert.NotEqual(before, app.Session.Document.Cells.ToArray());
+        Assert.Equal(3, app.Session.Library.Count);
+    }
+
+    [Fact]
+    public void Step_SavetilesOfAnotherTileset_AsksAgain()
+    {
+        var app = Start(out _);
+        var path = Path.Combine(_folder, "x.tiles");
+        Type(app, $"savetiles {path}");
+        var before = File.ReadAllText(path);
+        Type(app, "tileset add");
+        Type(app, "newtile q");
+        Type(app, "done");
+
+        Type(app, $"savetiles {path}");
+
+        Assert.Equal(before, File.ReadAllText(path));
+    }
+
+    // Letter by letter, as a keyboard sends it: a key press and then the text.
+    private static void TypeKeys(MonkApp app, string text)
+    {
+        foreach (var letter in text)
+        {
+            app.Step(new KeyEvent(letter == ' ' ? Key.Space : Key.A + (letter - 'a')));
+            app.Step(new TextEvent(letter.ToString()));
+        }
+    }
+
     private int SavedFiles(string store, string pattern) => Directory.GetFiles(Path.Combine(_folder, "data", store), pattern).Length;
 
     private string SavePicture(string name)

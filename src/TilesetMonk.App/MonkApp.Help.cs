@@ -128,7 +128,7 @@ public sealed partial class MonkApp
         "  zoom in|out|reset|fit|<n>   zoom the drawing (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0, or - + Fit",
         "                              under it): n screen pixels a tile pixel; the panel keeps its size",
         "  ui size in|out|reset|<size> the size of the whole screen's text (the font size, 6 to 72)",
-        "  quit",
+        "  quit                        close the app (asks y/n first when there are unsaved changes)",
         "File names may contain spaces; ~ is the home folder. Quote a name to end it early: \"my file.png\".",
         "Mouse: left paints, Alt+left erases, right picks tile and colors;",
         "  middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways). In the Pre tab, left picks a color to change.",
