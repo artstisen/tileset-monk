@@ -84,6 +84,9 @@ public sealed partial class Session
         return files with
         {
             ProjectPath = ProjectPath,
+
+            // Without a picture, the palette size is only a setting for the next one opened, and setting it is no undo step.
+            PaletteSize = SourceImage is null ? PaletteSize : files.PaletteSize,
             TileCount = TileCount,
             ShadeOffset = HasShades(snapshot.ColorOrigins) || HasShades(_colorOrigins) ? files.ShadeOffset : ShadeOffset,
             Preprocessing = Preprocessing,

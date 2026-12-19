@@ -2383,6 +2383,20 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public void Undo_PaletteSizeSetWithoutAPicture_KeepsIt()
+    {
+        var session = new Session(new Random(1));
+        session.Paint(1, 1, checkpoint: true);
+        session.ConvertToColors(8);
+
+        session.Undo();
+        Assert.Equal(8, session.PaletteSize);
+        session.Redo();
+
+        Assert.Equal(8, session.PaletteSize);
+    }
+
+    [Fact]
     public void HasUnsavedEdits_TileCountOrUndoAfterConverting_IsFalse()
     {
         var session = new Session(new Random(1)) { Columns = 8 };
