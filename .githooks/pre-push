@@ -6,10 +6,9 @@
 allowed_email="46990511+artstisen@users.noreply.github.com"
 
 # Paths that must never be committed (letter case alike): build output, releases (publish/), conversion output (out/), local settings, keys and
-# secrets, reports, debug symbols, and the pictures of others kept for local tests only (the screenshot, mosaic2 and the monk
-# pictures in test-data).
+# secrets, reports and debug symbols. Of test-data only the tiles that the tests read are committed (below).
 # The rules of the coding kit in .claude/ are committed on purpose; the local settings there are not.
-forbidden_paths='^out/|^publish/|(^|/)(bin|obj|\.vs|\.vscode|\.idea|TestResults|artifacts)/|(^|/)\.claude/settings\.local\.json$|(^|/)\.env(\..*)?$|\.(user|suo|pfx|p12|snk|key|pem|pdb|nupkg|snupkg|log)$|(^|/)(inspect|rider-report)\.xml$|^test-data/sk.*rmbillede|^test-data/mosaic2\.png$|^test-data/monk|^test-data/test-image|^test-data/social'
+forbidden_paths='^out/|^publish/|(^|/)(bin|obj|\.vs|\.vscode|\.idea|TestResults|artifacts)/|(^|/)\.claude/settings\.local\.json$|(^|/)\.env(\..*)?$|\.(user|suo|pfx|p12|snk|key|pem|pdb|nupkg|snupkg|log)$|(^|/)(inspect|rider-report)\.xml$'
 
 # (bytes, not characters: a line with a byte that is no character is searched too)
 export LC_ALL=C
@@ -68,7 +67,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
     # (a file renamed is a file added; -z: a name as it is, not in quotes)
     files=$(log --format= --name-only -z --diff-filter=AMT $range | tr '\000' '\n')
-    bad_files=$(printf '%s\n' "$files" | sort -u | grep -aiE "$forbidden_paths")
+    bad_files=$(printf '%s\n' "$files" | sort -u | grep -aiE "$forbidden_paths"
+        # (test-data: only the tiles that the tests read)
+        printf '%s\n' "$files" | sort -u | grep -ai '^test-data/' | grep -avE '^test-data/tile-example[0-9]+\.png$')
     if [ -n "$bad_files" ]; then
         echo "pre-push: these files must not be pushed:" >&2
         echo "$bad_files" | sed 's/^/  /' >&2

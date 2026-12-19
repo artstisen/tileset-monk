@@ -26,8 +26,9 @@ tests/
   AsciiCanvas.Core.Tests/  xUnit v3; the canvas core
   TilesetMonk.Core.Tests/  xUnit v3; uses the example tiles in test-data/ and a picture drawn in code (TestData.Picture)
   TilesetMonk.App.Tests/   command line, session (paint, undo, pick), screen geometry, the app without a window
-test-data/                 example tiles (tile-example1..8.png); local pictures (test-image*, monk*) are git-ignored
-tools/                     icon.py (icon), installer.iss (Windows), install-desktop.sh (Linux), notices.py (licenses in a release)
+test-data/                 example tiles (tile-example1..8.png); everything else in it is local and git-ignored
+tools/                     icon.py (icon), installer.iss (Windows), install-desktop.sh (Linux), notices.py (licenses in a release),
+                           screenshots.py (docs/screenshots, from local pictures)
 publish.ps1                builds the releases in publish/ (git-ignored)
 docs/ASCIICANVAS.md        where the canvas came from and how it differs from AsciiCanvas
 out/                       conversion output from manual runs (git-ignored)

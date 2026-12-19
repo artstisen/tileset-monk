@@ -11,6 +11,18 @@ Tileset Monk ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md); licenses in [THIRD-PAR
 dotnet run --project src/TilesetMonk.App -- path/to/picture.jpg
 ```
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Berlin at night, with the television tower in the middle and a smoking chimney at the left](docs/screenshots/river.png)<br>**Tiles tab**: a photo of Berlin at night, converted into tiles | ![A street in Berlin at night, with the moon between the houses](docs/screenshots/tiles.png)<br>**Tiles tab, closer**: a street in Berlin. Paint with tiles and colors, and adjust the palette |
+| ![Machu Picchu with the sky changed to orange](docs/screenshots/pre.png)<br>**Pre tab**: Machu Picchu with more contrast and the blue sky changed to orange, before it is converted | ![A monk drawn in pixels over colored tiles](docs/screenshots/pixel.png)<br>**Pixel tab**: draw pixels over the tiles |
+| ![A frame with center lines around the monk](docs/screenshots/out.png)<br>**Out tab**: crop what is exported, and give the picture a title | ![A corner of colored tiles with dark outlines, enlarged](docs/screenshots/detail.png)<br>**Up close**: every tile has two colors, here with an outline |
+| ![The mountain at Machu Picchu in tiles that look like stones](docs/screenshots/outline.png)<br>**Outline**: the mountain at Machu Picchu, with a thin line around every shape | ![Berlin at night in tiles with orange-brown outlines](docs/screenshots/outline-color.png)<br>**Colored outline**: the line can have any color |
+| ![Two tilesets side by side: shapes, and letters with digits](docs/screenshots/manager.png)<br>**Tileset manager**: arrange tiles, and take tiles from other sets | ![A tile of 3 x 5 pixels, enlarged, with a preview](docs/screenshots/tile-editor.png)<br>**Tile editor**: draw a tile, with a preview beside it |
+| ![The color editor over a street in Berlin](docs/screenshots/color-editor.png)<br>**Color editor**: choose a color, and see it in the drawing at once | ![Berlin at night in black and white](docs/screenshots/black-and-white.png)<br>**Black and white**: the same view of Berlin in two colors |
+| ![The help with a list of commands](docs/screenshots/help.png)<br>**Help**: F1 shows all commands and keys | The photo of Machu Picchu in Peru was taken on a trip in 2026, the others in Berlin, all by the author of Tileset Monk. |
+
 ## Install
 
 The releases have .NET in them, so nothing else has to be installed. `<version>` is the version, such as 0.1.0.

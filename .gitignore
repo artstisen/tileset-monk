@@ -37,9 +37,6 @@ out/
 # Release builds (publish.ps1)
 publish/
 
-# Third-party pictures kept for local testing only, never committed
-test-data/Sk*rmbillede*
-test-data/mosaic2.png
-test-data/monk*
-test-data/test-image*
-test-data/social*
+# Pictures, projects and tilesets kept for local use only, never committed: only the tiles that the tests read are
+test-data/*
+!test-data/tile-example*.png

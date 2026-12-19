@@ -49,6 +49,8 @@ stopped (the window closed, the computer turned off).
   Avalonia is updated, put the `NOTICE.md` of the new version there (the script stops without it, and on a package it has no
   license for)
 - The `AppId` in `tools/installer.iss` never changes: a new version replaces the one installed by it
+- The screenshots of the README are made by `tools/screenshots.py` from the build in `publish/win-x64` and the author's pictures in
+  `test-data`, which stay local: run it again after a change of the screens, and leave the computer alone meanwhile
 - Before a release is published, start the build on Windows and on Linux, and search the unpacked archives as the files below
 
 ## Publishing
@@ -73,7 +75,8 @@ private goes up.
       name allowed is the author's in a license or copyright line)
     - the commits: `git log --format="%h %an <%ae> | %cn <%ce>" origin/main..`: every address must be the GitHub address
   - **Only files of the project**: no files of the computer it was made on (scratch files, scripts and tryouts of a session,
-    logs, `out/`, `inspect.xml`, `.claude/settings.local.json`), and no pictures of others or private photos: the screenshot, `mosaic2.png`, `test-image*` and the
-    `monk*` pictures in `test-data` stay local (`.gitignore`), and the tests draw the pictures they need. Files that must never come along go in `.gitignore` and in the hook's list in the same change
+    logs, `out/`, `inspect.xml`, `.claude/settings.local.json`), and no pictures of others or private photos: of `test-data`, only
+    the `tile-example*.png` that the tests read are committed, and everything else in it stays local (`.gitignore` and the hook); the
+    tests draw the pictures they need. Files that must never come along go in `.gitignore` and in the hook's list in the same change
 - **A commit with a wrong email** is fixed before pushing by rewriting it (`git filter-branch --env-filter` setting
   `GIT_AUTHOR_EMAIL` and `GIT_COMMITTER_EMAIL`, on the unpushed range only). Once pushed, rewriting needs a force push: ask first
