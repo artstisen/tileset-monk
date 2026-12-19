@@ -3,6 +3,23 @@ namespace TilesetMonk.App.Tests;
 public sealed class CommandLineTests
 {
     [Fact]
+    public void Backspace_Emoji_RemovesItWhole()
+    {
+        var line = new CommandLine();
+        line.Insert("a\U0001F600b");
+        line.MoveCaret(-1);
+
+        line.Backspace();
+        Assert.Equal(("ab", 1), (line.Text, line.Caret));
+
+        line.Insert("\U0001F600");
+        line.MoveCaret(-1);
+        Assert.Equal(1, line.Caret);
+        line.Delete();
+        Assert.Equal("ab", line.Text);
+    }
+
+    [Fact]
     public void Insert_AtCaret_InsertsAndMovesCaret()
     {
         var line = new CommandLine();

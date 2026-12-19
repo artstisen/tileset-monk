@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SkiaSharp;
 
 namespace TilesetMonk;
@@ -69,8 +70,11 @@ public static class ImageFile
         SavePng(bitmap, path);
     }
 
-    /// <summary>Decodes to unpremultiplied RGBA, so pixel bytes are R, G, B, A on every platform.</summary>
-    internal static SKBitmap DecodeRgba(Stream stream)
+    /// <summary>
+    /// Decodes to unpremultiplied RGBA, so pixel bytes are R, G, B, A on every platform, and turns a photo upright that was saved
+    /// as the camera was held (the orientation in its EXIF data).
+    /// </summary>
+    internal static SKBitmap DecodeRgba(Stream stream, long maxPixels = MaxPixels)
     {
         ArgumentNullException.ThrowIfNull(stream);
         using var data = SKData.Create(stream);
@@ -80,10 +84,10 @@ public static class ImageFile
             throw new InvalidDataException("The data is not a picture in a known format.");
         }
 
-        if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
+        if ((long)codec.Info.Width * codec.Info.Height > maxPixels)
         {
             throw new InvalidDataException(
-                $"The picture is {codec.Info.Width}x{codec.Info.Height} pixels; at most 100 megapixels are allowed.");
+                $"The picture is {codec.Info.Width}x{codec.Info.Height} pixels; at most {maxPixels / 1_000_000} megapixels are allowed.");
         }
 
         var info = codec.Info.WithColorType(SKColorType.Rgba8888).WithAlphaType(SKAlphaType.Unpremul);
@@ -95,7 +99,40 @@ public static class ImageFile
             throw new InvalidDataException($"The picture could not be decoded ({result}).");
         }
 
-        return bitmap;
+        return codec.EncodedOrigin == SKEncodedOrigin.TopLeft ? bitmap : Upright(bitmap, codec.EncodedOrigin);
+    }
+
+    // The origin says where the first row and column of the file belong, such as RightTop: the first row is the right side.
+    private static SKBitmap Upright(SKBitmap saved, SKEncodedOrigin origin)
+    {
+        using (saved)
+        {
+            var (width, height) = (saved.Width, saved.Height);
+            var turned = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+            var upright = new SKBitmap(turned ? saved.Info.WithSize(height, width) : saved.Info);
+            var source = MemoryMarshal.Cast<byte, uint>(saved.GetPixelSpan());
+            var target = MemoryMarshal.Cast<byte, uint>(upright.GetPixelSpan());
+            for (var y = 0; y < upright.Height; y++)
+            {
+                for (var x = 0; x < upright.Width; x++)
+                {
+                    var (fromX, fromY) = origin switch
+                    {
+                        SKEncodedOrigin.TopRight => (width - 1 - x, y),
+                        SKEncodedOrigin.BottomRight => (width - 1 - x, height - 1 - y),
+                        SKEncodedOrigin.BottomLeft => (x, height - 1 - y),
+                        SKEncodedOrigin.LeftTop => (y, x),
+                        SKEncodedOrigin.RightTop => (y, height - 1 - x),
+                        SKEncodedOrigin.RightBottom => (width - 1 - y, height - 1 - x),
+                        SKEncodedOrigin.LeftBottom => (width - 1 - y, x),
+                        _ => (x, y),
+                    };
+                    target[(y * upright.Width) + x] = source[(fromY * width) + fromX];
+                }
+            }
+
+            return upright;
+        }
     }
 
     internal static void SavePng(SKBitmap bitmap, string path, ExportMetadata? metadata = null)

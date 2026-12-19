@@ -171,6 +171,16 @@ public sealed class SvgExporterTests
     }
 
     [Fact]
+    public void SvgWrite_TileNameXmlCannotHold_IsStillValid()
+    {
+        var document = new TileDocument(
+            new Tileset([new Tile("a" + (char)1 + (char)0xD83D, TileMask.Parse("#.."))]), new Palette([0x000000, 0xFFFFFF]), 2, 1);
+        document[0, 0] = new TileCell(0, 1, 0);
+
+        Assert.NotNull(XDocument.Parse(ToSvg(document, new ExportOptions())).Root);
+    }
+
+    [Fact]
     public void SvgWrite_Metadata_HasTitleAndDescription()
     {
         var svg = ToSvg(TestData.SampleDocument(), new ExportOptions { Metadata = new ExportMetadata { Software = "Tileset Monk 1.2.3", Title = "Monk & <tiles>" } });

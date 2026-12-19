@@ -17,6 +17,9 @@ public static class ProjectFile
     /// <summary>The format name written into tileset files.</summary>
     public const string TilesetFormat = "tileset-monk/tileset/1";
 
+    /// <summary>The most colored pixels a project's pixel layer may have, so a small forged file cannot use up the memory.</summary>
+    public const long MaxLayerPixels = 100_000_000;
+
     /// <summary>Writes a project. A source picture is stored relative to the project file when it is on the same drive.</summary>
     /// <param name="project">The project.</param>
     /// <param name="path">The file to write; it is replaced if it exists.</param>
@@ -86,7 +89,10 @@ public static class ProjectFile
                     frame.Y,
                     frame.Style.ToString().ToLowerInvariant(),
                     frame.EdgeColor is { } edge ? ColorMath.ToHex(edge) : null),
-            project.Title);
+            project.Title,
+            project.Shades is { } shades
+                ? [.. shades.OrderBy(shade => shade.Key).Select(shade => string.Create(CultureInfo.InvariantCulture, $"{shade.Key}:{shade.Value}"))]
+                : null);
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
 
@@ -127,16 +133,39 @@ public static class ProjectFile
 
         if (dto.Pixels is { } pixels)
         {
-            document.Pixels = document.Pixels.With(Required(pixels.Rows, "A row of pixels is missing.").SelectMany(row => ParsePixels(row, document.Pixels)));
+            document.Pixels = PixelLayer.FromRuns(
+                document.Columns, document.Rows, tileset.Width, tileset.Height, ParsePixels(Required(pixels.Rows, "A row of pixels is missing."), document.Pixels));
             document.PixelsVisible = pixels.Visible;
         }
 
         var folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
-        var source = dto.SourceImage is null ? null : Path.GetFullPath(Path.Combine(folder, dto.SourceImage));
+        var source = dto.SourceImage is { } image ? Guard(() => Path.GetFullPath(Path.Combine(folder, image))) : null;
         var conversion = dto.Conversion is null
             ? null
             : ConversionOf(dto.Conversion);
-        return new TileProject(document, source, conversion, dto.ShadeOffset, dto.Frame is null ? null : FrameOf(dto.Frame), dto.Title);
+        return new TileProject(document, source, conversion, dto.ShadeOffset, dto.Frame is null ? null : FrameOf(dto.Frame), dto.Title, ShadesOf(dto.Shades, palette.Count));
+    }
+
+    private static Dictionary<int, int>? ShadesOf(List<string?>? items, int colors)
+    {
+        if (items is null)
+        {
+            return null;
+        }
+
+        var shades = new Dictionary<int, int>();
+        foreach (var item in Required(items, "A shade is missing."))
+        {
+            var parts = item.Split(':');
+            if (parts.Length != 2 || !TryParseCount(parts[0], out var color) || !TryParseCount(parts[1], out var made)
+                || color >= colors || made >= colors || !shades.TryAdd(color, made))
+            {
+                throw new InvalidDataException($"'{Start(item)}' is not a shade; expected <palette color>:<the color it is made from>, each once.");
+            }
+        }
+
+        Expect(!shades.Values.Any(shades.ContainsKey), "A shade cannot be made from another shade.");
+        return shades;
     }
 
     private static ExportFrame FrameOf(FrameDto dto)
@@ -237,33 +266,51 @@ public static class ProjectFile
                         CultureInfo.InvariantCulture,
                         $"{row.Key}: {string.Join(' ', row.Select(run => string.Create(CultureInfo.InvariantCulture, $"{run.X}x{run.Length}{ColorMath.ToHex(run.Color)}")))}"))]);
 
-    private static IEnumerable<(int X, int Y, uint? Color)> ParsePixels(string row, PixelLayer layer)
+    // Rows and runs come in order and never overlap, as they are written, so a small file cannot ask for endless work.
+    private static IEnumerable<PixelRun> ParsePixels(List<string> rows, PixelLayer layer)
     {
-        var parts = row.Split(':');
-        if (parts.Length != 2 || !TryParseCount(parts[0], out var y) || y >= layer.Height)
+        var last = -1;
+        long total = 0;
+        foreach (var row in rows)
         {
-            throw new InvalidDataException($"'{row}' is not a row of pixels; expected 'row: <first>x<count>#rrggbb ...' within the drawing.");
-        }
+            var parts = row.Split(':');
+            if (parts.Length != 2 || !TryParseCount(parts[0], out var y) || y >= layer.Height || y <= last)
+            {
+                throw new InvalidDataException($"'{Start(row)}' is not a row of pixels; expected 'row: <first>x<count>#rrggbb ...' within the drawing, in order.");
+            }
 
-        foreach (var run in parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            last = y;
+            foreach (var run in ParseRuns(parts[1], y, layer.Width))
+            {
+                total += run.Length;
+                Expect(total <= MaxLayerPixels, $"The drawing has more than {MaxLayerPixels / 1_000_000} million pixels over the tiles.");
+                yield return run;
+            }
+        }
+    }
+
+    private static IEnumerable<PixelRun> ParseRuns(string text, int y, int width)
+    {
+        var next = 0;
+        foreach (var run in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
             var times = run.IndexOf('x', StringComparison.Ordinal);
             var hash = run.IndexOf('#', StringComparison.Ordinal);
             if (times < 1 || hash < times
                 || !TryParseCount(run[..times], out var x)
                 || !TryParseCount(run[(times + 1)..hash], out var length)
-                || length < 1 || x >= layer.Width || length > layer.Width - x)
+                || length < 1 || x < next || x >= width || length > width - x)
             {
-                throw new InvalidDataException($"'{run}' is not a run of pixels in row {parts[0]}; expected <first>x<count>#rrggbb within the drawing.");
+                throw new InvalidDataException($"'{Start(run)}' is not a run of pixels in row {y}; expected <first>x<count>#rrggbb within the drawing, in order.");
             }
 
-            var color = ParseColor(run[hash..]);
-            for (var i = 0; i < length; i++)
-            {
-                yield return (x + i, y, color);
-            }
+            next = x + length;
+            yield return new PixelRun(x, y, length, ParseColor(run[hash..]));
         }
     }
+
+    // Enough of a text from a file for a message.
+    private static string Start(string text) => text.Length <= 60 ? text : text[..60] + "...";
 
     private static bool TryParseCount(string text, out int value) =>
         int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);

@@ -9,6 +9,9 @@ public sealed class PixelStamp
     // A picture is only brought back when both sides stay at least this long: a few large areas of one color are no enlarged pixels.
     private const int SmallestSide = 8;
 
+    /// <summary>The most pixels a picture to stamp may have: it is put on a drawing pixel for pixel, so a photo is of no use.</summary>
+    public const long MaxPixels = 16_000_000;
+
     private readonly uint?[] _pixels;
 
     /// <summary>Makes a stamp of pixels, row by row from the top-left.</summary>
@@ -60,12 +63,12 @@ public sealed class PixelStamp
     /// <summary>Reads a picture file. Pixels that are at least half transparent are left out.</summary>
     /// <param name="path">The file to read.</param>
     /// <returns>The stamp.</returns>
-    /// <exception cref="InvalidDataException">The file is not a picture, or all of it is transparent.</exception>
+    /// <exception cref="InvalidDataException">The file is not a picture, all of it is transparent, or it has more than <see cref="MaxPixels"/> pixels.</exception>
     public static PixelStamp Load(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         using var stream = File.OpenRead(path);
-        using var bitmap = ImageFile.DecodeRgba(stream);
+        using var bitmap = ImageFile.DecodeRgba(stream, MaxPixels);
         var source = bitmap.GetPixelSpan();
         var pixels = new uint?[bitmap.Width * bitmap.Height];
         for (var i = 0; i < pixels.Length; i++)

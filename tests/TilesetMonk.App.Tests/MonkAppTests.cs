@@ -106,6 +106,150 @@ public sealed class MonkAppTests : IDisposable
         Assert.Equal(40, app.Session.Document.Pixels.Width);
     }
 
+    [Fact]
+    public void Step_HelpInANarrowWindow_LeavesThePanelAlone()
+    {
+        var app = Start(out var canvas, columns: 100);
+        var panel = PanelOf(canvas);
+
+        app.Step(new KeyEvent(Key.F1));
+
+        Assert.Contains("Tileset Monk v", Screen(canvas), StringComparison.Ordinal);
+        Assert.Equal(panel, PanelOf(canvas));
+    }
+
+    [Fact]
+    public void Step_HelpAtTheStartSize_ShowsEveryLineWhole()
+    {
+        var app = Start(out var canvas);
+        app.Step(new KeyEvent(Key.F1));
+        var view = new ScreenLayout(canvas.Columns, canvas.Rows, 24, 32).View;
+
+        // The scroll buttons are at the right of the first and the last row: no line may reach them.
+        for (var page = 0; page < 10; page++)
+        {
+            for (var row = view.Y + 1; row < view.Bottom; row++)
+            {
+                Assert.Equal(" ", canvas.GetCell(view.Right - 5, row).Rune.ToString());
+            }
+
+            app.Step(new KeyEvent(Key.PageDown));
+        }
+    }
+
+    [Theory]
+    [InlineData(80, 20)]
+    [InlineData(150, 14)]
+    public void Step_ManagerInALowWindow_TakesArrowKeys(int columns, int rows)
+    {
+        var app = Start(out var canvas, columns, rows);
+        Type(app, "tileset manage");
+
+        app.Step(new KeyEvent(Key.Right));
+
+        Assert.DoesNotContain("did not work", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_HelpOverTheColorEditor_KeepsKeysFromIt()
+    {
+        var app = Start(out _);
+        var color = app.Session.Colors[1];
+        Type(app, "color 1");
+
+        foreach (var key in (Key[])[Key.F1, Key.Up, Key.Up, Key.Enter])
+        {
+            app.Step(new KeyEvent(key));
+        }
+
+        Assert.Equal(color, app.Session.Colors[1]);
+    }
+
+    [Fact]
+    public void Step_ColorEditorClosedWhileACodeIsTyped_ClearsTheCommandLine()
+    {
+        var app = Start(out var canvas);
+        Type(app, "color 1");
+        Click(app, canvas, " Hex ");
+        app.Step(new TextEvent("ff00"));
+        Assert.Contains("ff00", Screen(canvas), StringComparison.Ordinal);
+
+        Click(app, canvas, " Done ");
+
+        Assert.DoesNotContain("ff00", Screen(canvas).Split('\n')[^2], StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("out size", "out size <WxH>")]
+    [InlineData("out center now", "out center")]
+    [InlineData("out edge", "out edge <#rrggbb>|auto")]
+    [InlineData("out at 12", "such as 12,30")]
+    public void Step_OutSettingWithoutItsValue_SaysHowToWriteIt(string command, string expected)
+    {
+        var app = Start(out var canvas);
+
+        Type(app, command);
+
+        Assert.Contains(expected, Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_OutSettings_AllowSpacesAndFilesNamedAsOne()
+    {
+        var app = Start(out _);
+
+        Type(app, "out size 300 x 200");
+        Type(app, "out at 12, 30");
+        Type(app, $"out {Path.Combine(_folder, "size big.png")}");
+
+        Assert.Equal((300, 200, 12, 30), (app.Session.Frame.Width, app.Session.Frame.Height, app.Session.Frame.X, app.Session.Frame.Y));
+        Assert.True(File.Exists(Path.Combine(_folder, "size big.png")));
+    }
+
+    [Theory]
+    [InlineData("The \"Big\" One", "The \"Big\" One")]
+    [InlineData("\"Whole\"", "Whole")]
+    [InlineData("  two  spaces", "two  spaces")]
+    public void Step_TitleWithQuotes_KeepsThem(string typed, string title)
+    {
+        var app = Start(out _);
+
+        Type(app, $"metadata title {typed}");
+
+        Assert.Equal(title, app.Session.Title);
+    }
+
+    [Fact]
+    public void Step_OffsetClickAtTheLimit_LeavesTheNextClickItsUndoStep()
+    {
+        var app = Start(out var canvas);
+        Type(app, "fill");
+        Type(app, "fill offset 10");
+        var layout = new ScreenLayout(canvas.Columns, canvas.Rows, app.Session.Tiles.Count, app.Session.Colors.Count);
+        var row = Enumerable.Range(0, canvas.Rows).First(y => layout.ShadeOffsetButtonAt(canvas.Columns - 2, y) is not null || Enumerable.Range(0, canvas.Columns).Any(x => layout.ShadeOffsetButtonAt(x, y) is not null));
+        int ColumnOf(int step) => Enumerable.Range(0, canvas.Columns).First(x => layout.ShadeOffsetButtonAt(x, row) == step);
+        Mouse(app, MouseAction.Press, ColumnOf(1), row);
+
+        Mouse(app, MouseAction.Press, ColumnOf(-1), row);
+        app.Step(new KeyEvent(Key.Z, KeyModifiers.Control));
+
+        Assert.Equal(10, app.Session.ShadeOffset);
+    }
+
+    private static string PanelOf(CellCanvas canvas) =>
+        string.Join('\n', Screen(canvas).Split('\n')[1..^5].Select(line => line[^29..]));
+
+    // A click on a text of the screen, such as a button.
+    private static void Click(MonkApp app, CellCanvas canvas, string text)
+    {
+        var lines = Screen(canvas).Split('\n');
+        var row = Array.FindIndex(lines, line => line.Contains(text, StringComparison.Ordinal));
+        Assert.True(row >= 0, $"'{text}' is not on the screen.");
+        var column = lines[row].IndexOf(text, StringComparison.Ordinal) + 1;
+        Mouse(app, MouseAction.Press, column, row);
+        Mouse(app, MouseAction.Release, column, row);
+    }
+
     private MonkApp Start(out CellCanvas canvas, int columns = 150, int rows = 48, CellSize? cell = null)
     {
         canvas = new CellCanvas(columns, rows);

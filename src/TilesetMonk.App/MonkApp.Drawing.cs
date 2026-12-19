@@ -52,10 +52,7 @@ public sealed partial class MonkApp
             _colorEditor = null;
         }
 
-        if (_colorEditor is null)
-        {
-            _hexInput = false;
-        }
+        EndHexInputWithoutEditor();
 
         // The tileset manager belongs to the Tiles tab, and a color editor opened takes its place.
         if (_tab != PanelTab.Tiles || _colorEditor is not null)
@@ -148,6 +145,7 @@ public sealed partial class MonkApp
         var tile = tileset[index];
         var grid = layout.Editor(tileset.Width, tileset.Height);
         var view = layout.View;
+        using var clip = canvas.PushClip(view);
         canvas.Write(view.X + 2, view.Y, $"Tile {index}: {tile.Name}", new CellStyle(UiColors.Accent, UiColors.Panel));
         canvas.Write(layout.EditorDoneColumn, view.Y, " Done ", UiColors.ButtonActive);
 
@@ -281,6 +279,7 @@ public sealed partial class MonkApp
     private void DrawHelp(ScreenLayout layout)
     {
         var view = layout.View;
+        using var clip = canvas.PushClip(view);
         var rows = layout.HelpRows;
         var last = Math.Max(0, _helpLines.Length - rows);
         _helpTop = Math.Clamp(_helpTop, 0, last);

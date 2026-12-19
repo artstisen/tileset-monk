@@ -87,6 +87,21 @@ public sealed class ParsedCommand
         return _line[_words[from + 1].Start.._words[end].End].Replace("\"", string.Empty, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The arguments from <paramref name="from"/> on as typed, quotes too, for a text that is no file name. Quotes around all of it
+    /// are removed.
+    /// </summary>
+    public string TextAsTyped(int from)
+    {
+        if (from >= Count)
+        {
+            return string.Empty;
+        }
+
+        var text = _line[_words[from + 1].Start..].Trim();
+        return text.Length >= 2 && text[0] == '"' && text.IndexOf('"', 1) == text.Length - 1 ? text[1..^1].Trim() : text;
+    }
+
     /// <summary>The index of the first argument from <paramref name="from"/> on that is a <c>name=value</c> setting (not quoted), or <see cref="Count"/>.</summary>
     public int FirstSetting(int from)
     {

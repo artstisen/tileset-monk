@@ -14,9 +14,13 @@ public static class DataFolder
     public const string TilesetFile = "tileset.tiles";
 
     /// <summary>The data folder for this program.</summary>
+    /// <remarks>
+    /// On Linux, the folder for application data (~/.config) need not exist yet: without DoNotVerify the name comes back empty, and
+    /// the data would go in the folder the program is started from.
+    /// </remarks>
     public static string Resolve() => Resolve(
         AppContext.BaseDirectory,
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TilesetMonk", "data"));
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "TilesetMonk", "data"));
 
     /// <summary>The <c>data</c> folder in <paramref name="programFolder"/> if it can be written to; otherwise <paramref name="fallback"/>.</summary>
     /// <exception cref="IOException">Neither folder can be made.</exception>

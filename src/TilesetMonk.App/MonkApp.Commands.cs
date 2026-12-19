@@ -22,7 +22,7 @@ public sealed partial class MonkApp
         "                              unsaved changes would be lost",
         "  colors <n>                  palette size for conversion, 1-240 (converts again)",
         "  colors from <file>          take the palette of another picture or project as the picture palette, and",
-        "                              keep it for this picture; tiles stay, cells of that palette get the nearest new colors",
+        "                              keep it for this picture; tiles stay, cells of that palette get the nearest colors",
         "  saturation|hue|lightness <change>   change the whole palette: % saturation, degrees of hue,",
         "                              points of lightness (saturation -20, hue 10, lightness 5);",
         "                              or click Sat, Hue or Light in the panel, then - and +",
@@ -36,7 +36,7 @@ public sealed partial class MonkApp
         "                              the middle; edge=#101010 is the color around it. With scale=8 too, the picture is a",
         "                              frame that crops the drawing: in the middle, or at=12,30 (its corner in tile pixels)",
         "  metadata title|author|copyright <text>  texts written into exported files, with the program's name; metadata",
-        "                              shows them, without a text removes one, and metadata clear removes them all (or click",
+        "                              shows them, without a text removes one, and metadata clear removes all (or click",
         "                              them in the Out tab). The title goes with the project, the others with the app",
         "Preprocess (the Pre tab)",
         "  tab pre|tiles|pixel|out     show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
@@ -113,7 +113,7 @@ public sealed partial class MonkApp
         "  pixels fill|pick            fill up to the pixels drawn, or take a color from the drawing",
         "  pixels color <#rrggbb>      draw in a color the palette does not have",
         "  stamp <picture>             put a small picture on the drawing, pixel for pixel, its transparent parts left",
-        "                              out (or Stamp): it follows the mouse; a click or Enter stamps, arrows move it, Esc ends",
+        "                              out (or Stamp): it follows the mouse; click or Enter stamps, arrows move, Esc ends",
         "  pixels show|hide|clear      show or hide the pixels, also in exports, or remove them all",
         "Output (the Out tab): a frame over the drawing that crops what is exported; the drawing stays as it is",
         "  out <file.png|file.svg>     export what is in the frame (or Export PNG and Export SVG in the tab)",
@@ -793,7 +793,7 @@ public sealed partial class MonkApp
             && int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var y)
             && x is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner && y is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner
                 ? (x, y)
-                : throw new FormatException($"'{text}' is not a corner; use x,y in tile pixels, such as at=12,30.");
+                : throw new FormatException($"'{text}' is not a corner; use x,y in tile pixels, such as 12,30.");
     }
 
     // A size typed as 1280x640.
@@ -805,7 +805,7 @@ public sealed partial class MonkApp
             && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var height)
             && width is >= 1 and <= PngExporter.MaxDimension && height is >= 1 and <= PngExporter.MaxDimension
                 ? (width, height)
-                : throw new FormatException($"'{text}' is not a size; use width x height in pixels, such as size=1280x640 (at most {PngExporter.MaxDimension} each way).");
+                : throw new FormatException($"'{text}' is not a size; use width x height in pixels, such as 1280x640 (at most {PngExporter.MaxDimension} each way).");
     }
 
     private void ConvertAgain(string what, Action convert)

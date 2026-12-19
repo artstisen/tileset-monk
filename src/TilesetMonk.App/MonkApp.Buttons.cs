@@ -40,6 +40,8 @@ public sealed partial class MonkApp
             return;
         }
 
+        // A color code being typed gives way to the command.
+        _hexInput = false;
         _buttonCycle = cycle;
         _commandLine.SetText(cycle.Suggestions[cycle.Index]);
         Say(cycle.Suggestions.Count > 1
@@ -65,7 +67,7 @@ public sealed partial class MonkApp
         _completionCycle = null;
         if (PathCompletion.Complete(_commandLine.Text) is not { } completion)
         {
-            Say("Tab completes file and folder names after open, save, export, colors from, tiles and savetiles.");
+            Say("Tab completes file and folder names after open, save, export, out, stamp, colors from, tiles and savetiles.");
             return;
         }
 

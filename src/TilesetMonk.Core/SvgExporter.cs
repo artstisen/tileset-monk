@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security;
 
 namespace TilesetMonk;
 
@@ -53,7 +52,7 @@ public static class SvgExporter
         {
             if (metadata.Title is not null)
             {
-                writer.WriteLine($"<title>{SecurityElement.Escape(metadata.Title)}</title>");
+                writer.WriteLine($"<title>{XmlText.Escape(metadata.Title)}</title>");
             }
 
             writer.WriteLine($"<metadata>{metadata.ToRdf()}</metadata>");
@@ -192,7 +191,7 @@ public static class SvgExporter
     private static void WriteTile(TextWriter writer, int index, Tile tile, ExportOptions options)
     {
         var mask = tile.Mask;
-        var name = SecurityElement.Escape(tile.Name);
+        var name = XmlText.Escape(tile.Name);
         if (options.Style == PixelStyle.Square)
         {
             writer.WriteLine(Invariant($"""<g id="t{index}"><title>{name}</title>"""));

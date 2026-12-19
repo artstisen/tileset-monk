@@ -7,10 +7,15 @@ namespace TilesetMonk;
 /// <param name="ShadeOffset">The offset (<see cref="ColorMath.Shade"/>) of the shades that empty cells were filled with.</param>
 /// <param name="Frame">The frame that crops exports, or null when none was chosen.</param>
 /// <param name="Title">The title written into exported files, or null.</param>
+/// <param name="Shades">
+/// Which palette colors are shades that empty cells were filled with, each with the palette color it is made from; null when the
+/// file does not say.
+/// </param>
 public sealed record TileProject(
     TileDocument Document,
     string? SourceImage = null,
     ConversionOptions? Conversion = null,
     double ShadeOffset = ColorMath.DefaultShadeOffset,
     ExportFrame? Frame = null,
-    string? Title = null);
+    string? Title = null,
+    IReadOnlyDictionary<int, int>? Shades = null);

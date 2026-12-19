@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using SkiaSharp;
 
 namespace TilesetMonk.Tests;
 
@@ -84,5 +85,42 @@ public sealed class ImageFileTests
         }
 
         return ~crc;
+    }
+
+    // A phone saves a picture as its sensor has it, and how to turn it. The picture here is 16 x 8 with a light top-left corner.
+    [Theory]
+    [InlineData(1, 16, 8, 0, 0)]
+    [InlineData(2, 16, 8, 15, 0)]
+    [InlineData(3, 16, 8, 15, 7)]
+    [InlineData(4, 16, 8, 0, 7)]
+    [InlineData(5, 8, 16, 0, 0)]
+    [InlineData(6, 8, 16, 7, 0)]
+    [InlineData(7, 8, 16, 7, 15)]
+    [InlineData(8, 8, 16, 0, 15)]
+    public void Load_TurnedPhoto_IsUpright(byte orientation, int width, int height, int x, int y)
+    {
+        using var bitmap = new SKBitmap(16, 8);
+        bitmap.Erase(SKColors.Black);
+        for (var i = 0; i < 16; i++)
+        {
+            bitmap.SetPixel(i % 4, i / 4, SKColors.White);
+        }
+
+        using var jpeg = bitmap.Encode(SKEncodedImageFormat.Jpeg, 100);
+        var bytes = jpeg.ToArray();
+
+        // After the first marker: an EXIF block with the orientation alone (tag 0x0112, one 16-bit number).
+        byte[] exif =
+        [
+            0xFF, 0xE1, 0, 34, (byte)'E', (byte)'x', (byte)'i', (byte)'f', 0, 0, (byte)'M', (byte)'M', 0, 42, 0, 0, 0, 8,
+            0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0,
+        ];
+        using var stream = new MemoryStream([.. bytes[..2], .. exif, .. bytes[2..]]);
+
+        var image = ImageFile.Load(stream);
+
+        Assert.Equal((width, height), (image.Width, image.Height));
+        Assert.True((image[x, y] & 0xFF) > 200);
+        Assert.True((image[width - 1 - x, height - 1 - y] & 0xFF) < 50);
     }
 }

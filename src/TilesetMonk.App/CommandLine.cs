@@ -23,21 +23,28 @@ public sealed class CommandLine
 
     public void Backspace()
     {
-        if (Caret > 0)
-        {
-            Text = Text.Remove(--Caret, 1);
-        }
+        var end = Caret;
+        MoveCaret(-1);
+        Text = Text.Remove(Caret, end - Caret);
     }
 
     public void Delete()
     {
-        if (Caret < Text.Length)
-        {
-            Text = Text.Remove(Caret, 1);
-        }
+        var start = Caret;
+        MoveCaret(1);
+        Text = Text.Remove(start, Caret - start);
+        Caret = start;
     }
 
-    public void MoveCaret(int delta) => Caret = Math.Clamp(Caret + delta, 0, Text.Length);
+    /// <summary>Moves the caret one character left (-1) or right (1). An emoji is two chars in the text, and never split.</summary>
+    public void MoveCaret(int step)
+    {
+        Caret = Math.Clamp(Caret + step, 0, Text.Length);
+        if (Caret > 0 && Caret < Text.Length && char.IsSurrogatePair(Text[Caret - 1], Text[Caret]))
+        {
+            Caret += step;
+        }
+    }
 
     public void Home() => Caret = 0;
 

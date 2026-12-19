@@ -71,6 +71,44 @@ public sealed class PixelLayer
         }
     }
 
+    /// <summary>
+    /// Creates a layer with runs of pixels. The parts of a run outside the layer are left out, and a later run replaces an earlier
+    /// one. Much faster than <see cref="With"/> for many pixels.
+    /// </summary>
+    /// <param name="columns">The number of columns of cells.</param>
+    /// <param name="rows">The number of rows of cells.</param>
+    /// <param name="cellWidth">The width of a tile in pixels.</param>
+    /// <param name="cellHeight">The height of a tile in pixels.</param>
+    /// <param name="runs">The pixels.</param>
+    /// <returns>The layer.</returns>
+    public static PixelLayer FromRuns(int columns, int rows, int cellWidth, int cellHeight, IEnumerable<PixelRun> runs)
+    {
+        ArgumentNullException.ThrowIfNull(runs);
+
+        // Filled in place, which is safe because no one else has the layer yet.
+        var layer = new PixelLayer(columns, rows, cellWidth, cellHeight);
+        foreach (var run in runs)
+        {
+            if (run.Y < 0 || run.Y >= layer.Height)
+            {
+                continue;
+            }
+
+            var end = (int)Math.Min((long)run.X + run.Length, layer.Width);
+            var x = Math.Max(run.X, 0);
+            while (x < end)
+            {
+                var row = layer._rows[run.Y / cellHeight] ??= new uint[]?[columns];
+                var cell = row[x / cellWidth] ??= new uint[cellWidth * cellHeight];
+                var count = Math.Min(end - x, cellWidth - (x % cellWidth));
+                cell.AsSpan(((run.Y % cellHeight) * cellWidth) + (x % cellWidth), count).Fill(Opaque | (run.Color & 0xFFFFFF));
+                x += count;
+            }
+        }
+
+        return layer;
+    }
+
     /// <summary>The layer with some pixels changed; pixels outside the layer are left out.</summary>
     /// <param name="pixels">Where, and the new color (null for transparent). A later one replaces an earlier one.</param>
     /// <returns>The changed layer, or this one when nothing changed.</returns>
@@ -126,8 +164,7 @@ public sealed class PixelLayer
     public PixelLayer Resized(int columns, int rows, int cellWidth, int cellHeight) =>
         (columns, rows, cellWidth, cellHeight) == (Columns, Rows, CellWidth, CellHeight)
             ? this
-            : new PixelLayer(columns, rows, cellWidth, cellHeight)
-                .With(Runs().SelectMany(run => Enumerable.Range(run.X, run.Length).Select(x => (x, run.Y, (uint?)run.Color))));
+            : FromRuns(columns, rows, cellWidth, cellHeight, Runs());
 
     /// <summary>The layer of a part of the cells, which it shares.</summary>
     internal PixelLayer Part(int column, int row, int columns, int rows) =>

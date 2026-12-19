@@ -225,4 +225,13 @@ public sealed class PngExporterTests : IDisposable
 
         return chunks;
     }
+
+    [Fact]
+    public void Render_LargerThanABitmapCanBe_SaysSo()
+    {
+        var error = Assert.Throws<ArgumentException>(() =>
+            PngExporter.Render(TestData.SampleDocument(), new ExportOptions { Size = (30000, 30000) }));
+
+        Assert.Contains("too large", error.Message, StringComparison.Ordinal);
+    }
 }

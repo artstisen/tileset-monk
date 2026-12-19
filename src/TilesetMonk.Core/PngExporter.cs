@@ -48,6 +48,13 @@ public static class PngExporter
                 $"The picture would be {width}x{height} pixels; at most {MaxDimension} each way. Use a smaller PixelSize.", nameof(options));
         }
 
+        // Skia holds a picture in one block of at most 2 GB, with 4 bytes a pixel.
+        if (width * height > int.MaxValue / 4)
+        {
+            throw new ArgumentException(
+                $"The picture would be {width}x{height} pixels, which is too large; at most {int.MaxValue / 4 / 1_000_000} megapixels.", nameof(options));
+        }
+
         var bitmap = new SKBitmap(new SKImageInfo((int)width, (int)height, SKColorType.Rgba8888, SKAlphaType.Opaque));
         using var canvas = new SKCanvas(bitmap);
         using var paint = new SKPaint();

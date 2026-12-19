@@ -416,12 +416,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             return true;
         }
 
-        // A color code waits only while its editor is open.
-        if (_hexInput && _colorEditor is null)
-        {
-            _hexInput = false;
-            _commandLine.Clear();
-        }
+        EndHexInputWithoutEditor();
 
         // The help is on top: Esc closes it and PageUp/PageDown scroll it, before any editor below gets the key.
         if (_showHelp && key.Key is Key.Escape or Key.PageUp or Key.PageDown)
@@ -443,7 +438,8 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             return true;
         }
 
-        if (_colorEditor is { } editor && !_hexInput && _commandLine.Text.Length == 0 && HandleColorEditorKey(editor, key.Key))
+        // The help covers the color editor, so keys for it wait until the help is closed.
+        if (_colorEditor is { } editor && !_showHelp && !_hexInput && _commandLine.Text.Length == 0 && HandleColorEditorKey(editor, key.Key))
         {
             return true;
         }
@@ -622,6 +618,16 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
                 EndStroke();
                 DropInManager(mouse, layout);
                 break;
+        }
+    }
+
+    // A color code waits only while the color editor is open; what was typed of it is no command.
+    private void EndHexInputWithoutEditor()
+    {
+        if (_hexInput && _colorEditor is null)
+        {
+            _hexInput = false;
+            _commandLine.Clear();
         }
     }
 
@@ -1140,8 +1146,11 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             // As the outline width, a row of clicks is one undo step. 0.1 a click, 1 with Shift.
             var step = (mouse.Modifiers & KeyModifiers.Shift) != 0 ? 1 : ColorMath.MinShadeOffset;
             var offset = Math.Clamp(_session.ShadeOffset + (offsetStep * step), ColorMath.MinShadeOffset, ColorMath.MaxShadeOffset);
+            var before = _session.ShadeOffset;
             _session.SetShadeOffset(offset, checkpoint: !_offsetRow);
-            _offsetRow = true;
+
+            // A click at the limit changes nothing and takes no undo step, so the next one still needs it.
+            _offsetRow |= !before.Equals(_session.ShadeOffset);
             SayShadeOffset();
             return;
         }
@@ -1160,7 +1169,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             var current = _session.Document.Outline;
             var width = Math.Clamp(Math.Round((current.Width + (widthStep * 0.05)) * 20) / 20, 0.05, TileOutline.MaxWidth);
             _session.SetOutline(current with { Visible = true, Width = width }, checkpoint: !_outlineRow);
-            _outlineRow = true;
+            _outlineRow |= current != _session.Document.Outline;
             Say(string.Create(CultureInfo.InvariantCulture, $"Outline width {width:0.00} of a tile pixel."));
             return;
         }

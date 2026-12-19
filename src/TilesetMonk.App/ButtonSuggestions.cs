@@ -72,8 +72,8 @@ public static class ButtonSuggestions
         {
             ActionButton.Open => $"open {folder}{separator}",
             ActionButton.Save => $"save {projectPath ?? Path.Combine(folder, name + ".tmonk")}",
-            ActionButton.ExportPng => $"export {Path.Combine(folder, name + "-tiles.png")}",
-            ActionButton.ExportSvg => $"export {Path.Combine(folder, name + "-tiles.svg")}",
+            ActionButton.ExportPng => $"export {Quoted(Path.Combine(folder, name + "-tiles.png"))}",
+            ActionButton.ExportSvg => $"export {Quoted(Path.Combine(folder, name + "-tiles.svg"))}",
             ActionButton.ColorsFrom => $"colors from {folder}{separator}",
             ActionButton.Stamp => $"stamp {folder}{separator}",
             ActionButton.OutPng => $"out {Path.Combine(folder, name + "-out.png")}",
@@ -81,6 +81,9 @@ public static class ButtonSuggestions
             _ => null,
         };
     }
+
+    // Export reads a word with = in it as a setting, but not between quotes.
+    private static string Quoted(string path) => path.Contains('=', StringComparison.Ordinal) ? $"\"{path}\"" : path;
 
     private static string? Example(ActionButton button) => button switch
     {

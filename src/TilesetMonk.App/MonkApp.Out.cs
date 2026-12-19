@@ -38,6 +38,9 @@ public sealed partial class MonkApp
     // The frame's corner and the tile pixel under the pointer when a drag began.
     private ((int X, int Y) Corner, (double X, double Y) Pointer) _frameDrag;
 
+    // The most pixels of that picture: as many as a 4K screen has.
+    private const long MaxFramedPixels = 3840 * 2160;
+
     // The picture of the drawing with the frame, kept while nothing in it changes; _imageVersion counts the changes of the drawing's.
     private (object Key, CanvasPicture Picture)? _framedPicture;
     private int _imageVersion;
@@ -146,8 +149,17 @@ public sealed partial class MonkApp
     {
         const string usage = "out <file.png|file.svg>, out size <WxH>, out scale <n>, out at <x,y>, out center, out lines on|off, out style square|gap|rounded, or out edge <#rrggbb>|auto";
         var args = parsed.Arguments;
-        var what = (args.Count > 0 ? args[0] : throw new FormatException($"Usage: {usage}.")).ToLowerInvariant();
-        var value = args.Count == 2 ? args[1] : string.Empty;
+        var file = args.Count > 0 ? parsed.Text(0).Trim() : throw new FormatException($"Usage: {usage}.");
+        if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+        {
+            // Also a file with a name that starts as a setting (size big.png).
+            ExportTo(ParsedCommand.ExpandPath(file), _session.Frame.ToOptions(Metadata()));
+            return;
+        }
+
+        // A value may be typed with spaces in it (1280 x 640).
+        var what = args[0].ToLowerInvariant();
+        var value = string.Concat(args.Skip(1));
         var frame = _session.Frame;
         switch (what)
         {
@@ -182,14 +194,25 @@ public sealed partial class MonkApp
                 _session.SetFrame(frame with { EdgeColor = value.Equals("auto", StringComparison.OrdinalIgnoreCase) ? null : HexArgument(value) });
                 break;
             default:
-                var path = PathArgument(parsed, 0, null, usage);
-                ExportTo(path, frame.ToOptions(Metadata()));
-                return;
+                throw new FormatException(what switch
+                {
+                    "size" => "Usage: out size <WxH>, such as out size 1280x640.",
+                    "scale" => "Usage: out scale <n>: the output pixels for each tile pixel.",
+                    "at" => "Usage: out at <x,y>: the corner of the frame in tile pixels, such as out at 12,30.",
+                    "center" => "Usage: out center.",
+                    "lines" => "Usage: out lines on|off.",
+                    "style" => "Usage: out style square|gap|rounded.",
+                    "edge" => "Usage: out edge <#rrggbb>|auto.",
+                    _ => "Export to a .svg or .png file: out <file>.",
+                });
         }
 
         SwitchTab(PanelTab.Out);
         Say(DescribeFrame());
     }
+
+    // The first characters of a text, without half an emoji at the end.
+    private static string Cut(string text, int length) => text[..(char.IsHighSurrogate(text[length - 1]) ? length - 1 : length)];
 
     private string?[] OutTexts() => [_session.Title, _author, _copyright];
 
@@ -207,7 +230,7 @@ public sealed partial class MonkApp
         const string usage = "metadata, metadata title|author|copyright [<text>], or metadata clear";
         if (parsed.Count > 0)
         {
-            var text = parsed.Text(1).Trim();
+            var text = parsed.TextAsTyped(1);
             if (text.Length > 0 && !ExportMetadata.IsValid(text))
             {
                 throw new FormatException($"A text is one line of at most {ExportMetadata.MaxLength} characters.");
@@ -301,7 +324,7 @@ public sealed partial class MonkApp
             canvas.Write(
                 layout.OutTextColumn,
                 layout.OutTextRow(i),
-                $" {(shown.Length > room - 2 ? shown[..(room - 3)] + "\u2026" : shown)} ".PadRight(room),
+                $" {(shown.Length > room - 2 ? Cut(shown, room - 3) + "\u2026" : shown)} ".PadRight(room),
                 texts[i] is null ? UiColors.ButtonDim : UiColors.Button);
         }
 
@@ -364,19 +387,29 @@ public sealed partial class MonkApp
             frame.Y * scale,
             (int)Math.Round(frame.TilePixelsWide * scale),
             (int)Math.Round(frame.TilePixelsHigh * scale));
-        var line = Math.Max(1, (int)Math.Round(2 * scale / _drawing.Zoom));
+
+        // A huge area zoomed far out has many pixels for each on the screen: some are left out, so a drag of the frame stays quick.
+        var shrink = 1;
+        while ((long)area.Item3 * area.Item4 / ((long)shrink * shrink) > MaxFramedPixels)
+        {
+            shrink++;
+        }
+
+        var line = Math.Max(shrink, (int)Math.Round(2 * scale / _drawing.Zoom));
         var edge = frame.EdgeOf(document);
-        object key = (_imageVersion, enlarge, area, frameAt, (line, _centerLines, edge));
+        object key = (_imageVersion, enlarge, area, shrink, frameAt, (line, _centerLines, edge));
         if (_framedPicture is not { } framed || !framed.Key.Equals(key))
         {
             var size = image.PixelSize;
             var drawingAt = (image.Cells.Column * document.Tileset.Width * size, image.Cells.Row * document.Tileset.Height * size, image.Width, image.Height);
             var pixels = FramedPicture.Make(
-                image.Pixels, drawingAt, enlarge, area, frameAt, line, _centerLines, (edge, UiColors.Values[UiColors.VoidOffset], UiColors.Values[UiColors.AccentOffset]));
-            framed = (key, new CanvasPicture(area.Item3, area.Item4, pixels));
+                image.Pixels, drawingAt, enlarge, area, shrink, frameAt, line, _centerLines, (edge, UiColors.Values[UiColors.VoidOffset], UiColors.Values[UiColors.AccentOffset]));
+            var (width, height) = FramedPicture.SizeOf(area, shrink);
+            framed = (key, new CanvasPicture(width, height, pixels));
             _framedPicture = framed;
         }
 
-        return new PictureLayer(framed.Picture, view, _drawing.Zoom / scale, (_drawing.ScrollX - left) * scale, (_drawing.ScrollY - top) * scale);
+        return new PictureLayer(
+            framed.Picture, view, _drawing.Zoom * shrink / scale, (_drawing.ScrollX - left) * scale / shrink, (_drawing.ScrollY - top) * scale / shrink);
     }
 }

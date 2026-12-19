@@ -214,6 +214,43 @@ public sealed class ProjectFileTests : IDisposable
     }
 
     [Fact]
+    public void SaveAndLoad_Shades_KeepsThem()
+    {
+        var path = Path.Combine(_folder, "shades.tmonk");
+
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Shades: new Dictionary<int, int> { [1] = 0 }), path);
+
+        Assert.Equal(new Dictionary<int, int> { [1] = 0 }, ProjectFile.Load(path).Shades);
+        ProjectFile.Save(new TileProject(TestData.SampleDocument()), path);
+        Assert.Null(ProjectFile.Load(path).Shades);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("1:99")]
+    [InlineData("1:1")]
+    [InlineData("1:0\", \"1:0")]
+    [InlineData("1:0\", \"0:1")]
+    public void Load_BadShades_ThrowsInvalidData(string shade)
+    {
+        var path = Path.Combine(_folder, "badshades.tmonk");
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Shades: new Dictionary<int, int> { [1] = 0 }), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"1:0\"", $"\"{shade}\"", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
+
+    [Fact]
+    public void Load_SourceImageThatIsNoPath_ThrowsInvalidData()
+    {
+        var path = Path.Combine(_folder, "badsource.tmonk");
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), SourceImage: Path.Combine(_folder, "picture.png")), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("picture.png", "a\\u0000b", StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
+
+    [Fact]
     public void SaveAndLoad_NoPixels_GivesATransparentLayer()
     {
         var path = Path.Combine(_folder, "nopixels.tmonk");
@@ -233,6 +270,9 @@ public sealed class ProjectFileTests : IDisposable
     [InlineData("0: 0x1#red")]
     [InlineData("0: x1#ff0000")]
     [InlineData("0: 1")]
+    [InlineData("0: 0x2#ff0000 1x1#00ff00")]
+    [InlineData("0: 3x1#ff0000 0x1#00ff00")]
+    [InlineData("0: 0x1#ff0000\", \"0: 1x1#ff0000")]
     public void Load_BadPixels_ThrowsInvalidData(string row)
     {
         var path = Path.Combine(_folder, "badpixels.tmonk");

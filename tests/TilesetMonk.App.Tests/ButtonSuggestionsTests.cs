@@ -88,4 +88,15 @@ public sealed class ButtonSuggestionsTests
         Assert.Equal(["out a b.png", $"out {Path.Combine(Path.GetTempPath(), "pics", "social-out.png")}", "out ~/Pictures/social.png"], lines);
         Assert.Equal("out c.svg", ButtonSuggestions.For(ActionButton.OutSvg, ["out c.svg"], project, null)[0]);
     }
+
+    [Fact]
+    public void For_ExportFromAFolderWithAnEqualsSign_IsReadAsAFileName()
+    {
+        var project = Path.Combine(Path.GetTempPath(), "my a=b dir", "x.tmonk");
+
+        var line = ButtonSuggestions.For(ActionButton.ExportPng, [], project, null)[0];
+
+        Assert.True(ButtonSuggestions.Matches(ActionButton.ExportPng, line));
+        Assert.Equal(1, ParsedCommand.Parse(line).FirstSetting(0));
+    }
 }

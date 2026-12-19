@@ -324,7 +324,7 @@ public sealed partial class MonkApp
     {
         var layout = ManagerLayout(Layout);
         var row = tile / layout.PerRow(source: false);
-        _managerTop = Math.Max(0, Math.Clamp(_managerTop, row - layout.VisibleRows(source: false) + 1, row));
+        _managerTop = Math.Max(0, Math.Clamp(_managerTop, row - Math.Max(1, layout.VisibleRows(source: false)) + 1, row));
     }
 
     private void ScrollManager(MouseEvent mouse, ScreenLayout screen)

@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Security;
 using System.Text;
 
 namespace TilesetMonk;
@@ -28,11 +27,11 @@ public sealed record ExportMetadata
     /// <summary>True when there is nothing to write.</summary>
     public bool IsEmpty => (Software ?? Title ?? Author ?? Copyright) is null;
 
-    /// <summary>True for a text that can be written: not blank, at most <see cref="MaxLength"/> characters and on one line.</summary>
+    /// <summary>True for a text that can be written: not blank, at most <see cref="MaxLength"/> characters, on one line and possible in XML.</summary>
     public static bool IsValid(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return !string.IsNullOrWhiteSpace(text) && text.Length <= MaxLength && !text.Any(char.IsControl);
+        return !string.IsNullOrWhiteSpace(text) && text.Length <= MaxLength && !text.Any(char.IsControl) && XmlText.IsValid(text);
     }
 
     internal void Validate()
@@ -57,7 +56,7 @@ public sealed record ExportMetadata
         Add(Copyright, "dc:rights", "Alt", " xml:lang=\"x-default\"");
         if (Software is not null)
         {
-            text.Append("<xmp:CreatorTool>").Append(SecurityElement.Escape(Software)).Append("</xmp:CreatorTool>");
+            text.Append("<xmp:CreatorTool>").Append(XmlText.Escape(Software)).Append("</xmp:CreatorTool>");
         }
 
         return text.Append("</rdf:Description></rdf:RDF>").ToString();
@@ -66,7 +65,7 @@ public sealed record ExportMetadata
         {
             if (value is not null)
             {
-                text.Append(CultureInfo.InvariantCulture, $"<{name}><rdf:{list}><rdf:li{attribute}>{SecurityElement.Escape(value)}</rdf:li></rdf:{list}></{name}>");
+                text.Append(CultureInfo.InvariantCulture, $"<{name}><rdf:{list}><rdf:li{attribute}>{XmlText.Escape(value)}</rdf:li></rdf:{list}></{name}>");
             }
         }
     }

@@ -115,6 +115,7 @@ public sealed partial class MonkApp
     private void DrawPreview(ScreenLayout layout)
     {
         var view = layout.View;
+        using var clip = canvas.PushClip(view);
         canvas.Fill(view, ' ', new CellStyle(UiColors.Dim, UiColors.Void));
         if (UpdatePreview() is not { } samples)
         {

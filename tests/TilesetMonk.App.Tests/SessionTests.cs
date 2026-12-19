@@ -2218,6 +2218,57 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public void OpenProject_PaintedAfterFilling_StillKnowsTheShades()
+    {
+        var path = Path.Combine(_folder, "painted.tmonk");
+        var session = new Session(new Random(1)) { Columns = 8 };
+        session.OpenPicture(FlatPicture());
+        session.SelectPalette(0);
+        session.Brush = session.Brush with { Foreground = 5 };
+        session.Paint(1, 1, checkpoint: true);
+        session.SaveProject(path);
+        var opened = new Session();
+
+        opened.OpenProject(path);
+
+        Assert.DoesNotContain(ColorMath.Shade(0x203080), opened.Colors.Colors);
+        Assert.Equal(session.DocumentColorCount, opened.DocumentColorCount);
+        Assert.Equal(session.Document.Palette.Colors, opened.Document.Palette.Colors);
+        opened.SetShadeOffset(9);
+        Assert.Contains(ColorMath.Shade(0x203080, 9), opened.Document.Palette.Colors);
+    }
+
+    [Fact]
+    public void OpenProject_FileThatDoesNotNameTheShades_FindsThemByTheirUse()
+    {
+        var path = Path.Combine(_folder, "older.tmonk");
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.OpenPicture(FlatPicture());
+        session.SaveProject(path);
+        ProjectFile.Save(ProjectFile.Load(path) with { Shades = null }, path);
+        var opened = new Session();
+
+        opened.OpenProject(path);
+
+        Assert.Equal(1, opened.Colors.Count);
+        Assert.Equal(session.DocumentColorCount, opened.DocumentColorCount);
+    }
+
+    [Fact]
+    public void RecolorEmpty_ColorOfAShade_GivesTheCellsAColorOfTheirOwn()
+    {
+        var session = new Session(new Random(1));
+        var shade = ColorMath.Shade(session.CanvasColor!.Value);
+        session.FillBlanks();
+        session.Erase(1, 1, session.EraseColor(), checkpoint: true);
+
+        session.RecolorEmpty(shade, only: null);
+        session.SetShadeOffset(9);
+
+        Assert.Equal(shade, session.CanvasColor);
+    }
+
+    [Fact]
     public void Undo_AfterSavingUnderAnotherName_KeepsTheNewNameTitleAndFrame()
     {
         var (first, second) = (Path.Combine(_folder, "first.tmonk"), Path.Combine(_folder, "second.tmonk"));

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace TilesetMonk.App;
 
 /// <summary>
@@ -229,13 +231,9 @@ public sealed partial class Session
         var colors = Document.Palette.Colors.ToArray();
         for (var i = 0; i < colors.Length; i++)
         {
-            if (ColorOriginOf(i) is { IsShade: true } shade)
+            if (ColorOriginOf(i) is { IsShade: true } shade && SourceOf(shade) is >= 0 and var source)
             {
-                var source = shade.Palette == _documentColors ? shade.Index : Array.IndexOf(_colorOrigins, shade with { IsShade = false });
-                if (source >= 0)
-                {
-                    colors[i] = ColorMath.Shade(colors[source], offset);
-                }
+                colors[i] = ColorMath.Shade(colors[source], offset);
             }
         }
 
@@ -457,15 +455,47 @@ public sealed partial class Session
         _colorOrigins = [.. Enumerable.Range(0, Document.Palette.Count).Select(i => (ColorOrigin?)new ColorOrigin(Palettes.CurrentId, i))];
 
     // A document just converted or opened: its palette becomes the picture palette, selected, and owns every color. Any shades a
-    // project was saved with (FillBlanks, SavedShades) are left out of the picture palette and belong to the colors they are made from.
-    private void TakePicturePalette(List<int> shades)
+    // project was saved with (FillBlanks, ShadesOf) are left out of the picture palette and belong to the colors they are made from.
+    private void TakePicturePalette(IReadOnlyDictionary<int, int> shades)
     {
-        var count = Document.Palette.Count - shades.Count;
-        Palettes = Palettes.WithPicture(shades.Count == 0 ? Document.Palette : new Palette(Document.Palette.Colors.Take(count)));
+        Palettes = Palettes.WithPicture(shades.Count == 0 ? Document.Palette : PaletteWithoutShades(Document.Palette, shades));
         var id = Palettes.CurrentId;
-        _colorOrigins = [.. Enumerable.Range(0, count).Select(i => (ColorOrigin?)new ColorOrigin(id, i)), .. shades.Select(source => (ColorOrigin?)new ColorOrigin(id, source, IsShade: true))];
+
+        // The place of each document color in the picture palette, which has no shades.
+        var places = new int[Document.Palette.Count];
+        var next = 0;
+        for (var i = 0; i < places.Length; i++)
+        {
+            places[i] = shades.ContainsKey(i) ? -1 : next++;
+        }
+
+        _colorOrigins = new ColorOrigin?[places.Length];
+        for (var i = 0; i < places.Length; i++)
+        {
+            _colorOrigins[i] = shades.TryGetValue(i, out var source) ? new ColorOrigin(id, places[source], IsShade: true) : new ColorOrigin(id, places[i]);
+        }
+
         ClampBrush();
     }
+
+    // The shades of the document, each with the document color it is made from, as a project keeps them.
+    private Dictionary<int, int> Shades()
+    {
+        var shades = new Dictionary<int, int>();
+        for (var i = 0; i < Document.Palette.Count; i++)
+        {
+            if (ColorOriginOf(i) is { IsShade: true } shade && SourceOf(shade) is >= 0 and var source)
+            {
+                shades[i] = source;
+            }
+        }
+
+        return shades;
+    }
+
+    // The document color a shade is made from, or -1 when the document does not have that color any more.
+    private int SourceOf(ColorOrigin shade) =>
+        shade.Palette == _documentColors ? shade.Index : Array.IndexOf(_colorOrigins, shade with { IsShade = false });
 
     /// <summary>
     /// The document color an eraser stroke paints with: the canvas color (<see cref="CanvasColor"/>), or the brush's background when
@@ -686,7 +716,7 @@ public sealed partial class Session
     {
         _sourceSize = _picture is var (_, picture) ? (picture.Width, picture.Height) : null;
         ClaimAll(Library.CurrentId);
-        TakePicturePalette([]);
+        TakePicturePalette(ImmutableDictionary<int, int>.Empty);
         if (AutoFillBlanks && Shapes().Count > 0)
         {
             Fill(EmptyCells(), ShapesToFillWith());
@@ -771,7 +801,7 @@ public sealed partial class Session
         ShadeOffset = project.ShadeOffset;
         _frame = project.Frame;
         Title = project.Title;
-        TakePicturePalette(SavedShades(Document, ShadeOffset));
+        TakePicturePalette(ShadesOf(project));
         _sourceSize = null;
         ProjectPath = full;
         SourceImage = project.SourceImage;
@@ -814,7 +844,7 @@ public sealed partial class Session
             Preprocessing = Preprocessing,
             TileCount = TileCount,
         };
-        ProjectFile.Save(new TileProject(Document, SourceImage, conversion, ShadeOffset, _frame, Title), target);
+        ProjectFile.Save(new TileProject(Document, SourceImage, conversion, ShadeOffset, _frame, Title, Shades()), target);
         ProjectPath = target;
         IsDirty = false;
     }
@@ -1201,7 +1231,9 @@ public sealed partial class Session
             return 0;
         }
 
-        var index = palette.Colors.ToList().IndexOf(color & 0xFFFFFF);
+        // Not a shade, which would change with its color and the offset.
+        color &= 0xFFFFFF;
+        var index = Enumerable.Range(0, palette.Count).FirstOrDefault(i => palette[i] == color && ColorOriginOf(i) is not { IsShade: true }, -1);
         if (index < 0 && palette.Count >= MaxColors)
         {
             throw new InvalidOperationException($"The palette is full ({MaxColors} colors); use a color that is in it.");
@@ -1323,9 +1355,11 @@ public sealed partial class Session
     /// <summary>The number of colors of the document, without the shades its empty cells were filled with.</summary>
     public int DocumentColorCount => Enumerable.Range(0, Document.Palette.Count).Count(i => ColorOriginOf(i) is not { IsShade: true });
 
-    // The shades at the end of a document's palette, where FillBlanks adds them: for each, the color it is made from. A project
-    // file holds only colors, so a shade is known by its use: it is drawn only on the color it is the shade of.
-    private static List<int> SavedShades(TileDocument document, double offset)
+    private static IReadOnlyDictionary<int, int> ShadesOf(TileProject project) => project.Shades ?? GuessShades(project.Document, project.ShadeOffset);
+
+    // The shades in a project file that does not say which colors they are: those at the end of the palette, where FillBlanks adds
+    // them, each known by its use, since it is drawn only on the color it is the shade of.
+    private static Dictionary<int, int> GuessShades(TileDocument document, double offset)
     {
         var palette = document.Palette;
         var usedOn = new Dictionary<int, HashSet<int>>();
@@ -1358,11 +1392,14 @@ public sealed partial class Session
             sources.RemoveAt(0);
         }
 
-        return sources;
+        var first = palette.Count - sources.Count;
+        return sources.Index().ToDictionary(shade => first + shade.Index, shade => shade.Item);
     }
 
-    private static Palette PaletteWithoutShades(TileProject project) =>
-        new(project.Document.Palette.Colors.Take(project.Document.Palette.Count - SavedShades(project.Document, project.ShadeOffset).Count));
+    private static Palette PaletteWithoutShades(Palette palette, IReadOnlyDictionary<int, int> shades) =>
+        new(palette.Colors.Where((_, i) => !shades.ContainsKey(i)));
+
+    private static Palette PaletteOf(TileProject project) => PaletteWithoutShades(project.Document.Palette, ShadesOf(project));
 
     // The document color that is the shade of another one, added when there is none yet; when the document is full of colors, the
     // color nearest to the shade that looks different.
@@ -1405,7 +1442,7 @@ public sealed partial class Session
     {
         var full = Path.GetFullPath(path);
         var palette = Path.GetExtension(full).Equals(".tmonk", StringComparison.OrdinalIgnoreCase)
-            ? PaletteWithoutShades(ProjectFile.Load(full))
+            ? PaletteOf(ProjectFile.Load(full))
             : PaletteFitter.Fit(ImageFile.Load(full).Pixels, Math.Min(PaletteSize, MaxColors));
         if (palette.Count > MaxColors)
         {

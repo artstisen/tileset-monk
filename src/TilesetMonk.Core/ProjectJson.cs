@@ -4,7 +4,7 @@ namespace TilesetMonk;
 
 // The JSON shape of project and tileset files, read and written by ProjectFile. The records and the source-generated context are
 // one small feature (the file format), so they share this file. Items of lists are nullable: the JSON reader checks properties
-// for null but not the items of a list, so ProjectFile checks them (Required).
+// for null but not the items of a list, so ProjectFile checks them (Required). Shades are "color:source", two palette indexes each.
 internal sealed record ProjectDto(
     string Format,
     TilesetDto Tileset,
@@ -18,7 +18,8 @@ internal sealed record ProjectDto(
     double ShadeOffset = ColorMath.DefaultShadeOffset,
     PixelsDto? Pixels = null,
     FrameDto? Frame = null,
-    string? Title = null);
+    string? Title = null,
+    List<string?>? Shades = null);
 
 // The frame that crops exports: the size in output pixels, the scale, the corner in tile pixels, and how it is drawn.
 internal sealed record FrameDto(int Width, int Height, int Scale, int X, int Y, string Style = "square", string? Edge = null);

@@ -64,4 +64,17 @@ public sealed class PixelLayerTests
         Assert.Equal([new PixelRun(0, 0, 1, 1), new PixelRun(7, 9, 1, 2)], resized.Runs());
         Assert.Same(layer, layer.Resized(4, 3, 3, 5));
     }
+
+    [Fact]
+    public void FromRuns_RunsAcrossCellsAndEdges_AreWhatWithGives()
+    {
+        PixelRun[] runs = [new(-2, 0, 5, 0xFF0000), new(2, 3, 9, 0x00FF00), new(10, 7, 50, 0x0000FF), new(0, 99, 3, 0x123456), new(3, 3, 2, 0x111111)];
+
+        var layer = PixelLayer.FromRuns(4, 2, 3, 5, runs);
+
+        var expected = new PixelLayer(4, 2, 3, 5).With(
+            runs.SelectMany(run => Enumerable.Range(run.X, run.Length).Select(x => (x, run.Y, (uint?)run.Color))));
+        Assert.Equal(expected.Runs(), layer.Runs());
+        Assert.False(layer.IsEmpty);
+    }
 }
