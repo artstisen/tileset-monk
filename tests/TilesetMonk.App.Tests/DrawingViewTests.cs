@@ -81,6 +81,21 @@ public sealed class DrawingViewTests
     public void DefaultZoom_Cell_IsACellHighForATile() => Assert.Equal(4, DrawingView.DefaultZoom(_cell, 5));
 
     [Fact]
+    public void SmallestZoom_LargeScreen_ShowsCellsThatFitInOnePicture()
+    {
+        var view = new CellRect(0, 1, 450, 105);
+        var cell = new CellSize(8, 19);
+        var tiles = new Tileset([new Tile("a", TileMask.Parse("...", "...", "...", "...", "..."))]);
+
+        Assert.Equal(DrawingView.MinZoom, DrawingView.SmallestZoom(view, cell, tiles, 400, 200));
+        var zoom = DrawingView.SmallestZoom(view, cell, tiles, 4096, 2000);
+
+        var cells = new DrawingView(zoom, 1.5, 2.5).VisibleCells(view, cell, 3, 5, 4096, 2000);
+        Assert.True(zoom > DrawingView.MinZoom);
+        Assert.Equal(1, DocumentImage.PixelSizeFor(cells.Columns, cells.Rows, tiles, 1));
+    }
+
+    [Fact]
     public void Clamped_AreaBeforeTheDrawing_ScrollsToItsCorner()
     {
         var view = new CellRect(0, 0, 10, 10);

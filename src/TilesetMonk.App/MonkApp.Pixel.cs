@@ -4,7 +4,7 @@ using AsciiCanvas;
 namespace TilesetMonk.App;
 
 // The Pixel tab: drawing on the pixel layer over the tiles. The view shows the drawing, as in the Tiles tab.
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     private static readonly string[] _pixelHints =
     [

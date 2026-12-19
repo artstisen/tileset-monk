@@ -2,7 +2,7 @@ namespace TilesetMonk.App;
 
 // The button row above the message line: each button writes a command on the command line, to run with Enter or change first
 // (ButtonSuggestions); a click again writes the one before. Tab completes file names (PathCompletion).
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     private const string ActionsFileName = "actions.txt";
 

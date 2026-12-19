@@ -25,6 +25,27 @@ public readonly record struct DrawingView(double Zoom, double ScrollX = 0, doubl
     public static double DefaultZoom(CellSize cell, int tileHeight) =>
         Math.Clamp(cell.Height / Math.Max(1, tileHeight), MinZoom, MaxZoom);
 
+    /// <summary>
+    /// The smallest zoom at which the cells in view fit in one <see cref="DocumentImage"/>, wherever the view is:
+    /// <see cref="MinZoom"/> but for a very large drawing on a large screen.
+    /// </summary>
+    public static double SmallestZoom(CellRect view, CellSize cell, Tileset tiles, int columns, int rows)
+    {
+        ArgumentNullException.ThrowIfNull(tiles);
+        for (var zoom = MinZoom; zoom < MaxZoom; zoom *= 1.05)
+        {
+            // Two cells more than fit: a part of one at each edge.
+            var shown = Math.Min(columns, (int)Math.Ceiling(view.Width * cell.Width / zoom / tiles.Width) + 2);
+            var shownRows = Math.Min(rows, (int)Math.Ceiling(view.Height * cell.Height / zoom / tiles.Height) + 2);
+            if (DocumentImage.PixelSizeFor(shown, shownRows, tiles, 1) == 1)
+            {
+                return zoom;
+            }
+        }
+
+        return MaxZoom;
+    }
+
     /// <summary>The tile pixel under a point of the grid (screen pixels from its corner), fractions included.</summary>
     public (double X, double Y) TilePixelAt(double x, double y, CellRect view, CellSize cell) =>
         (ScrollX + ((x - (view.X * cell.Width)) / Zoom), ScrollY + ((y - (view.Y * cell.Height)) / Zoom));

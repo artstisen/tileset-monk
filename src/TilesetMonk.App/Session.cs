@@ -31,6 +31,10 @@ public sealed partial class Session
     // True from a conversion until the next change; see HasUnsavedEdits.
     private bool _freshConversion;
 
+    // Which drawing is open: a new one for each picture or project opened and each Clear, the same when it is converted again or
+    // saved under another name. Undo gives the file settings back only when it goes to another drawing (Restore).
+    private Guid _drawingId = Guid.NewGuid();
+
     // The tileset (library id) that painted each document tile, by tile index; null, or past the end, for a tile no tileset has
     // claimed yet (from a project file, or the starting tiles). Replaced, never changed in place, so undo steps can share it.
     private Guid?[] _origins = [];
@@ -130,7 +134,7 @@ public sealed partial class Session
         }
 
         TileCount = count;
-        IsDirty = true;
+        MarkChangedKeptByConverting();
     }
 
     /// <summary>The number of tiles of the tileset shown that converting and Random use (<see cref="TileCount"/>, at most all).</summary>
@@ -138,7 +142,8 @@ public sealed partial class Session
 
     /// <summary>
     /// Tone and sharpening changes made to the picture's samples before the tiles are fitted; used by every conversion and saved
-    /// with the project. Changing it does not convert; <see cref="Reconvert"/> does.
+    /// with the project. Changing it does not convert; <see cref="Reconvert"/> does. Not part of undo, but undoing the opening of
+    /// another file gives it back.
     /// </summary>
     public Preprocessing Preprocessing
     {
@@ -212,17 +217,10 @@ public sealed partial class Session
             return;
         }
 
-        // Converting the picture again gives the same shades, so a picture just converted has nothing to lose.
-        var fresh = _freshConversion;
-        var hasShades = Array.Exists(_colorOrigins, origin => origin is { IsShade: true });
-        if (hasShades && checkpoint)
-        {
-            Checkpoint();
-        }
-
+        // Converting the picture again gives the same shades.
+        var hasShades = HasShades(_colorOrigins);
+        MarkChangedKeptByConverting(checkpoint: hasShades && checkpoint);
         ShadeOffset = offset;
-        IsDirty = true;
-        _freshConversion = fresh;
         if (!hasShades)
         {
             return;
@@ -252,10 +250,11 @@ public sealed partial class Session
     /// Remembers the document, the tilesets, the palettes, the owners of the document's tiles and colors, and the file and
     /// conversion settings (<see cref="FileState"/>) before a change, for <see cref="Undo"/>. Call it once per user action (a whole
     /// paint stroke). <paramref name="markDirty"/> false for a change of the tilesets only, which leaves the document as saved.
+    /// <paramref name="files"/> are the settings before the change, when they are changed already.
     /// </summary>
-    private void Checkpoint(bool markDirty = true)
+    private void Checkpoint(bool markDirty = true, FileState? files = null)
     {
-        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, Files(), markDirty));
+        _undo.Add(new Snapshot(Document.Clone(), Library, _origins, Palettes, _colorOrigins, files ?? Files(), markDirty, _freshConversion));
         if (_undo.Count > MaxUndo)
         {
             _undo.RemoveAt(0);
@@ -266,6 +265,20 @@ public sealed partial class Session
         {
             IsDirty = true;
         }
+    }
+
+    // Marks the project as changed by something that converting the picture again keeps: a picture just converted then still has
+    // nothing to lose (HasUnsavedEdits).
+    private void MarkChangedKeptByConverting(bool checkpoint = false)
+    {
+        var fresh = _freshConversion;
+        if (checkpoint)
+        {
+            Checkpoint();
+        }
+
+        IsDirty = true;
+        _freshConversion = fresh;
     }
 
     public bool Undo() => Swap(_undo, _redo);
@@ -657,6 +670,7 @@ public sealed partial class Session
         // A new picture gets a palette picked from it: a palette kept for the picture before (colors from, colors changed) is
         // for converting that picture again. The undo step is taken first, so undo gives the kept palette back.
         Replace(Convert(image, fitPalette: true));
+        _drawingId = Guid.NewGuid();
         KeepPalette = false;
         SampledPalette = false;
         SourceImage = full;
@@ -670,6 +684,7 @@ public sealed partial class Session
     // empty cells get their texture.
     private void FinishConversion()
     {
+        _sourceSize = _picture is var (_, picture) ? (picture.Width, picture.Height) : null;
         ClaimAll(Library.CurrentId);
         TakePicturePalette([]);
         if (AutoFillBlanks && Shapes().Count > 0)
@@ -680,15 +695,64 @@ public sealed partial class Session
         _freshConversion = true;
     }
 
-    /// <summary>Converts the source picture again (after a change of grid, colors or tiles).</summary>
-    public void Reconvert()
+    /// <summary>Converts the source picture again (after a change of the tiles or the preprocessing), as one undo step.</summary>
+    public void Reconvert() => ReconvertWith(() => { });
+
+    /// <summary>
+    /// Sets the grid, as one undo step: the source picture is converted again (rows null to follow the picture's proportions), or
+    /// a drawing without one is resized (<see cref="ResizeDocument"/>; rows null to keep them).
+    /// </summary>
+    public void ConvertToGrid(int columns, int? rows)
+    {
+        if (SourceImage is null)
+        {
+            ResizeDocument(columns, rows ?? Document.Rows);
+            (Columns, Rows) = (columns, rows);
+            return;
+        }
+
+        ReconvertWith(() => (Columns, Rows) = (columns, rows));
+    }
+
+    /// <summary>
+    /// Picks a new palette of at most <paramref name="count"/> colors from the source picture and converts it again, as one undo
+    /// step. Without a picture, the count is used for the next one opened.
+    /// </summary>
+    public void ConvertToColors(int count)
+    {
+        void Change() => (PaletteSize, KeepPalette, SampledPalette) = (count, false, false);
+        if (SourceImage is null)
+        {
+            Change();
+            return;
+        }
+
+        ReconvertWith(Change);
+    }
+
+    // Converts again with other settings. The undo step has the settings from before, and a conversion that fails (the picture is
+    // gone, or too many samples) leaves them as they were.
+    private void ReconvertWith(Action change)
     {
         if (SourceImage is null)
         {
             throw new InvalidOperationException("There is no picture to convert; use 'open <picture>' first.");
         }
 
-        Replace(InSameDrawing(Convert(LoadPicture(SourceImage))));
+        var before = Files();
+        TileDocument converted;
+        try
+        {
+            change();
+            converted = InSameDrawing(Convert(LoadPicture(SourceImage)));
+        }
+        catch
+        {
+            SetFiles(before);
+            throw;
+        }
+
+        Replace(converted, before);
         FinishConversion();
     }
 
@@ -702,6 +766,7 @@ public sealed partial class Session
         }
 
         Replace(project.Document);
+        _drawingId = Guid.NewGuid();
         _origins = [];
         ShadeOffset = project.ShadeOffset;
         _frame = project.Frame;
@@ -1011,15 +1076,7 @@ public sealed partial class Session
             return;
         }
 
-        // Converting the picture again keeps the outline, so a picture just converted has nothing to lose.
-        var fresh = _freshConversion;
-        if (checkpoint)
-        {
-            Checkpoint();
-        }
-
-        IsDirty = true;
-        _freshConversion = fresh;
+        MarkChangedKeptByConverting(checkpoint);
         Document.Outline = outline;
         AppearanceChanged?.Invoke();
     }
@@ -1526,11 +1583,12 @@ public sealed partial class Session
     /// <summary>
     /// Starts again as at start, in one undo step: an empty drawing in the tileset and palette shown, no project or picture, the
     /// picture palette gone (the saved tilesets and palettes stay), and the grid, palette size, tile count, preprocessing, Random
-    /// and brush back to their start values. The preprocessing is not part of undo, as always. Nothing is unsaved afterwards.
+    /// and brush back to their start values. Nothing is unsaved afterwards.
     /// </summary>
     public void Clear()
     {
         Checkpoint();
+        _drawingId = Guid.NewGuid();
         Palettes = Palettes.WithoutPicture();
         Document = new TileDocument(Tiles, Colors, 80, 30);
         _origins = [];
@@ -1602,17 +1660,20 @@ public sealed partial class Session
 
     /// <summary>
     /// The rows a grid of <paramref name="columns"/> gets: from the picture's proportions when the picture's size is known and the
-    /// rows follow it, otherwise in proportion to the document's grid now.
+    /// rows follow it, otherwise in proportion to the drawing now. A picture is converted with the tileset shown, whose tiles can
+    /// have another size than those of the drawing.
     /// </summary>
     public int RowsForColumns(int columns)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
+        var tiles = SourceImage is null ? Document.Tileset : Tiles;
         if (SourceImage is not null && Rows is null && _sourceSize is var (width, height))
         {
-            return TileConverter.RowsFor(width, height, columns, Document.Tileset);
+            return TileConverter.RowsFor(width, height, columns, tiles);
         }
 
-        var rows = (int)Math.Round((double)Document.Rows * columns / Document.Columns, MidpointRounding.AwayFromZero);
+        var rows = (int)Math.Round(
+            (double)Document.Pixels.Height * columns * tiles.Width / ((double)Document.Pixels.Width * tiles.Height), MidpointRounding.AwayFromZero);
         return Math.Clamp(rows, 1, TileDocument.MaxSize);
     }
 
@@ -1632,19 +1693,7 @@ public sealed partial class Session
             return;
         }
 
-        var (columnsBefore, rowsBefore) = (Columns, Rows);
-        Columns = columns;
-        Rows = rowsBefore is not null ? rows : null;
-        try
-        {
-            Reconvert();
-        }
-        catch
-        {
-            // The picture could not be converted (moved or deleted): the grid settings go back with the drawing they belong to.
-            (Columns, Rows) = (columnsBefore, rowsBefore);
-            throw;
-        }
+        ConvertToGrid(columns, Rows is null ? null : rows);
     }
 
     /// <summary>
@@ -1762,11 +1811,8 @@ public sealed partial class Session
     };
 
     // With fitPalette, the palette is picked from the picture even when one is kept.
-    private TileDocument Convert(RgbImage image, Tileset? tileset = null, bool fitPalette = false)
-    {
-        _sourceSize = (image.Width, image.Height);
-        return TileConverter.Convert(image, tileset ?? Tiles, fitPalette ? Options() with { Palette = null } : Options());
-    }
+    private TileDocument Convert(RgbImage image, Tileset? tileset = null, bool fitPalette = false) =>
+        TileConverter.Convert(image, tileset ?? Tiles, fitPalette ? Options() with { Palette = null } : Options());
 
     // Another version of the same drawing (converted again, or with another grid) keeps the outline and the pixel layer: the pixels
     // stay where they are, and those outside the new grid are left out.
@@ -1778,9 +1824,9 @@ public sealed partial class Session
         return document;
     }
 
-    private void Replace(TileDocument document)
+    private void Replace(TileDocument document, FileState? files = null)
     {
-        Checkpoint();
+        Checkpoint(files: files);
         Document = document;
         ClampBrush();
         AppearanceChanged?.Invoke();
@@ -1794,8 +1840,8 @@ public sealed partial class Session
         }
 
         var snapshot = from[^1];
-        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty));
-        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _frame, Title, _sourceSize) = FilesOf(snapshot.Files, sameFile: snapshot.Files.ProjectPath == ProjectPath && snapshot.Files.SourceImage == SourceImage);
+        to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty, _freshConversion));
+        SetFiles(InThisDrawing(snapshot));
         Document = snapshot.Document;
 
         // The set shown stays shown when both libraries hold it; when the step added or deleted a set, the selection of the
@@ -1813,6 +1859,9 @@ public sealed partial class Session
         {
             IsDirty = true;
         }
+
+        // Back at a picture just converted there is again nothing to lose.
+        _freshConversion = snapshot.IsFresh;
         ClampBrush();
         AppearanceChanged?.Invoke();
         return true;
@@ -1831,10 +1880,34 @@ public sealed partial class Session
         return -1;
     }
 
-    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _frame, Title, _sourceSize);
+    private FileState Files() => new(
+        _drawingId, ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, Preprocessing, _frame, Title, _sourceSize);
 
-    // The frame and the title are not part of undo: only undoing the opening of another file gives them back.
-    private FileState FilesOf(FileState files, bool sameFile) => sameFile ? files with { Frame = _frame, Title = Title } : files;
+    private void SetFiles(FileState files) =>
+        (_drawingId, ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, Preprocessing, _frame, Title, _sourceSize) = files;
+
+    // The settings that undo or redo gives back. Within the same drawing, those that are no undo steps stay as they are, the file
+    // name first of all: after saving under another name, undo must not make the next save write the earlier file.
+    private FileState InThisDrawing(Snapshot snapshot)
+    {
+        var files = snapshot.Files;
+        if (files.DrawingId != _drawingId)
+        {
+            return files;
+        }
+
+        return files with
+        {
+            ProjectPath = ProjectPath,
+            TileCount = TileCount,
+            ShadeOffset = HasShades(snapshot.ColorOrigins) || HasShades(_colorOrigins) ? files.ShadeOffset : ShadeOffset,
+            Preprocessing = Preprocessing,
+            Frame = _frame,
+            Title = Title,
+        };
+    }
+
+    private static bool HasShades(ColorOrigin?[] origins) => Array.Exists(origins, origin => origin is { IsShade: true });
 
     // The document, the tilesets, the palettes and the owners of the document's tiles and colors as they were before a change.
     private sealed record Snapshot(
@@ -1844,11 +1917,13 @@ public sealed partial class Session
         PaletteLibrary Palettes,
         ColorOrigin?[] ColorOrigins,
         FileState Files,
-        bool MarkDirty);
+        bool MarkDirty,
+        bool IsFresh);
 
-    // The file and the conversion settings that go with a document, so undo after opening another file gives the earlier file
-    // back (a save then writes the file shown). The preprocessing is the user's setting and stays.
+    // The file and the settings that go with a document, so undo after opening another file gives the earlier file back (a save
+    // then writes the file shown).
     private readonly record struct FileState(
+        Guid DrawingId,
         string? ProjectPath,
         string? SourceImage,
         int Columns,
@@ -1858,6 +1933,7 @@ public sealed partial class Session
         bool SampledPalette,
         int? TileCount,
         double ShadeOffset,
+        Preprocessing Preprocessing,
         ExportFrame? Frame,
         string? Title,
         (int Width, int Height)? SourceSize);

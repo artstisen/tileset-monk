@@ -4,7 +4,7 @@ using AsciiCanvas;
 namespace TilesetMonk.App;
 
 // Stamping a small picture onto the pixel layer, in the Pixel tab: it follows the mouse until Esc, and each click puts it down.
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     private static readonly string[] _stampHints =
     [

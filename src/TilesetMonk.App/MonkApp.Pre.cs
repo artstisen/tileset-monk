@@ -4,7 +4,7 @@ using AsciiCanvas;
 namespace TilesetMonk.App;
 
 // The panel's Pre tab: the preprocessing of the picture, and a preview of the samples the tiles are fitted to.
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     private static readonly string[] _preHints =
     [
@@ -411,12 +411,15 @@ internal sealed partial class MonkApp
             Say($"Converted with the tileset shown: {Describe()}. Ctrl+Z brings the earlier tiles back.");
         }
 
-        if (!_session.HasUnsavedEdits)
+        // Pixels are kept, but for those outside a smaller drawing: the tiles shown can be smaller than those of the drawing.
+        var cuts = _session.ReconvertCutsPixels();
+        if (!_session.HasUnsavedEdits && !cuts)
         {
             RunSafely(Process);
             return;
         }
 
-        Ask("Convert the picture again with the tileset shown? Any unsaved changes are lost. y/n", Process, "Not converted.");
+        const string question = "Convert the picture again with the tileset shown? Any unsaved changes are lost. y/n";
+        Ask(cuts ? $"Pixels outside the new drawing are cut off. {question}" : question, Process, "Not converted.");
     }
 }

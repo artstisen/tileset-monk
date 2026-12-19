@@ -6,7 +6,7 @@ namespace TilesetMonk.App;
 // The tileset manager: the tileset shown at the left, with its tiles large, and a tileset to take tiles from at the right. The
 // tile selected is the brush tile, so the panel and the manager always agree. It belongs to the Tiles tab and takes the place of
 // the drawing in the view; the tile editor opens over it and gives it back when done.
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     private static readonly Tileset _builtInTiles = BuiltInTiles.Create();
     private static readonly Tileset _builtInLetters = BuiltInTiles.Letters();

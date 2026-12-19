@@ -5,7 +5,7 @@ namespace TilesetMonk.App;
 
 // The Pre tab's color changes: click a color of the picture, choose a new color in the color editor, and the samples near that
 // color move toward it before the other preprocessing (ColorShift).
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     // The selected change (Range changes it), and the range of a change not made yet.
     private int _selectedShift;

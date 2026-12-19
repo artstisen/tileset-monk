@@ -5,9 +5,13 @@ namespace TilesetMonk.App;
 
 /// <summary>
 /// The app: reads input from the canvas, changes the <see cref="Session"/>, and redraws. Input handling is here; commands are in
-/// <c>MonkApp.Commands.cs</c> and drawing in <c>MonkApp.Drawing.cs</c>.
+/// <c>MonkApp.Commands.cs</c> and drawing in <c>MonkApp.Drawing.cs</c>. It needs no window: tests call <see cref="Start"/> and
+/// <see cref="Step"/> and read the cells.
 /// </summary>
-internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
+/// <param name="canvas">The canvas to draw on and read input from.</param>
+/// <param name="startFile">A project or picture to open at start, or null.</param>
+/// <param name="dataFolder">Where the tilesets, palettes and commands are kept; null for <see cref="DataFolder.Resolve()"/>.</param>
+public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null, string? dataFolder = null)
 {
     private readonly Session _session = new();
     private readonly CommandLine _commandLine = new();
@@ -74,7 +78,22 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
     private ScreenLayout Layout =>
         new(canvas.Columns, canvas.Rows, _session.Tiles.Count, _session.Colors.Count, _tileTop, _tab);
 
+    /// <summary>The open work.</summary>
+    public Session Session => _session;
+
+    /// <summary>Runs the app until the window is closed or the user quits.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        Start();
+        while (Step(await canvas.Input.ReadAsync(cancellationToken).ConfigureAwait(false)))
+        {
+        }
+
+        canvas.Exit();
+    }
+
+    /// <summary>Reads the data folder, opens any start file and draws the first screen.</summary>
+    public void Start()
     {
         _session.AppearanceChanged += () => _appearanceChanged = true;
         canvas.CursorShape = CursorShape.Bar;
@@ -89,36 +108,51 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         SaveTilesetsIfChanged();
         SavePalettesIfChanged();
         Draw();
-        while (true)
+    }
+
+    /// <summary>Handles an input event and all others that wait, then draws once.</summary>
+    /// <returns>False when the app should end.</returns>
+    public bool Step(InputEvent input)
+    {
+        try
         {
-            var input = await canvas.Input.ReadAsync(cancellationToken).ConfigureAwait(false);
+            // Handle everything waiting (a fast mouse drag sends many moves) before drawing once.
+            var keepRunning = Handle(input);
+            while (keepRunning && canvas.Input.TryRead(out var more))
+            {
+                keepRunning = Handle(more);
+            }
+
+            if (!keepRunning)
+            {
+                return false;
+            }
+
+            SaveTilesetsIfChanged();
+            SavePalettesIfChanged();
+            Draw();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The outermost boundary: an error no command expected would otherwise close the window and lose the drawing.
+            // The editors and questions are closed and the zoom is reset, so the screen can be drawn again.
+            Recover(ex);
             try
             {
-                // Handle everything waiting (a fast mouse drag sends many moves) before drawing once.
-                var keepRunning = Handle(input);
-                while (keepRunning && canvas.Input.TryRead(out var more))
-                {
-                    keepRunning = Handle(more);
-                }
-
-                if (!keepRunning)
-                {
-                    canvas.Exit();
-                    return;
-                }
-
-                SaveTilesetsIfChanged();
-                SavePalettesIfChanged();
                 Draw();
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception again) when (again is not OperationCanceledException)
             {
-                // The outermost boundary: an error no command expected would otherwise close the window and lose the drawing.
-                // The editors and questions are closed, so the screen can be drawn again; a second failure ends the program.
-                Recover(ex);
-                Draw();
+                // Still not: the message alone, so the drawing can at least be saved.
+                canvas.PictureLayer = null;
+                canvas.Clear(UiColors.Normal);
+                canvas.Write(0, 0, $"The screen cannot be drawn ({again.GetType().Name}: {again.Message}).", UiColors.Normal);
+                canvas.Write(0, 1, "Type save <file.tmonk> and Enter to save the drawing, or Ctrl+Z to undo the last change.", UiColors.Normal);
+                canvas.Present();
             }
         }
+
+        return true;
     }
 
     // While a question waits: y or Enter says yes, n or Esc says no, a click anywhere says no. Typed text and other keys are
@@ -163,7 +197,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         string folder;
         try
         {
-            folder = DataFolder.Resolve();
+            folder = dataFolder ?? DataFolder.Resolve();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -345,7 +379,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
     private bool HandleKey(KeyEvent key)
     {
-        var command = (key.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+        // Ctrl+Alt is how Windows tells AltGr, which types characters such as } and ż: no shortcut.
+        var command = (key.Modifiers & KeyModifiers.Meta) != 0 || (key.Modifiers & (KeyModifiers.Control | KeyModifiers.Alt)) == KeyModifiers.Control;
         var shift = (key.Modifiers & KeyModifiers.Shift) != 0;
         if (command)
         {
@@ -584,7 +619,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 DragTo(mouse, layout, docX, docY);
                 break;
             case MouseAction.Release:
-                _stroke = Stroke.None;
+                EndStroke();
                 DropInManager(mouse, layout);
                 break;
         }
@@ -939,12 +974,15 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _editingTile = null;
         _hexInput = false;
         _confirm = null;
-        _stroke = Stroke.None;
+        EndStroke();
         _showHelp = false;
         _stamp = null;
         _stampShown = null;
         _tab = PanelTab.Tiles;
         _commandLine.Clear();
+        _drawing = new DrawingView(1);
+        _zoomChosen = false;
+        _image = null;
         ClampDrawing();
         Say($"That did not work ({error.GetType().Name}: {error.Message}). The drawing is kept; Ctrl+Z undoes the last change.", error: true);
     }
@@ -1294,6 +1332,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             ScrollY = _drawing.ScrollY + (dy * cell.Height / _drawing.Zoom),
         };
         ClampDrawing();
+    }
+
+    private void EndStroke()
+    {
+        _stroke = Stroke.None;
+        _strokeChanged = false;
     }
 
     private void Say(string message, bool error = false)

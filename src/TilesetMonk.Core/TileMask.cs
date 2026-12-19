@@ -74,6 +74,11 @@ public sealed class TileMask : IEquatable<TileMask>
         }
 
         var width = (rows[0] ?? throw new ArgumentException("Rows cannot be null.", nameof(rows))).Length;
+        if (width is < 1 or > MaxSize || rows.Length > MaxSize)
+        {
+            throw new ArgumentException($"A tile is 1 to {MaxSize} pixels wide and high; this one is {width} x {rows.Length}.", nameof(rows));
+        }
+
         var pixels = new bool[width * rows.Length];
         for (var y = 0; y < rows.Length; y++)
         {

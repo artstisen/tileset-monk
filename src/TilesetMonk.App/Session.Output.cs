@@ -8,12 +8,12 @@ public sealed partial class Session
 
     /// <summary>
     /// The frame that exports of the Out tab are cropped to. Until it is changed, it is in the middle of the drawing, 1280 x 640 at
-    /// the smallest scale that the drawing fills. At least a part of the drawing is always in it. Not part of undo, as the
-    /// preprocessing, but saved with the project.
+    /// the smallest scale that the drawing fills. At least a part of the drawing is always in it. Not part of undo
+    /// (undoing the opening of another file gives it back), but saved with the project.
     /// </summary>
     public ExportFrame Frame => Touching(_frame ?? DefaultFrame());
 
-    /// <summary>The title written into exported files, or null. Saved with the project; not part of undo.</summary>
+    /// <summary>The title written into exported files, or null. Saved with the project; not part of undo, as <see cref="Frame"/>.</summary>
     public string? Title { get; private set; }
 
     /// <summary>Changes <see cref="Title"/>; null for none.</summary>
@@ -30,10 +30,8 @@ public sealed partial class Session
             return;
         }
 
-        var fresh = _freshConversion;
         Title = title;
-        IsDirty = true;
-        _freshConversion = fresh;
+        MarkChangedKeptByConverting();
     }
 
     /// <summary>Changes <see cref="Frame"/>.</summary>
@@ -51,11 +49,8 @@ public sealed partial class Session
             return;
         }
 
-        // Converting the picture again keeps the frame, so a picture just converted has nothing to lose.
-        var fresh = _freshConversion;
         _frame = frame;
-        IsDirty = true;
-        _freshConversion = fresh;
+        MarkChangedKeptByConverting();
     }
 
     /// <summary>Puts the frame in the middle of the drawing.</summary>

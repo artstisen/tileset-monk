@@ -2216,4 +2216,151 @@ public sealed class SessionTests : IDisposable
         session.SetTitle(null);
         Assert.Null(session.Title);
     }
+
+    [Fact]
+    public void Undo_AfterSavingUnderAnotherName_KeepsTheNewNameTitleAndFrame()
+    {
+        var (first, second) = (Path.Combine(_folder, "first.tmonk"), Path.Combine(_folder, "second.tmonk"));
+        var session = new Session(new Random(1));
+        session.SaveProject(first);
+        session.Paint(1, 1, checkpoint: true);
+        var frame = new ExportFrame(20, 20, 4, 1, 1);
+        session.SetFrame(frame);
+        session.SetTitle("Monk");
+        session.SaveProject(second);
+
+        session.Undo();
+
+        Assert.Equal((second, "Monk", frame), (session.ProjectPath, session.Title, session.Frame));
+        session.Redo();
+        Assert.Equal(second, session.ProjectPath);
+    }
+
+    [Fact]
+    public void Undo_AfterAnotherProject_GivesTheFileTitleFrameAndPreprocessingBack()
+    {
+        var other = Path.Combine(_folder, "other.tmonk");
+        new Session().SaveProject(other);
+        var mine = Path.Combine(_folder, "mine.tmonk");
+        var session = new Session(new Random(1)) { Preprocessing = new Preprocessing { Dark = 30 } };
+        var frame = new ExportFrame(20, 20, 4, 1, 1);
+        session.SetFrame(frame);
+        session.SetTitle("Mine");
+        session.SaveProject(mine);
+        session.OpenProject(other);
+        Assert.Equal((other, null, 0), (session.ProjectPath, session.Title, session.Preprocessing.Dark));
+
+        session.Undo();
+
+        Assert.Equal((mine, "Mine", frame, 30), (session.ProjectPath, session.Title, session.Frame, session.Preprocessing.Dark));
+        session.Redo();
+        Assert.Equal((other, null, 0), (session.ProjectPath, session.Title, session.Preprocessing.Dark));
+    }
+
+    [Fact]
+    public void Undo_AfterClear_GivesTheTitleBack()
+    {
+        var session = new Session(new Random(1));
+        session.SetTitle("Monk");
+        session.Clear();
+
+        session.Undo();
+
+        Assert.Equal("Monk", session.Title);
+    }
+
+    [Fact]
+    public void Undo_AfterResampleGridOrColors_GivesTheSettingsBack()
+    {
+        var session = new Session(new Random(1)) { Columns = 8 };
+        session.OpenPicture(FlatPicture());
+        session.KeepPalette = true;
+
+        session.Resample(4);
+        session.Undo();
+        Assert.Equal((8, 8), (session.Document.Columns, session.Columns));
+
+        session.ConvertToGrid(5, 6);
+        Assert.Equal((5, 6), (session.Document.Columns, session.Document.Rows));
+        session.Undo();
+        Assert.Equal((8, null), (session.Columns, session.Rows));
+
+        session.ConvertToColors(4);
+        Assert.Equal((4, false), (session.PaletteSize, session.KeepPalette));
+        session.Undo();
+        Assert.Equal((32, true), (session.PaletteSize, session.KeepPalette));
+    }
+
+    [Fact]
+    public void Undo_AfterAnotherPicture_KnowsTheProportionsOfTheFirst()
+    {
+        var session = new Session(new Random(1)) { Columns = 8 };
+        session.OpenPicture(FlatPicture());
+        var rows = session.RowsForColumns(4);
+        var wide = Path.Combine(_folder, "wide.png");
+        ImageFile.SavePng(new RgbImage(40, 4, 0x203080), wide);
+        session.OpenPicture(wide);
+
+        session.Undo();
+
+        Assert.Equal(rows, session.RowsForColumns(4));
+    }
+
+    [Fact]
+    public void ConvertToGrid_TooManySamples_LeavesTheSettings()
+    {
+        var session = new Session(new Random(1)) { Columns = 8 };
+        session.OpenPicture(FlatPicture());
+
+        Assert.ThrowsAny<Exception>(() => session.ConvertToGrid(4096, 4096));
+
+        Assert.Equal((8, null), (session.Columns, session.Rows));
+        session.Reconvert();
+    }
+
+    [Fact]
+    public void Undo_TileCountOrOffsetChangedLater_KeepsThem()
+    {
+        var session = new Session(new Random(1));
+        session.Paint(1, 1, checkpoint: true);
+        session.SetTileCount(8);
+        session.SetShadeOffset(5);
+
+        session.Undo();
+
+        Assert.Equal((8, 5), (session.TileCount, session.ShadeOffset));
+    }
+
+    [Fact]
+    public void HasUnsavedEdits_TileCountOrUndoAfterConverting_IsFalse()
+    {
+        var session = new Session(new Random(1)) { Columns = 8 };
+        session.OpenPicture(FlatPicture());
+
+        session.SetTileCount(8);
+        Assert.False(session.HasUnsavedEdits);
+        session.Paint(1, 1, checkpoint: true);
+        Assert.True(session.HasUnsavedEdits);
+        session.Undo();
+
+        Assert.False(session.HasUnsavedEdits);
+        session.Redo();
+        Assert.True(session.HasUnsavedEdits);
+    }
+
+    [Fact]
+    public void RowsForColumns_TilesetShownOfAnotherSize_IsWhatTheConversionGives()
+    {
+        var session = new Session(new Random(1)) { Columns = 8 };
+        session.OpenPicture(FlatPicture());
+        var tall = new Tileset([new Tile("a", TileMask.Parse("#", ".", ".", ".")), new Tile("b", TileMask.Parse("#", "#", ".", "."))]);
+        session.StartWith(session.Library.Add(tall));
+        session.OpenPicture(FlatPicture());
+        session.SelectTileset(0);
+
+        var rows = session.RowsForColumns(8);
+        session.Reconvert();
+
+        Assert.Equal(session.Document.Rows, rows);
+    }
 }

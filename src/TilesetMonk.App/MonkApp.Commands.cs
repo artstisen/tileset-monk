@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace TilesetMonk.App;
 
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     // The version of the program, as set in Directory.Build.props: major.minor.patch. Before the help, which uses it.
     private static readonly string _version = typeof(MonkApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
@@ -152,6 +152,8 @@ internal sealed partial class MonkApp
             return true;
         }
 
+        // A command in the middle of a stroke ends it: after an undo, the rest of the stroke would be drawn without an undo step.
+        EndStroke();
         try
         {
             var keepRunning = Run(command);
@@ -262,10 +264,15 @@ internal sealed partial class MonkApp
                 Say($"{taken} colors taken from {Path.GetFileName(from)} and kept; the tiles are as they were. Ctrl+Z undoes it.");
                 break;
             case "colors":
-                session.PaletteSize = Number(Arg(args, 0, "colors <n>|from <picture>"), 1, Session.MaxColors);
-                session.KeepPalette = false;
-                session.SampledPalette = false;
-                ConvertIfPicture($"Palette size {session.PaletteSize}");
+                var size = Number(Arg(args, 0, "colors <n>|from <picture>"), 1, Session.MaxColors);
+                if (session.SourceImage is null)
+                {
+                    session.ConvertToColors(size);
+                    Say($"Palette size {size}. The setting is used for the next picture opened.");
+                    break;
+                }
+
+                ConvertAgain($"Palette size {size}", () => session.ConvertToColors(size));
                 break;
             case "adjust" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):
                 Say(_adjuster.Reset(session) ? "Palette back to the original colors." : "The palette is not adjusted.");
@@ -430,17 +437,15 @@ internal sealed partial class MonkApp
         int? rows = args.Length > 1 && !args[1].Equals("auto", StringComparison.OrdinalIgnoreCase)
             ? Number(args[1], 1, TileDocument.MaxSize)
             : null;
-        session.Columns = columns;
-        session.Rows = rows;
         if (session.SourceImage is null)
         {
-            session.ResizeDocument(columns, rows ?? session.Document.Rows);
+            session.ConvertToGrid(columns, rows);
             DocumentReplaced();
             Say($"Drawing resized to {Describe()}");
             return;
         }
 
-        ConvertIfPicture($"Grid {columns} x {rows?.ToString(CultureInfo.InvariantCulture) ?? "auto"}");
+        ConvertAgain($"Grid {columns} x {rows?.ToString(CultureInfo.InvariantCulture) ?? "auto"}", () => session.ConvertToGrid(columns, rows));
     }
 
     private void TileCommand(string[] args)
@@ -803,17 +808,11 @@ internal sealed partial class MonkApp
                 : throw new FormatException($"'{text}' is not a size; use width x height in pixels, such as size=1280x640 (at most {PngExporter.MaxDimension} each way).");
     }
 
-    private void ConvertIfPicture(string what)
+    private void ConvertAgain(string what, Action convert)
     {
-        if (_session.SourceImage is null)
-        {
-            Say($"{what}. The setting is used for the next picture opened.");
-            return;
-        }
-
         Say($"{what}: converting...");
         Draw();
-        _session.Reconvert();
+        convert();
         DocumentReplaced();
         Say($"{what}: {Describe()}");
     }

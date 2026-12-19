@@ -5,7 +5,7 @@ namespace TilesetMonk.App;
 
 // The drawing in the view: a picture of the document (DocumentImage) under the view's cells, with a zoom and a scroll of its
 // own (DrawingView), so the panel, the buttons and the command line keep their size whatever the zoom.
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     // A picture of the whole document up to this many pixels; a larger one is made of the cells in view, with room around them.
     private const long WholePictureLimit = 8L * 1024 * 1024;
@@ -71,7 +71,11 @@ internal sealed partial class MonkApp
             _drawing = _drawing with { Zoom = DefaultZoom() };
         }
 
-        _drawing = _drawing.Clamped(Layout.View, CellSizeNow(), _tab == PanelTab.Out ? OutScrollArea() : DrawingArea());
+        // A very large drawing cannot be zoomed out so far that the cells in view are too many for one picture.
+        var document = _session.Document;
+        var smallest = DrawingView.SmallestZoom(Layout.View, CellSizeNow(), document.Tileset, document.Columns, document.Rows);
+        _drawing = (_drawing with { Zoom = Math.Max(_drawing.Zoom, smallest) })
+            .Clamped(Layout.View, CellSizeNow(), _tab == PanelTab.Out ? OutScrollArea() : DrawingArea());
     }
 
     // The view's cells are left for the picture (their background is the canvas's default, so the host does not paint them), and

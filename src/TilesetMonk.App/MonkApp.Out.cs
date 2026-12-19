@@ -4,7 +4,7 @@ using AsciiCanvas;
 namespace TilesetMonk.App;
 
 // The Out tab: a frame over the drawing that crops what is exported. The view shows the drawing, dark outside the frame.
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     private static readonly string[] _outHints =
     [

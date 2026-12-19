@@ -184,7 +184,12 @@ public sealed partial class Session
     }
 
     /// <summary>True when <see cref="Resample"/> to this many columns would cut off pixels that are not saved.</summary>
-    public bool ResampleCutsPixels(int columns)
+    public bool ResampleCutsPixels(int columns) => CutsPixels(columns, RowsForColumns(columns));
+
+    /// <summary>True when <see cref="Reconvert"/> would cut off pixels that are not saved: the tileset shown has smaller tiles.</summary>
+    public bool ReconvertCutsPixels() => CutsPixels(Columns, Rows ?? RowsForColumns(Columns));
+
+    private bool CutsPixels(int columns, int rows)
     {
         if (!HasUnsavedPixels)
         {
@@ -192,23 +197,15 @@ public sealed partial class Session
         }
 
         var tiles = SourceImage is null ? Document.Tileset : Tiles;
-        var (width, height) = (columns * tiles.Width, RowsForColumns(columns) * tiles.Height);
+        var (width, height) = (columns * tiles.Width, rows * tiles.Height);
         return (width < Document.Pixels.Width || height < Document.Pixels.Height)
             && Document.Pixels.Runs().Any(run => run.X + run.Length > width || run.Y >= height);
     }
 
     private void ChangePixels(PixelLayer layer, bool visible, bool checkpoint)
     {
-        // Converting the picture again keeps the pixels, so a picture just converted has nothing to lose.
-        var fresh = _freshConversion;
-        if (checkpoint)
-        {
-            Checkpoint();
-        }
-
+        MarkChangedKeptByConverting(checkpoint);
         Document.Pixels = layer;
         Document.PixelsVisible = visible;
-        IsDirty = true;
-        _freshConversion = fresh;
     }
 }

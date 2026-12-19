@@ -119,7 +119,10 @@ public sealed class ParsedCommand
         return Path.GetFullPath(trimmed);
     }
 
-    /// <summary>Reads a decimal number written with a point or a comma (<c>0.2</c> or <c>0,2</c>), whatever the language of the system.</summary>
+    /// <summary>
+    /// Reads a decimal number written with a point or a comma (<c>0.2</c> or <c>0,2</c>), whatever the language of the system. NaN
+    /// and infinity are no numbers here: they pass any check of a range.
+    /// </summary>
     public static bool TryParseDecimal(string text, out double value) =>
-        double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+        double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
 }

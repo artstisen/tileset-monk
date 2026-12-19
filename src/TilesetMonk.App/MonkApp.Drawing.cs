@@ -3,7 +3,7 @@ using AsciiCanvas;
 
 namespace TilesetMonk.App;
 
-internal sealed partial class MonkApp
+public sealed partial class MonkApp
 {
     private static readonly string[] _hints =
     [
