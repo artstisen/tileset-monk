@@ -156,4 +156,28 @@ public sealed class SvgExporterTests
         Assert.Contains("""width="100" height="60" viewBox="-0.5 -2.5 25 15" """, svg, StringComparison.Ordinal);
         Assert.Contains("""<rect x="-0.5" y="-2.5" width="25" height="15" fill="#123456"/>""", svg, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void SvgWrite_Frame_LeavesOutCellsOutsideAndCutsThoseAtTheEdge()
+    {
+        // A frame of 6 x 5 tile pixels from 4,0: cells 1 to 3 of the first row.
+        var svg = ToSvg(TestData.SampleDocument(), new ExportOptions { PixelSize = 10, Size = (60, 50), Corner = (4, 0) });
+
+        var root = XDocument.Parse(svg).Root!;
+        Assert.Equal(3, root.Descendants(root.Name.Namespace + "use").Count());
+        Assert.Contains("""viewBox="1 0 6 5" """, svg, StringComparison.Ordinal);
+        Assert.Contains("""<clipPath id="frame"><rect x="1" y="0" width="6" height="5"/></clipPath>""", svg, StringComparison.Ordinal);
+        Assert.Contains("""<g clip-path="url(#frame)">""", svg, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SvgWrite_Metadata_HasTitleAndDescription()
+    {
+        var svg = ToSvg(TestData.SampleDocument(), new ExportOptions { Metadata = new ExportMetadata { Software = "Tileset Monk 1.2.3", Title = "Monk & <tiles>" } });
+
+        var root = XDocument.Parse(svg).Root!;
+        Assert.Equal("Monk & <tiles>", root.Elements().First().Value);
+        Assert.Contains("Tileset Monk 1.2.3", root.Element(root.Name.Namespace + "metadata")!.Value, StringComparison.Ordinal);
+        Assert.DoesNotContain("<metadata>", ToSvg(TestData.SampleDocument(), new ExportOptions()), StringComparison.Ordinal);
+    }
 }

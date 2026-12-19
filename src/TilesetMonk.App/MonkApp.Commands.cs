@@ -7,6 +7,9 @@ internal sealed partial class MonkApp
     // The version of the program, as set in Directory.Build.props: major.minor.patch. Before the help, which uses it.
     private static readonly string _version = typeof(MonkApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
+    // The texts written into exported files.
+    private ExportMetadata _metadata = new() { Software = $"Tileset Monk {_version}" };
+
     private static readonly string[] _helpLines =
     [
         $"Tileset Monk v{_version} by Lars Brandt Stisen (c) 2026",
@@ -33,7 +36,10 @@ internal sealed partial class MonkApp
         "  save [file.tmonk]           save the project (Ctrl+S)",
         "  export <file.svg|file.png> [style=square|gap|rounded] [scale=N] [gap=0.15] [grout=#101010]",
         "                              size=1280x640 makes the picture that size, with the drawing as large as fits in",
-        "                              the middle; edge=#101010 is the color around it",
+        "                              the middle; edge=#101010 is the color around it. With scale=8 too, the picture is a",
+        "                              frame that crops the drawing: in the middle, or at=12,30 (its corner in tile pixels)",
+        "  metadata title|author|copyright <text>  texts written into exported files, with the program's name; metadata",
+        "                              shows them, metadata clear removes them",
         "Preprocess (the Pre tab)",
         "  tab pre|tiles|pixel         show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
         "  pre dark|mid|bright <n>     lighten (up to 100) or darken (down to -100) the dark, middle or bright tones",
@@ -213,6 +219,9 @@ internal sealed partial class MonkApp
                 break;
             case "pixels":
                 PixelsCommand(args);
+                break;
+            case "metadata":
+                MetadataCommand(parsed);
                 break;
             case "stamp":
                 LoadStamp(PathArgument(parsed, 0, null, "stamp <picture>"));
@@ -688,12 +697,14 @@ internal sealed partial class MonkApp
     {
         // The file name runs up to the first name=value setting, so it may contain spaces.
         var settingsFrom = parsed.FirstSetting(1);
-        var path = PathArgument(parsed, 0, settingsFrom, "export <file.svg|file.png> [style=...] [scale=N] [size=WxH] [edge=#rrggbb] [gap=F] [grout=#rrggbb]");
-        var options = new ExportOptions();
+        var path = PathArgument(parsed, 0, settingsFrom, "export <file.svg|file.png> [style=...] [scale=N] [size=WxH] [at=X,Y] [edge=#rrggbb] [gap=F] [grout=#rrggbb]");
+        var options = new ExportOptions { Metadata = _metadata };
+        var scaled = false;
         foreach (var setting in parsed.Arguments.Skip(settingsFrom))
         {
             var parts = setting.Split('=', 2);
             var value = parts.Length == 2 ? parts[1] : throw new FormatException($"'{setting}' should be name=value.");
+            scaled |= parts[0].Equals("scale", StringComparison.OrdinalIgnoreCase);
             options = parts[0].ToLowerInvariant() switch
             {
                 "style" => options with
@@ -704,6 +715,7 @@ internal sealed partial class MonkApp
                 },
                 "scale" => options with { PixelSize = Number(value, 1, ExportOptions.MaxPixelSize) },
                 "size" => options with { Size = SizeArgument(value) },
+                "at" => options with { Corner = CornerArgument(value) },
                 "edge" => options with { EdgeColor = HexArgument(value) },
                 "gap" => options with { Gap = Fraction(value) },
                 "radius" => options with { CornerRadius = Fraction(value) },
@@ -715,14 +727,25 @@ internal sealed partial class MonkApp
             };
         }
 
-        if (options.Size is null && options.EdgeColor is not null)
+        if (options.Size is null && (options.EdgeColor ?? (object?)options.Corner) is not null)
         {
-            throw new FormatException("edge needs size=WxH, such as size=1280x640: it is the color around the drawing.");
+            throw new FormatException("at and edge need size=WxH, such as size=1280x640: the corner of that picture, and the color around the drawing.");
         }
 
-        if (options.Size is not null && parsed.Arguments.Skip(settingsFrom).Any(setting => setting.StartsWith("scale=", StringComparison.OrdinalIgnoreCase)))
+        if (options.Corner is not null && !scaled)
         {
-            throw new FormatException("Use scale or size, not both: size chooses the largest scale that fits.");
+            throw new FormatException("at needs scale=N too: the output pixels for each tile pixel.");
+        }
+
+        // A size and a scale are a frame over the drawing: in the middle, unless at says where.
+        if (options.Size is var (width, height) && scaled)
+        {
+            var pixels = _session.Document.Pixels;
+            options = options with
+            {
+                Corner = options.Corner
+                    ?? ((int)Math.Floor((pixels.Width - ((double)width / options.PixelSize)) / 2), (int)Math.Floor((pixels.Height - ((double)height / options.PixelSize)) / 2)),
+            };
         }
 
         var extension = Path.GetExtension(path).ToLowerInvariant();
@@ -739,6 +762,50 @@ internal sealed partial class MonkApp
         }
 
         Say($"Exported {Path.GetFullPath(path)}");
+    }
+
+    // A corner typed as 12,30, in tile pixels.
+    private static (int X, int Y) CornerArgument(string text)
+    {
+        var parts = text.Split(',');
+        return parts.Length == 2
+            && int.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var x)
+            && int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var y)
+            && x is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner && y is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner
+                ? (x, y)
+                : throw new FormatException($"'{text}' is not a corner; use x,y in tile pixels, such as at=12,30.");
+    }
+
+    // The texts written into exported files; the program is always there.
+    private void MetadataCommand(ParsedCommand parsed)
+    {
+        const string usage = "metadata, metadata title|author|copyright <text>, or metadata clear";
+        if (parsed.Count > 0)
+        {
+            var what = parsed.Arguments[0].ToLowerInvariant();
+            if (what == "clear" && parsed.Count == 1)
+            {
+                _metadata = new ExportMetadata { Software = _metadata.Software };
+            }
+            else
+            {
+                var text = parsed.Text(1).Trim();
+                if (!ExportMetadata.IsValid(text))
+                {
+                    throw new FormatException($"Usage: {usage}. A text is one line of at most {ExportMetadata.MaxLength} characters.");
+                }
+
+                _metadata = what switch
+                {
+                    "title" => _metadata with { Title = text },
+                    "author" => _metadata with { Author = text },
+                    "copyright" => _metadata with { Copyright = text },
+                    _ => throw new FormatException($"Usage: {usage}."),
+                };
+            }
+        }
+
+        Say($"In exported files: {_metadata.Software}; title: {_metadata.Title ?? "none"}; author: {_metadata.Author ?? "none"}; copyright: {_metadata.Copyright ?? "none"}.");
     }
 
     // A size typed as 1280x640.

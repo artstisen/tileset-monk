@@ -15,7 +15,7 @@ public static class PngExporter
     public static void Save(TileDocument document, string path, ExportOptions? options = null)
     {
         using var bitmap = Draw(document, options ?? new ExportOptions());
-        ImageFile.SavePng(bitmap, path);
+        ImageFile.SavePng(bitmap, path, options?.Metadata);
     }
 
     /// <summary>Draws the picture in memory (for previews and tests).</summary>
@@ -41,7 +41,7 @@ public static class PngExporter
     {
         ArgumentNullException.ThrowIfNull(document);
         options.Validate();
-        var (size, width, height, left, top, edge) = ExportPlace.For(document, options);
+        (document, var size, var width, var height, var left, var top, var edge) = ExportPlace.For(document, options);
         if (width > MaxDimension || height > MaxDimension)
         {
             throw new ArgumentException(

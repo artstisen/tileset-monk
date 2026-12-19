@@ -1,7 +1,11 @@
 namespace TilesetMonk.Tests;
 
-public sealed class PngExporterTests
+public sealed class PngExporterTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("tmonk-png-").FullName;
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
     [Fact]
     public void Render_SquareStyle_PaintsTilePixelsInCellColors()
     {
@@ -135,4 +139,90 @@ public sealed class PngExporterTests
     [InlineData(100, 40000)]
     public void Render_ExactSizeTooSmallOrOutOfRange_Throws(int width, int height) =>
         Assert.Throws<ArgumentException>(() => PngExporter.Render(TestData.SampleDocument(), new ExportOptions { Size = (width, height) }));
+
+    [Theory]
+    [InlineData(PixelStyle.Square, 5, 3)]
+    [InlineData(PixelStyle.Gap, 5, 3)]
+    [InlineData(PixelStyle.Rounded, 7, -2)]
+    [InlineData(PixelStyle.Square, -4, -3)]
+    [InlineData(PixelStyle.Square, 20, 6)]
+    public void Render_Frame_IsThatPartOfTheDrawingWithEdgesOutsideIt(PixelStyle style, int cornerX, int cornerY)
+    {
+        // 47 x 31 output pixels at 4 a tile pixel: the right and bottom edges cut through tile pixels.
+        var document = TestData.SampleDocument();
+        document.Outline = new TileOutline { Visible = true };
+        document.Pixels = document.Pixels.With([(6, 4, 0xFF00FFu), (0, 0, 0x00FFFFu), (23, 9, 0xFFFF00u)]);
+        var options = new ExportOptions { Style = style, PixelSize = 4 };
+        var plain = PngExporter.Render(document, options);
+
+        var framed = PngExporter.Render(document, options with { Size = (47, 31), Corner = (cornerX, cornerY), EdgeColor = 0x123456 });
+
+        Assert.Equal((47, 31), (framed.Width, framed.Height));
+        for (var y = 0; y < 31; y++)
+        {
+            for (var x = 0; x < 47; x++)
+            {
+                var (fromX, fromY) = (x + (cornerX * 4), y + (cornerY * 4));
+                var inside = fromX >= 0 && fromY >= 0 && fromX < plain.Width && fromY < plain.Height;
+                Assert.Equal(inside ? plain[fromX, fromY] : 0x123456u, framed[x, y]);
+            }
+        }
+    }
+
+    [Fact]
+    public void Render_FrameOutsideTheDrawing_Throws() =>
+        Assert.Throws<ArgumentException>(() => PngExporter.Render(TestData.SampleDocument(), new ExportOptions { Size = (40, 40), Corner = (24, 0) }));
+
+    [Fact]
+    public void Save_Metadata_IsInTextChunksAndThePictureStaysTheSame()
+    {
+        var path = Path.Combine(_folder, "meta.png");
+        var document = TestData.SampleDocument();
+        var metadata = new ExportMetadata { Software = "Tileset Monk 1.2.3", Title = "Monk & tiles", Author = "\u0141ukasz", Copyright = "\u00A9 2026" };
+
+        PngExporter.Save(document, path, new ExportOptions { Metadata = metadata });
+
+        Assert.Equal(PngExporter.Render(document).Pixels.ToArray(), ImageFile.Load(path).Pixels.ToArray());
+        var chunks = Chunks(File.ReadAllBytes(path));
+        Assert.Equal("IHDR", chunks[0].Type);
+        Assert.Contains(("tEXt", "Title\0Monk & tiles"), chunks);
+        Assert.Contains(("tEXt", "Software\0Tileset Monk 1.2.3"), chunks);
+        Assert.Contains(("tEXt", "Copyright\0\u00A9 2026"), chunks);
+        Assert.Contains(("iTXt", "Author\0\0\0\0\0\u0141ukasz"), chunks);
+        var xmp = chunks.Single(chunk => chunk.Text.StartsWith("XML:com.adobe.xmp", StringComparison.Ordinal)).Text;
+        var packet = System.Xml.Linq.XDocument.Parse(xmp[xmp.IndexOf("<x:xmpmeta", StringComparison.Ordinal)..xmp.IndexOf("<?xpacket end", StringComparison.Ordinal)]);
+        Assert.Contains("Monk & tiles", packet.Root!.Value, StringComparison.Ordinal);
+        Assert.Contains("\u0141ukasz", packet.Root.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_NoMetadata_WritesNoText()
+    {
+        var path = Path.Combine(_folder, "plain.png");
+
+        PngExporter.Save(TestData.SampleDocument(), path);
+
+        Assert.DoesNotContain(Chunks(File.ReadAllBytes(path)), chunk => chunk.Type is "tEXt" or "iTXt");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("two\nlines")]
+    public void Save_MetadataNotALine_Throws(string title) =>
+        Assert.Throws<ArgumentException>(() => PngExporter.Render(TestData.SampleDocument(), new ExportOptions { Metadata = new ExportMetadata { Title = title } }));
+
+    private static List<(string Type, string Text)> Chunks(byte[] png)
+    {
+        var chunks = new List<(string, string)>();
+        for (var at = 8; at < png.Length;)
+        {
+            var length = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
+            var type = System.Text.Encoding.ASCII.GetString(png, at + 4, 4);
+            var encoding = type == "tEXt" ? System.Text.Encoding.Latin1 : System.Text.Encoding.UTF8;
+            chunks.Add((type, type is "tEXt" or "iTXt" ? encoding.GetString(png, at + 8, length) : string.Empty));
+            at += length + 12;
+        }
+
+        return chunks;
+    }
 }

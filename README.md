@@ -68,6 +68,8 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset shown |
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export. `scale` is the number of output pixels for each tile pixel (8 without it) |
 | `export <file> size=1280x640 [edge=#101010]` | Export a picture of exactly that size, such as GitHub's social image: the drawing is as large as fits in whole pixels, in the middle, with `edge` as the color around it (without it, the background color most cells have, or the grout) |
+| `export <file> size=1280x640 scale=8 [at=12,30]` | Crop: the picture is a frame of that size over the drawing, at 8 output pixels for each tile pixel. It is in the middle of the drawing, or has its top-left corner at a tile pixel (`at`, also negative). The drawing itself is not cropped |
+| `metadata title\|author\|copyright <text>`, `metadata`, `metadata clear` | Texts written into exported files, next to the name and version of Tileset Monk; show them, or remove them. Nothing else about you or your computer is written |
 | `zoom in\|out\|reset\|fit\|<n>` | Zoom the drawing (n screen pixels a tile pixel, 0.25 to 64), apart from the panel and the command line; also Ctrl+wheel (around the pointer), Ctrl+plus, Ctrl+minus, Ctrl+0 and the - , + and Fit buttons under the drawing. Tile pixels are square on the screen |
 | `ui size in\|out\|reset\|<size>` | The size of the text of the whole screen (the font size, 6 to 72) |
 | `undo`, `redo`, `quit` | |

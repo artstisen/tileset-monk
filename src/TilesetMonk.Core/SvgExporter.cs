@@ -35,11 +35,12 @@ public static class SvgExporter
         options ??= new ExportOptions();
         options.Validate();
 
+        var place = ExportPlace.For(document, options);
+        document = place.Document;
         var tileset = document.Tileset;
         var width = document.Columns * tileset.Width;
         var height = document.Rows * tileset.Height;
         var stones = options.Style != PixelStyle.Square;
-        var place = ExportPlace.For(document, options);
 
         // The size and the edges in tile pixels.
         var (boxX, boxY) = (0 - ((double)place.Left / place.PixelSize), 0 - ((double)place.Top / place.PixelSize));
@@ -48,6 +49,15 @@ public static class SvgExporter
         writer.Write(Invariant(
             $"""<svg xmlns="http://www.w3.org/2000/svg" width="{place.Width}" height="{place.Height}" viewBox="{N(boxX)} {N(boxY)} {N(boxWidth)} {N(boxHeight)}" """));
         writer.WriteLine(stones ? ">" : """shape-rendering="crispEdges">""");
+        if (options.Metadata is { IsEmpty: false } metadata)
+        {
+            if (metadata.Title is not null)
+            {
+                writer.WriteLine($"<title>{SecurityElement.Escape(metadata.Title)}</title>");
+            }
+
+            writer.WriteLine($"<metadata>{metadata.ToRdf()}</metadata>");
+        }
 
         var used = new bool[tileset.Count];
         foreach (var cell in document.Cells)
@@ -74,12 +84,23 @@ public static class SvgExporter
             writer.WriteLine(Stone(0, 0, options, " id=\"p\""));
         }
 
+        // A frame that cuts through tiles: what is outside is not drawn, also where the picture is placed in another one.
+        var box = Invariant($"""x="{N(boxX)}" y="{N(boxY)}" width="{N(boxWidth)}" height="{N(boxHeight)}" """).TrimEnd();
+        if (place.Cuts)
+        {
+            writer.WriteLine($"""<clipPath id="frame"><rect {box}/></clipPath>""");
+        }
+
         writer.WriteLine("</defs>");
 
         if (options.Size is not null)
         {
-            writer.WriteLine(Invariant(
-                $"""<rect x="{N(boxX)}" y="{N(boxY)}" width="{N(boxWidth)}" height="{N(boxHeight)}" fill="{ColorMath.ToHex(place.EdgeColor)}"/>"""));
+            writer.WriteLine($"""<rect {box} fill="{ColorMath.ToHex(place.EdgeColor)}"/>""");
+        }
+
+        if (place.Cuts)
+        {
+            writer.WriteLine("""<g clip-path="url(#frame)">""");
         }
 
         if (stones)
@@ -100,6 +121,11 @@ public static class SvgExporter
         if (pixels)
         {
             WritePixels(writer, document.Pixels, options);
+        }
+
+        if (place.Cuts)
+        {
+            writer.WriteLine("</g>");
         }
 
         writer.WriteLine("</svg>");

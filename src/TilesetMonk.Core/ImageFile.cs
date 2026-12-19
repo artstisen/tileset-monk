@@ -98,11 +98,18 @@ public static class ImageFile
         return bitmap;
     }
 
-    internal static void SavePng(SKBitmap bitmap, string path)
+    internal static void SavePng(SKBitmap bitmap, string path, ExportMetadata? metadata = null)
     {
         using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100)
             ?? throw new InvalidOperationException("Skia could not encode the picture as PNG.");
-        SafeFile.Write(path, data.SaveTo);
+        if (metadata is null)
+        {
+            SafeFile.Write(path, data.SaveTo);
+            return;
+        }
+
+        var png = data.ToArray();
+        SafeFile.Write(path, stream => PngMetadata.Write(stream, png, metadata));
     }
 
     private static int Blend(int color, int background, int alpha) => ((color * alpha) + (background * (255 - alpha)) + 127) / 255;

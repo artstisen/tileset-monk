@@ -8,6 +8,9 @@ public sealed record ExportOptions
     /// <summary>The largest <see cref="PixelSize"/>.</summary>
     public const int MaxPixelSize = 64;
 
+    /// <summary>The farthest <see cref="Corner"/> from the drawing's, in tile pixels.</summary>
+    public const int MaxCorner = 1_000_000;
+
     /// <summary>
     /// Output pixels per tile pixel, 1 to <see cref="MaxPixelSize"/>: a 3 x 5 tile at 8 is 24 x 40 pixels in a PNG.
     /// In an SVG it sets the default display size; the drawing itself scales freely.
@@ -19,6 +22,16 @@ public sealed record ExportOptions
     /// whole pixel size that fits (<see cref="PixelSize"/> is not used), and <see cref="EdgeColor"/> fills the rest.
     /// </summary>
     public (int Width, int Height)? Size { get; init; }
+
+    /// <summary>
+    /// With <see cref="Size"/>: the tile pixel at the top-left corner of the picture, so the picture is a frame that crops the
+    /// drawing at <see cref="PixelSize"/>. It can lie outside the drawing, also before it (negative): <see cref="EdgeColor"/> fills
+    /// what the drawing does not. Null to fit the whole drawing in.
+    /// </summary>
+    public (int X, int Y)? Corner { get; init; }
+
+    /// <summary>Texts to write into the file, or null for none.</summary>
+    public ExportMetadata? Metadata { get; init; }
 
     /// <summary>
     /// The color around the drawing with <see cref="Size"/>, as 0xRRGGBB. Null for the background color most cells have, or the
@@ -50,6 +63,12 @@ public sealed record ExportOptions
             throw new ArgumentException($"Size must be 1 to {PngExporter.MaxDimension} each way; got {Size}.", nameof(Size));
         }
 
+        if (Corner is var (x, y) && (Size is null || Math.Abs((long)x) > MaxCorner || Math.Abs((long)y) > MaxCorner))
+        {
+            throw new ArgumentException($"Corner needs Size, and at most {MaxCorner} each way; got {Corner}.", nameof(Corner));
+        }
+
+        Metadata?.Validate();
         if (Gap is < 0 or > 0.5 || double.IsNaN(Gap))
         {
             throw new ArgumentException(string.Create(CultureInfo.InvariantCulture, $"Gap must be 0 to 0.5; got {Gap}."), nameof(Gap));

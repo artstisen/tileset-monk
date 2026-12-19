@@ -129,6 +129,11 @@ public sealed class PixelLayer
             : new PixelLayer(columns, rows, cellWidth, cellHeight)
                 .With(Runs().SelectMany(run => Enumerable.Range(run.X, run.Length).Select(x => (x, run.Y, (uint?)run.Color))));
 
+    /// <summary>The layer of a part of the cells, which it shares.</summary>
+    internal PixelLayer Part(int column, int row, int columns, int rows) =>
+        new(columns, rows, CellWidth, CellHeight, [.. _rows.Skip(row).Take(rows).Select(cells =>
+            cells?[column..(column + columns)] is { } part && Array.Exists(part, cell => cell is not null) ? part : null)]);
+
     /// <summary>The pixels that have a color, as runs of one color, from the top-left row by row.</summary>
     public IEnumerable<PixelRun> Runs()
     {
