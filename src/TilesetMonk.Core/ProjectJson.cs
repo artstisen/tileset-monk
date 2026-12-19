@@ -15,7 +15,11 @@ internal sealed record ProjectDto(
     string? SourceImage = null,
     ConversionDto? Conversion = null,
     OutlineDto? Outline = null,
-    double ShadeOffset = ColorMath.DefaultShadeOffset);
+    double ShadeOffset = ColorMath.DefaultShadeOffset,
+    PixelsDto? Pixels = null);
+
+// The pixel layer: each row with pixels as "row: <first>x<count>#rrggbb ...", runs of one color.
+internal sealed record PixelsDto(bool Visible, List<string?> Rows);
 
 internal sealed record OutlineDto(bool Visible, string Color, double Width);
 

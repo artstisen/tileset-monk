@@ -196,4 +196,51 @@ public sealed class ProjectFileTests : IDisposable
         File.WriteAllText(path, text.Replace("\"shadeOffset\": 0.3", "\"other\": 7", StringComparison.Ordinal));
         Assert.Equal(ColorMath.DefaultShadeOffset, ProjectFile.Load(path).ShadeOffset);
     }
+
+    [Fact]
+    public void SaveAndLoad_Pixels_KeepsThem()
+    {
+        var path = Path.Combine(_folder, "pixels.tmonk");
+        var document = TestData.SampleDocument();
+        document.Pixels = document.Pixels.With([(0, 0, 0xFF0000u), (1, 0, 0xFF0000u), (5, 0, 0x00FF00u), (2, 9, 0x000000u)]);
+        document.PixelsVisible = false;
+
+        ProjectFile.Save(new TileProject(document), path);
+        var loaded = ProjectFile.Load(path).Document;
+
+        Assert.Contains("\"0: 0x2#ff0000 5x1#00ff00\"", File.ReadAllText(path), StringComparison.Ordinal);
+        Assert.Equal(document.Pixels.Runs(), loaded.Pixels.Runs());
+        Assert.False(loaded.PixelsVisible);
+    }
+
+    [Fact]
+    public void SaveAndLoad_NoPixels_GivesATransparentLayer()
+    {
+        var path = Path.Combine(_folder, "nopixels.tmonk");
+
+        ProjectFile.Save(new TileProject(TestData.SampleDocument()), path);
+
+        Assert.True(ProjectFile.Load(path).Document.Pixels.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData("no row")]
+    [InlineData("10: 0x1#ff0000")]
+    [InlineData("99: 0x1#ff0000")]
+    [InlineData("0: 0x0#ff0000")]
+    [InlineData("0: 23x2#ff0000")]
+    [InlineData("0: 0x2147483647#ff0000")]
+    [InlineData("0: 0x1#red")]
+    [InlineData("0: x1#ff0000")]
+    [InlineData("0: 1")]
+    public void Load_BadPixels_ThrowsInvalidData(string row)
+    {
+        var path = Path.Combine(_folder, "badpixels.tmonk");
+        var document = TestData.SampleDocument();
+        document.Pixels = document.Pixels.With([(0, 0, 0xFF0000u)]);
+        ProjectFile.Save(new TileProject(document), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("0: 0x1#ff0000", row, StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
 }

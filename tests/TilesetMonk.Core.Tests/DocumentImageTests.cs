@@ -143,4 +143,38 @@ public sealed class DocumentImageTests
         document.Outline = wider;
         Assert.Equal(new DocumentImage(document, 7).Pixels.ToArray(), image.Pixels.ToArray());
     }
+
+    [Fact]
+    public void Update_PixelsChanged_DrawsThemOverTheTilesAndTheOutline()
+    {
+        var document = Document();
+        document.Outline = new TileOutline { Visible = true };
+        var image = new DocumentImage(document, 4);
+        var before = image.Pixels.ToArray();
+
+        document.Pixels = document.Pixels.With([(4, 6, 0x123456u)]);
+        Assert.True(image.Update(document));
+
+        for (var i = 0; i < before.Length; i++)
+        {
+            var (x, y) = (i % image.Width / 4, i / image.Width / 4);
+            Assert.Equal((x, y) == (4, 6) ? 0x123456u : before[i], image.Pixels[i]);
+        }
+
+        Assert.False(image.Update(document));
+        document.PixelsVisible = false;
+        Assert.True(image.Update(document));
+        Assert.Equal(before, image.Pixels.ToArray());
+    }
+
+    [Fact]
+    public void Constructor_PartOfTheCells_DrawsItsPixels()
+    {
+        var document = Document();
+        document.Pixels = document.Pixels.With([(3, 5, 0x123456u)]);
+
+        var image = new DocumentImage(document, 1, (1, 1, 1, 1));
+
+        Assert.Equal(0x123456u, image.Pixels[0]);
+    }
 }

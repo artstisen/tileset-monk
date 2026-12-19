@@ -56,6 +56,7 @@ public sealed class TileDocument
 
         Tileset = tileset;
         Palette = palette;
+        Pixels = new PixelLayer(columns, rows, tileset.Width, tileset.Height);
     }
 
     /// <summary>The number of columns.</summary>
@@ -80,7 +81,12 @@ public sealed class TileDocument
                 throw new ArgumentException($"The cells use {used} tiles; the new tileset has {value.Count}.", nameof(value));
             }
 
+            var resized = field is not null && (value.Width != field.Width || value.Height != field.Height);
             field = value;
+            if (resized)
+            {
+                Pixels = Pixels.Resized(Columns, Rows, value.Width, value.Height);
+            }
         }
     }
 
@@ -108,6 +114,26 @@ public sealed class TileDocument
         set => field = value ?? throw new ArgumentNullException(nameof(value));
     } = TileOutline.Hidden;
 
+    /// <summary>The pixels drawn over the tiles, transparent at first. It always has the grid and the tile size of the document.</summary>
+    /// <exception cref="ArgumentException">The layer is for another grid or tile size.</exception>
+    public PixelLayer Pixels
+    {
+        get;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if ((value.Columns, value.Rows, value.CellWidth, value.CellHeight) != (Columns, Rows, Tileset.Width, Tileset.Height))
+            {
+                throw new ArgumentException("The pixel layer is for another grid or tile size.", nameof(value));
+            }
+
+            field = value;
+        }
+    }
+
+    /// <summary>False to leave the pixel layer out, on screen and in exports.</summary>
+    public bool PixelsVisible { get; set; } = true;
+
     /// <summary>Gets or sets a cell. A new cell must refer to a tile and colors that exist.</summary>
     /// <param name="column">The column, from the left.</param>
     /// <param name="row">The row, from the top.</param>
@@ -124,7 +150,12 @@ public sealed class TileDocument
 
     /// <summary>Returns an independent copy (tileset and palette are immutable and shared), for undo.</summary>
     /// <returns>The copy.</returns>
-    public TileDocument Clone() => new(Tileset, Palette, Columns, Rows, (TileCell[])_cells.Clone()) { Outline = Outline };
+    public TileDocument Clone() => new(Tileset, Palette, Columns, Rows, (TileCell[])_cells.Clone())
+    {
+        Outline = Outline,
+        Pixels = Pixels,
+        PixelsVisible = PixelsVisible,
+    };
 
     private static void CheckCell(TileCell cell, Tileset tileset, Palette palette, string parameter)
     {

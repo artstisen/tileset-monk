@@ -674,7 +674,7 @@ public sealed class Session
             throw new InvalidOperationException("There is no picture to convert; use 'open <picture>' first.");
         }
 
-        Replace(Convert(LoadPicture(SourceImage)));
+        Replace(WithPixels(Convert(LoadPicture(SourceImage))));
         FinishConversion();
     }
 
@@ -775,7 +775,7 @@ public sealed class Session
         var library = Library.Add(tileset);
         if (SourceImage is not null)
         {
-            var converted = Convert(LoadPicture(SourceImage), tileset);
+            var converted = WithPixels(Convert(LoadPicture(SourceImage), tileset));
             Checkpoint();
             Library = library;
             Document = converted;
@@ -1641,7 +1641,7 @@ public sealed class Session
             }
         }
 
-        Replace(scaled);
+        Replace(WithPixels(scaled));
     }
 
     /// <summary>Gives a document without a source picture a new size, keeping the cells at the top-left; new cells are tile 0.</summary>
@@ -1656,7 +1656,7 @@ public sealed class Session
             }
         }
 
-        Replace(resized);
+        Replace(WithPixels(resized));
     }
 
     private void ClampBrush()
@@ -1744,6 +1744,15 @@ public sealed class Session
     {
         _sourceSize = (image.Width, image.Height);
         return TileConverter.Convert(image, tileset ?? Tiles, fitPalette ? Options() with { Palette = null } : Options());
+    }
+
+    // Another version of the same drawing (converted again, or with another grid) keeps the pixel layer: the pixels stay where they
+    // are, and those outside the new grid are left out.
+    private TileDocument WithPixels(TileDocument document)
+    {
+        document.Pixels = Document.Pixels.Resized(document.Columns, document.Rows, document.Tileset.Width, document.Tileset.Height);
+        document.PixelsVisible = Document.PixelsVisible;
+        return document;
     }
 
     private void Replace(TileDocument document)

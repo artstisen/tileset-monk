@@ -74,7 +74,8 @@ public static class ProjectFile
                     c.Preprocessing.Contrast,
                     c.TileCount),
             new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width),
-            project.ShadeOffset);
+            project.ShadeOffset,
+            ToDto(document));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
 
@@ -110,6 +111,12 @@ public static class ProjectFile
         if (dto.Outline is { } outline)
         {
             document.Outline = Guard(() => new TileOutline { Visible = outline.Visible, Color = ParseColor(outline.Color), Width = outline.Width });
+        }
+
+        if (dto.Pixels is { } pixels)
+        {
+            document.Pixels = document.Pixels.With(Required(pixels.Rows, "A row of pixels is missing.").SelectMany(row => ParsePixels(row, document.Pixels)));
+            document.PixelsVisible = pixels.Visible;
         }
 
         var folder = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
@@ -193,6 +200,49 @@ public static class ProjectFile
         Expect(dto.Format == TilesetFormat, $"Not a Tileset Monk tileset (format '{dto.Format}').");
         return FromDto(dto.Tileset);
     }
+
+    // Null for an empty layer that shows, as every drawing has at first.
+    private static PixelsDto? ToDto(TileDocument document) =>
+        document.Pixels.IsEmpty && document.PixelsVisible
+            ? null
+            : new PixelsDto(
+                document.PixelsVisible,
+                [.. document.Pixels.Runs()
+                    .GroupBy(run => run.Y)
+                    .Select(row => string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"{row.Key}: {string.Join(' ', row.Select(run => string.Create(CultureInfo.InvariantCulture, $"{run.X}x{run.Length}{ColorMath.ToHex(run.Color)}")))}"))]);
+
+    private static IEnumerable<(int X, int Y, uint? Color)> ParsePixels(string row, PixelLayer layer)
+    {
+        var parts = row.Split(':');
+        if (parts.Length != 2 || !TryParseCount(parts[0], out var y) || y >= layer.Height)
+        {
+            throw new InvalidDataException($"'{row}' is not a row of pixels; expected 'row: <first>x<count>#rrggbb ...' within the drawing.");
+        }
+
+        foreach (var run in parts[1].Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var times = run.IndexOf('x', StringComparison.Ordinal);
+            var hash = run.IndexOf('#', StringComparison.Ordinal);
+            if (times < 1 || hash < times
+                || !TryParseCount(run[..times], out var x)
+                || !TryParseCount(run[(times + 1)..hash], out var length)
+                || length < 1 || x >= layer.Width || length > layer.Width - x)
+            {
+                throw new InvalidDataException($"'{run}' is not a run of pixels in row {parts[0]}; expected <first>x<count>#rrggbb within the drawing.");
+            }
+
+            var color = ParseColor(run[hash..]);
+            for (var i = 0; i < length; i++)
+            {
+                yield return (x + i, y, color);
+            }
+        }
+    }
+
+    private static bool TryParseCount(string text, out int value) =>
+        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value);
 
     private static TilesetDto ToDto(Tileset tileset) =>
         new(tileset.Width, tileset.Height, [.. tileset.Tiles.Select(t => new TileDto(t.Name, [.. t.Mask.ToRows()]))]);

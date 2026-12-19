@@ -2,7 +2,7 @@ namespace TilesetMonk;
 
 /// <summary>
 /// A picture of a document (or of a part of its cells) for the screen, in the square style of the PNG export: <see cref="PixelSize"/>
-/// pixels a tile pixel, with the outline when it is visible. <see cref="Update(TileDocument)"/> draws again only the cells that changed since
+/// pixels a tile pixel, with the outline and the pixel layer when they are visible. <see cref="Update(TileDocument)"/> draws again only the cells that changed since
 /// the last drawing, so a paint stroke costs a few cells. Mutable and not thread-safe, as <see cref="TileDocument"/>.
 /// </summary>
 public sealed class DocumentImage
@@ -16,6 +16,9 @@ public sealed class DocumentImage
     private readonly Dictionary<int, IReadOnlyList<PixelRect>> _strips = [];
     private uint[] _pixels = [];
     private TileCell[] _drawn = [];
+
+    // The pixel layer's cells as drawn: the same object has the same pixels.
+    private uint[]?[] _drawnPixels = [];
     private Tileset? _tileset;
     private Palette? _palette;
     private TileOutline? _outline;
@@ -148,6 +151,7 @@ public sealed class DocumentImage
             {
                 _pixels = new uint[Width * Height];
                 _drawn = new TileCell[columns * rows];
+                _drawnPixels = new uint[]?[columns * rows];
             }
         }
 
@@ -158,10 +162,13 @@ public sealed class DocumentImage
             {
                 var cell = document[firstColumn + column, firstRow + row];
                 var index = (row * columns) + column;
-                if (all || _drawn[index] != cell)
+                var pixels = document.PixelsVisible ? document.Pixels.Cell(firstColumn + column, firstRow + row) : null;
+                if (all || _drawn[index] != cell || !ReferenceEquals(_drawnPixels[index], pixels))
                 {
                     DrawCell(cell, column, row);
+                    DrawPixels(pixels, column, row);
                     _drawn[index] = cell;
+                    _drawnPixels[index] = pixels;
                     changed = true;
                 }
             }
@@ -228,6 +235,28 @@ public sealed class DocumentImage
             var x1 = Round(left + ((strip.X + strip.Width) * size));
             var y1 = Round(top + ((strip.Y + strip.Height) * size));
             Fill(x0, y0, x1 - x0, y1 - y0, outline.Color);
+        }
+    }
+
+    private void DrawPixels(uint[]? pixels, int column, int row)
+    {
+        if (pixels is null)
+        {
+            return;
+        }
+
+        var (width, height) = (_tileset!.Width, _tileset.Height);
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            if (pixels[i] != 0)
+            {
+                Fill(
+                    ((column * width) + (i % width)) * PixelSize,
+                    ((row * height) + (i / width)) * PixelSize,
+                    PixelSize,
+                    PixelSize,
+                    pixels[i] & 0xFFFFFF);
+            }
         }
     }
 

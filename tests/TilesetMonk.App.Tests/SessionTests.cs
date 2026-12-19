@@ -1922,4 +1922,36 @@ public sealed class SessionTests : IDisposable
         Assert.Equal(0.3, session.ShadeOffset);
         Assert.Equal(1, session.Colors.Count);
     }
+
+    [Fact]
+    public void Reconvert_WithPixels_KeepsThemAndOpeningAnotherPictureDoesNot()
+    {
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.OpenPicture(FlatPicture());
+        session.Document.Pixels = session.Document.Pixels.With([(2, 3, 0xFF0000u), (5, 9, 0x00FF00u)]);
+
+        session.Reconvert();
+        Assert.Equal(0x00FF00u, session.Document.Pixels[5, 9]);
+
+        session.Resample(1);
+        Assert.Equal([new PixelRun(2, 3, 1, 0xFF0000)], session.Document.Pixels.Runs());
+        session.Undo();
+        Assert.Equal(2, session.Document.Pixels.Runs().Count());
+
+        session.OpenPicture(FlatPicture());
+        Assert.True(session.Document.Pixels.IsEmpty);
+    }
+
+    [Fact]
+    public void Resample_DrawingWithPixels_KeepsTheirPlaceAndClearRemovesThem()
+    {
+        var session = new Session(new Random(1));
+        session.Document.Pixels = session.Document.Pixels.With([(10, 10, 0xFF0000u)]);
+
+        session.Resample(160);
+        Assert.Equal([new PixelRun(10, 10, 1, 0xFF0000)], session.Document.Pixels.Runs());
+
+        session.Clear();
+        Assert.True(session.Document.Pixels.IsEmpty);
+    }
 }
