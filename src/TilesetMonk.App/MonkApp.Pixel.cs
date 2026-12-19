@@ -31,7 +31,7 @@ public sealed partial class MonkApp
         _strokeChanged = false;
         switch (mouse.Button)
         {
-            case MouseButton.Left when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
+            case MouseButton.Left when IsCommand(mouse):
             case MouseButton.Middle:
                 StartPan(mouse);
                 break;
@@ -157,8 +157,7 @@ public sealed partial class MonkApp
     {
         SwitchTab(PanelTab.Pixel);
         _pixelTool = tool;
-        _stamp = null;
-        _stampShown = null;
+        DropStamp();
         Say(message);
     }
 
@@ -166,8 +165,8 @@ public sealed partial class MonkApp
     {
         var document = _session.Document;
         var x0 = layout.PanelLeft;
-        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
-        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var heading = UiColors.Heading;
+        var dim = UiColors.Hint;
         canvas.Write(x0, layout.PixelHeadingRow, "Pixels", heading);
         canvas.Write(x0 + 7, layout.PixelHeadingRow, "over the tiles", dim);
         foreach (var tool in Enum.GetValues<PixelTool>())

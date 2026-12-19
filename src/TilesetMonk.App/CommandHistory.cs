@@ -41,7 +41,6 @@ public static class CommandHistory
             text.Append(command).Append('\n');
         }
 
-        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text.ToString());
-        SafeFile.Write(path, stream => stream.Write(bytes));
+        SafeFile.WriteText(path, text.ToString());
     }
 }

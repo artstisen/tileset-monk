@@ -189,8 +189,8 @@ public sealed class DocumentImage
 
     private static bool Fits(int columns, int rows, Tileset tileset, int size)
     {
-        long width = (long)columns * tileset.Width * size;
-        long height = (long)rows * tileset.Height * size;
+        var width = (long)columns * tileset.Width * size;
+        var height = (long)rows * tileset.Height * size;
         return width <= MaxSide && height <= MaxSide && width * height <= MaxPixels;
     }
 

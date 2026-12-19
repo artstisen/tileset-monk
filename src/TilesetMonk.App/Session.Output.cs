@@ -54,7 +54,7 @@ public sealed partial class Session
     }
 
     /// <summary>Puts the frame in the middle of the drawing.</summary>
-    public void CenterFrame() => SetFrame(Centered(Frame));
+    public void CenterFrame() => SetFrame(Frame.CenteredOn(Document));
 
     private ExportFrame DefaultFrame()
     {
@@ -62,14 +62,8 @@ public sealed partial class Session
         const int height = 640;
         var pixels = Document.Pixels;
         var scale = Math.Max(Math.Ceiling((double)width / pixels.Width), Math.Ceiling((double)height / pixels.Height));
-        return Centered(new ExportFrame(width, height, (int)Math.Min(scale, ExportOptions.MaxPixelSize), 0, 0));
+        return new ExportFrame(width, height, (int)Math.Min(scale, ExportOptions.MaxPixelSize), 0, 0).CenteredOn(Document);
     }
-
-    private ExportFrame Centered(ExportFrame frame) => frame with
-    {
-        X = (int)Math.Floor((Document.Pixels.Width - frame.TilePixelsWide) / 2),
-        Y = (int)Math.Floor((Document.Pixels.Height - frame.TilePixelsHigh) / 2),
-    };
 
     // At least one row and one column of tile pixels are in the frame, or a part of them.
     private ExportFrame Touching(ExportFrame frame) => frame with

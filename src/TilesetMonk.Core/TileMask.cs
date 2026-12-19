@@ -61,6 +61,9 @@ public sealed class TileMask : IEquatable<TileMask>
     /// <returns>True if the pixel is set.</returns>
     public bool IsSet(int index) => _pixels[index];
 
+    /// <summary>True when the mask has both set and clear pixels, so a tile with it shows a shape in two colors.</summary>
+    public bool HasShape => SetCount > 0 && SetCount < Width * Height;
+
     /// <summary>
     /// Creates a mask from text rows of equal length: <c>#</c> is a set pixel, <c>.</c> or a space a clear one.
     /// </summary>

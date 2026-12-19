@@ -140,4 +140,17 @@ public sealed class TileMaskTests
         Assert.Equal(0, cleared.SetCount);
         Assert.Equal((3, 3), (cleared.Width, cleared.Height));
     }
+
+    [Theory]
+    [InlineData("##", false)]
+    [InlineData("..", false)]
+    [InlineData("#.", true)]
+    public void HasShape_Mask_NeedsSetAndClearPixels(string row, bool expected) => Assert.Equal(expected, TileMask.Parse(row).HasShape);
+
+    [Fact]
+    public void Parse_TooLarge_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => TileMask.Parse(new string('.', TileMask.MaxSize + 1)));
+        Assert.Throws<ArgumentException>(() => TileMask.Parse([.. Enumerable.Repeat(".", TileMask.MaxSize + 1)]));
+    }
 }

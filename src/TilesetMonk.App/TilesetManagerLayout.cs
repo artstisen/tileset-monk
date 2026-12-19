@@ -183,7 +183,7 @@ public readonly record struct TilesetManagerLayout(
     };
 
     // The buttons laid out from the left, with the row counted from the first button row: a button that would pass the view's
-    // right edge starts a new row, and the tileset buttons start one of their own.
+    // right edge starts a new row, and the tileset buttons start another.
     private IEnumerable<(ManagerButton Button, int Column, int Row, string Label)> Flow()
     {
         var row = 0;

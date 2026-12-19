@@ -35,7 +35,6 @@ public static class MakerFile
     public static void Write(string path, string? author, string? copyright)
     {
         var text = (author is null ? string.Empty : $"{AuthorLabel} {author}\n") + (copyright is null ? string.Empty : $"{CopyrightLabel} {copyright}\n");
-        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text);
-        SafeFile.Write(path, stream => stream.Write(bytes));
+        SafeFile.WriteText(path, text);
     }
 }

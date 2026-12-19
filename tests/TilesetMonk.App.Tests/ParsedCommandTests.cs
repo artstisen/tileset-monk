@@ -80,4 +80,33 @@ public sealed class ParsedCommandTests
 
         Assert.Equal(Path.GetFullPath(Path.Combine(home, "pictures/city.png")), path);
     }
+
+    [Theory]
+    [InlineData("1280x640", 1280, 640)]
+    [InlineData("1X32768", 1, 32768)]
+    public void ParseSize_Size_IsRead(string text, int width, int height) => Assert.Equal((width, height), ParsedCommand.ParseSize(text));
+
+    [Theory]
+    [InlineData("0x5")]
+    [InlineData("5")]
+    [InlineData("1x2x3")]
+    [InlineData("1x32769")]
+    [InlineData("-1x5")]
+    public void ParseSize_NoSize_Throws(string text) => Assert.Throws<FormatException>(() => ParsedCommand.ParseSize(text));
+
+    [Fact]
+    public void ParseCorner_Corner_MayBeBeforeTheDrawing() => Assert.Equal((-3, 7), ParsedCommand.ParseCorner("-3,7"));
+
+    [Theory]
+    [InlineData("1,2,3")]
+    [InlineData("12")]
+    [InlineData("1,x")]
+    [InlineData("1,1000001")]
+    public void ParseCorner_NoCorner_Throws(string text) => Assert.Throws<FormatException>(() => ParsedCommand.ParseCorner(text));
+
+    [Theory]
+    [InlineData("nan")]
+    [InlineData("infinity")]
+    [InlineData("1e999")]
+    public void TryParseDecimal_NotFinite_IsFalse(string text) => Assert.False(ParsedCommand.TryParseDecimal(text, out _));
 }

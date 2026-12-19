@@ -127,7 +127,7 @@ pixel and the tile shows again. Choose a color in the palette, then drag with th
 makes pixels transparent, Fill colors the area up to the pixels drawn, such as the inside of a closed line, and Pick, or the right mouse button, takes a color from the
 drawing. Pixels keep their color when the palette changes. The box by "show" hides the layer, also in exports.
 
-Stamp puts a small picture, such as a figure drawn in another program, over the tiles with its own colors. It follows the mouse:
+Stamp puts a small picture, such as a figure drawn in another program, over the tiles in the colors it has. It follows the mouse:
 click to put it down, as often as you like, and press Esc when you are done. The arrow keys move it one pixel (Shift: ten), and
 Enter puts it down there. Transparent parts of a PNG stay transparent. Pixel art that was saved enlarged is brought back to one
 pixel for each.
@@ -198,4 +198,5 @@ with fewer different shapes than asked for gets fewer tiles.
 
 - `src/TilesetMonk.Core`: tiles, palette fitting, conversion, project files, SVG and PNG export (no UI)
 - `src/TilesetMonk.App`: the app
-- `tests/`: xUnit tests for both
+- `src/AsciiCanvas.Core` and `src/AsciiCanvas.Avalonia`: the canvas the app is drawn with ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md))
+- `tests/`: xUnit tests for the canvas, the library and the app

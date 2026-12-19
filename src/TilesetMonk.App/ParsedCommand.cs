@@ -140,4 +140,30 @@ public sealed class ParsedCommand
     /// </summary>
     public static bool TryParseDecimal(string text, out double value) =>
         double.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+
+    /// <summary>Reads a corner of the export frame written as 12,30, in tile pixels.</summary>
+    /// <exception cref="FormatException">The text is no corner.</exception>
+    public static (int X, int Y) ParseCorner(string text)
+    {
+        var parts = text.Split(',');
+        return parts.Length == 2
+            && int.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var x)
+            && int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var y)
+            && x is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner && y is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner
+                ? (x, y)
+                : throw new FormatException($"'{text}' is not a corner; use x,y in tile pixels, such as 12,30.");
+    }
+
+    /// <summary>Reads a size written as 1280x640.</summary>
+    /// <exception cref="FormatException">The text is no size a picture can have.</exception>
+    public static (int Width, int Height) ParseSize(string text)
+    {
+        var parts = text.Split('x', 'X');
+        return parts.Length == 2
+            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var width)
+            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var height)
+            && width is >= 1 and <= PngExporter.MaxDimension && height is >= 1 and <= PngExporter.MaxDimension
+                ? (width, height)
+                : throw new FormatException($"'{text}' is not a size; use width x height in pixels, such as 1280x640 (at most {PngExporter.MaxDimension} each way).");
+    }
 }

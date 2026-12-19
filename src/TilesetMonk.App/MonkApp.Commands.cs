@@ -391,12 +391,7 @@ public sealed partial class MonkApp
                 Say(string.Create(CultureInfo.InvariantCulture, $"Brush colors swapped: fg {session.Brush.Foreground}, bg {session.Brush.Background}."));
                 break;
             case "random":
-                _session.RandomTiles = Arg(args, 0, "random on|off").ToLowerInvariant() switch
-                {
-                    "on" => true,
-                    "off" => false,
-                    var other => throw new FormatException($"Unknown setting '{other}'; use random on or random off."),
-                };
+                _session.RandomTiles = IsOn(args, 0, "random on|off");
                 Say(_session.RandomTiles
                     ? "Random tiles on: painting puts a random tile in each cell, never an empty one."
                     : "Random tiles off: painting uses the brush tile.");
@@ -658,7 +653,7 @@ public sealed partial class MonkApp
         var usage = $"{what} <change>, such as {what} -20";
         if (!ParsedCommand.TryParseDecimal(Arg(args, 0, usage), out var amount) || Math.Abs(amount) > 360)
         {
-            throw new FormatException($"Usage: {usage}");
+            throw new FormatException($"Usage: {usage}.");
         }
 
         // Typed changes add to the same totals as the panel's buttons, so the panel shows them and Reset undoes them too.
@@ -700,7 +695,7 @@ public sealed partial class MonkApp
                     ? width
                     : throw new FormatException($"'{args[1]}' should be a number more than 0 and at most 0.5, such as 0.15."),
             },
-            _ => throw new FormatException($"Usage: {usage}"),
+            _ => throw new FormatException($"Usage: {usage}."),
         };
         _session.SetOutline(outline);
         Say(outline.Visible
@@ -724,8 +719,8 @@ public sealed partial class MonkApp
             {
                 "style" => options with { Style = StyleArgument(value) },
                 "scale" => options with { PixelSize = Number(value, 1, ExportOptions.MaxPixelSize) },
-                "size" => options with { Size = SizeArgument(value) },
-                "at" => options with { Corner = CornerArgument(value) },
+                "size" => options with { Size = ParsedCommand.ParseSize(value) },
+                "at" => options with { Corner = ParsedCommand.ParseCorner(value) },
                 "edge" => options with { EdgeColor = HexArgument(value) },
                 "gap" => options with { Gap = Fraction(value) },
                 "radius" => options with { CornerRadius = Fraction(value) },
@@ -748,14 +743,10 @@ public sealed partial class MonkApp
         }
 
         // A size and a scale are a frame over the drawing: in the middle, unless at says where.
-        if (options.Size is var (width, height) && scaled)
+        if (options.Size is var (width, height) && scaled && options.Corner is null)
         {
-            var pixels = _session.Document.Pixels;
-            options = options with
-            {
-                Corner = options.Corner
-                    ?? ((int)Math.Floor((pixels.Width - ((double)width / options.PixelSize)) / 2), (int)Math.Floor((pixels.Height - ((double)height / options.PixelSize)) / 2)),
-            };
+            var frame = new ExportFrame(width, height, options.PixelSize, 0, 0).CenteredOn(_session.Document);
+            options = options with { Corner = (frame.X, frame.Y) };
         }
 
         ExportTo(path, options);
@@ -782,30 +773,6 @@ public sealed partial class MonkApp
         }
 
         Say($"Exported {Path.GetFullPath(path)}");
-    }
-
-    // A corner typed as 12,30, in tile pixels.
-    private static (int X, int Y) CornerArgument(string text)
-    {
-        var parts = text.Split(',');
-        return parts.Length == 2
-            && int.TryParse(parts[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var x)
-            && int.TryParse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var y)
-            && x is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner && y is >= -ExportOptions.MaxCorner and <= ExportOptions.MaxCorner
-                ? (x, y)
-                : throw new FormatException($"'{text}' is not a corner; use x,y in tile pixels, such as 12,30.");
-    }
-
-    // A size typed as 1280x640.
-    private static (int Width, int Height) SizeArgument(string text)
-    {
-        var parts = text.Split('x', 'X');
-        return parts.Length == 2
-            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var width)
-            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var height)
-            && width is >= 1 and <= PngExporter.MaxDimension && height is >= 1 and <= PngExporter.MaxDimension
-                ? (width, height)
-                : throw new FormatException($"'{text}' is not a size; use width x height in pixels, such as 1280x640 (at most {PngExporter.MaxDimension} each way).");
     }
 
     private void ConvertAgain(string what, Action convert)
@@ -835,8 +802,7 @@ public sealed partial class MonkApp
     {
         _session.Clear();
         _managerOpen = false;
-        _managerDrag = null;
-        _managerDropTarget = null;
+        EndManagerDrag();
         _editingTile = null;
         _hexInput = false;
         _showHelp = false;
@@ -885,7 +851,7 @@ public sealed partial class MonkApp
     private static string PathArgument(ParsedCommand parsed, int from, int? to, string usage)
     {
         var text = parsed.Text(from, to);
-        return string.IsNullOrWhiteSpace(text) ? throw new FormatException($"Usage: {usage}") : ParsedCommand.ExpandPath(text);
+        return string.IsNullOrWhiteSpace(text) ? throw new FormatException($"Usage: {usage}.") : ParsedCommand.ExpandPath(text);
     }
 
     private void UseTiles(string count)
@@ -902,7 +868,14 @@ public sealed partial class MonkApp
         TileCountSteps.Next(_session.UsedTiles, _session.Tiles.Count) is { } next ? next.ToString(CultureInfo.InvariantCulture) : "all";
 
     private static string Arg(string[] args, int index, string usage) =>
-        index < args.Length ? args[index] : throw new FormatException($"Usage: {usage}");
+        index < args.Length ? args[index] : throw new FormatException($"Usage: {usage}.");
+
+    private static bool IsOn(string[] args, int index, string usage) => Arg(args, index, usage).ToLowerInvariant() switch
+    {
+        "on" => true,
+        "off" => false,
+        _ => throw new FormatException($"Usage: {usage}."),
+    };
 
     private static uint HexArgument(string text) =>
         ColorMath.TryParseHex(text, out var color) ? color : throw new FormatException($"'{text}' is not a #rrggbb color.");

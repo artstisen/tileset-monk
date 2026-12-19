@@ -25,7 +25,7 @@ public sealed partial class Session
     public void SetPixelColor(uint color)
     {
         color &= 0xFFFFFF;
-        var index = Colors.Colors.ToList().IndexOf(color);
+        var index = Colors.IndexOf(color);
         if (index >= 0)
         {
             Brush = Brush with { Foreground = (byte)index };

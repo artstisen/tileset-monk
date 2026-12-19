@@ -198,7 +198,7 @@ public sealed class SessionTests : IDisposable
         var session = new Session();
         var before = session.Document.Palette.Colors.ToArray();
 
-        session.AdjustPalette(0, -100, 0);
+        session.AdjustPaletteFrom(session.Colors, new PaletteChange(Saturation: -100), checkpoint: true);
         var gray = session.Document.Palette.Colors.ToArray();
         var kept = session.KeepPalette;
         session.Undo();
@@ -909,7 +909,7 @@ public sealed class SessionTests : IDisposable
         session.CopyPalette();
         session.Paint(1, 0, checkpoint: true);
 
-        session.AdjustPalette(0, -100, 0);
+        session.AdjustPaletteFrom(session.Colors, new PaletteChange(Saturation: -100), checkpoint: true);
 
         Assert.Equal(original, session.Document.Palette[session.Document[0, 0].Foreground]);
         Assert.InRange(ColorMath.ToOklch(session.Document.Palette[session.Document[1, 0].Foreground]).C, 0, 0.002);
@@ -1051,7 +1051,7 @@ public sealed class SessionTests : IDisposable
         static double Lightness(uint color) => ColorMath.ToOklch(color).L;
         var spread = Lightness(session.Colors[2]) - Lightness(session.Colors[0]);
 
-        session.AdjustPalette(0, 0, 0, contrast: 50);
+        session.AdjustPaletteFrom(session.Colors, new PaletteChange(Contrast: 50), checkpoint: true);
 
         Assert.InRange(Lightness(session.Colors[2]) - Lightness(session.Colors[0]), (spread * 1.5) - 0.01, (spread * 1.5) + 0.01);
     }
@@ -1062,7 +1062,7 @@ public sealed class SessionTests : IDisposable
         var session = new Session();
         session.UsePalette(new Palette([0x000000, 0x808080, 0xFFFFFF]), checkpoint: true);
 
-        session.AdjustPalette(0, 0, 0, brightness: 50);
+        session.AdjustPaletteFrom(session.Colors, new PaletteChange(Brightness: 50), checkpoint: true);
 
         Assert.Equal(0x000000u, session.Colors[0]);
         Assert.True(ColorMath.ToOklch(session.Colors[1]).L > ColorMath.ToOklch(0x808080).L);
@@ -1956,7 +1956,7 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
-    public void Convert_SamePictureAgain_KeepsTheOutline()
+    public void Reconvert_SamePictureAgain_KeepsTheOutline()
     {
         var session = new Session(new Random(1)) { Columns = 2 };
         session.OpenPicture(FlatPicture());
@@ -2413,5 +2413,49 @@ public sealed class SessionTests : IDisposable
         session.Reconvert();
 
         Assert.Equal(session.Document.Rows, rows);
+    }
+
+    [Fact]
+    public void Redo_AfterPaint_PaintsAgain()
+    {
+        var session = new Session(new Random(1));
+        session.Paint(1, 1, checkpoint: true);
+        var painted = session.Document.Cells.ToArray();
+        Assert.False(session.Redo());
+        session.Undo();
+
+        Assert.True(session.Redo());
+
+        Assert.Equal(painted, session.Document.Cells.ToArray());
+        session.Undo();
+        session.Paint(2, 2, checkpoint: true);
+        Assert.False(session.Redo());
+    }
+
+    [Fact]
+    public void FillPixels_HugeDrawing_IsRefused()
+    {
+        var session = new Session();
+        session.ResizeDocument(4096, 1400);
+
+        Assert.Throws<InvalidOperationException>(() => session.FillPixels(0, 0));
+    }
+
+    [Fact]
+    public void LoadTiles_FileOrFolder_AddsATileset()
+    {
+        var file = Path.Combine(_folder, "my.tiles");
+        ProjectFile.SaveTileset(new Tileset([new Tile("a", TileMask.Parse("#."))]), file);
+        var pictures = Directory.CreateDirectory(Path.Combine(_folder, "pictures")).FullName;
+        ImageFile.SavePng(new RgbImage(2, 3, 0x000000), Path.Combine(pictures, "one.png"));
+        ImageFile.SavePng(new RgbImage(2, 3, 0xFFFFFF), Path.Combine(pictures, "two.PNG"));
+        var session = new Session();
+
+        session.LoadTiles(file, "*.png");
+        Assert.Equal((1, 2, 1), (session.Tiles.Count, session.Tiles.Width, session.Tiles.Height));
+        session.LoadTiles(pictures, "*.png");
+
+        Assert.Equal((2, 2, 3), (session.Tiles.Count, session.Tiles.Width, session.Tiles.Height));
+        Assert.Equal(3, session.Library.Count);
     }
 }

@@ -4,7 +4,7 @@ namespace TilesetMonk.App;
 
 /// <summary>
 /// Where the color editor's parts are: a box at the top-left of the view, over the picture, with the old and new color, the
-/// document's palette (laid out as in the panel), a grid of variations (hue across, lightness down) and a row of saturation steps.
+/// palette shown (laid out as in the panel), a grid of variations (hue across, lightness down) and a row of saturation steps.
 /// Pure math, so drawing and clicks agree.
 /// </summary>
 public readonly record struct ColorEditorLayout(int Left, int Top, int PaletteCount)
@@ -87,7 +87,7 @@ public readonly record struct ColorEditorLayout(int Left, int Top, int PaletteCo
     }
 
     /// <summary>
-    /// The canvas slot of each editor color, after the document's colors: 0 original, 1 current, then the grid and the saturation
+    /// The canvas slot of each editor color, after the colors of the palette shown: 0 original, 1 current, then the grid and the saturation
     /// row (see <see cref="ColorEditor.Colors"/>).
     /// </summary>
     public static int GridSlot(int hueSteps, int lightnessSteps) =>

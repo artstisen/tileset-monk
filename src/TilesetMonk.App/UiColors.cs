@@ -61,6 +61,12 @@ internal static class UiColors
 
     public static CellStyle Normal => new(Text, Panel);
 
+    /// <summary>A heading in the panel or an editor, and lines around one.</summary>
+    public static CellStyle Heading => new(Accent, Panel);
+
+    /// <summary>A hint, and text that matters less than the rest.</summary>
+    public static CellStyle Hint => new(Dim, Panel);
+
     /// <summary>A button in the panel.</summary>
     public static CellStyle Button => new(White, Bar);
 

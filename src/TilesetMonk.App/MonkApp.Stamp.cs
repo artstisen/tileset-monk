@@ -79,8 +79,7 @@ public sealed partial class MonkApp
 
     private void EndStamp()
     {
-        _stamp = null;
-        _stampShown = null;
+        DropStamp();
         Say("No more stamps.");
     }
 
@@ -127,5 +126,11 @@ public sealed partial class MonkApp
         var with = layer.With(stamp.At(_stampAt.X, _stampAt.Y));
         _stampShown = (layer, stamp, _stampAt, with);
         return with;
+    }
+
+    private void DropStamp()
+    {
+        _stamp = null;
+        _stampShown = null;
     }
 }

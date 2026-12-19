@@ -117,7 +117,7 @@ public static class TileConverter
         ArgumentOutOfRangeException.ThrowIfGreaterThan(rows, TileDocument.MaxSize, nameof(options));
 
         // The scaling also keeps every picture row at the new width, in three floats a sample.
-        long width = (long)options.Columns * tileset.Width;
+        var width = (long)options.Columns * tileset.Width;
         var samples = width * rows * tileset.Height;
         if (samples > MaxSamples || image.Height * width * 3 > int.MaxValue)
         {

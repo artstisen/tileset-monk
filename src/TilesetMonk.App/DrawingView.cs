@@ -73,12 +73,9 @@ public readonly record struct DrawingView(double Zoom, double ScrollX = 0, doubl
 
     /// <summary>
     /// The view kept on the drawing: it cannot scroll past the right or bottom edge while there is more to show, nor before the
-    /// top-left corner. A drawing smaller than the view stays at the top-left corner.
+    /// top-left corner. A drawing smaller than the view stays at the top-left corner. <c>area</c> is the drawing, or an area around
+    /// it, in tile pixels.
     /// </summary>
-    public DrawingView Clamped(CellRect view, CellSize cell, double drawingWidth, double drawingHeight) =>
-        Clamped(view, cell, (0, 0, drawingWidth, drawingHeight));
-
-    /// <summary>As <see cref="Clamped(CellRect, CellSize, double, double)"/>, for an area that need not start at the drawing's corner.</summary>
     public DrawingView Clamped(CellRect view, CellSize cell, (double Left, double Top, double Right, double Bottom) area)
     {
         var zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);

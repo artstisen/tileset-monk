@@ -30,7 +30,7 @@ public sealed partial class MonkApp
     }
 
     // The canvas palette in the Pre tab: the colors of the color changes and any color editor's swatches (the preview is a
-    // picture, with colors of its own); the first entry is unused.
+    // picture, with its colors in it); the first entry is unused.
     private ColorPalette PreCanvasPalette(uint outline)
     {
         var preview = new Palette([0]);
@@ -54,11 +54,11 @@ public sealed partial class MonkApp
     private void DrawShifts(ScreenLayout layout)
     {
         var x0 = layout.PanelLeft;
-        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var dim = UiColors.Hint;
         var button = UiColors.Button;
         var shifts = PreviewSettings().Shifts;
         var saved = _session.Preprocessing.Shifts.Length;
-        canvas.Write(x0, layout.ShiftHeadingRow, "Color changes", new CellStyle(UiColors.Accent, UiColors.Panel));
+        canvas.Write(x0, layout.ShiftHeadingRow, "Color changes", UiColors.Heading);
         canvas.Write(x0 + 14, layout.ShiftHeadingRow, string.Create(CultureInfo.InvariantCulture, $"{saved}/{Preprocessing.MaxShifts}"), dim);
         DrawStepper(layout, layout.ShiftRangeRow, "Range", ShiftRange().ToString(CultureInfo.InvariantCulture), UiColors.Normal);
         if (shifts.IsEmpty)
@@ -77,7 +77,7 @@ public sealed partial class MonkApp
             canvas.Write(x0 + 2, row, ">", dim);
             canvas.Write(x0 + 3, row, "  ", new CellStyle(UiColors.Text, to));
             var selected = i == _selectedShift && i < saved;
-            canvas.Write(x0 + 6, row, ColorMath.ToHex(shifts[i].To), selected ? new CellStyle(UiColors.Accent, UiColors.Panel) : UiColors.Normal);
+            canvas.Write(x0 + 6, row, ColorMath.ToHex(shifts[i].To), selected ? UiColors.Heading : UiColors.Normal);
             canvas.Write(x0 + 15, row, shifts[i].Range.ToString(CultureInfo.InvariantCulture).PadLeft(3), dim);
             if (i < saved)
             {

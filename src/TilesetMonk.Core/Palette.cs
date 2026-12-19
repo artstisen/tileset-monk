@@ -26,6 +26,9 @@ public sealed class Palette
     /// <summary>The colors as 0xRRGGBB; a cell refers to a color by its index here.</summary>
     public IReadOnlyList<uint> Colors => _colors;
 
+    /// <summary>The index of the first color equal to <paramref name="color"/> (0xRRGGBB), or -1.</summary>
+    public int IndexOf(uint color) => Array.IndexOf(_colors, color & 0xFFFFFF);
+
     /// <summary>The number of colors.</summary>
     public int Count => _colors.Length;
 

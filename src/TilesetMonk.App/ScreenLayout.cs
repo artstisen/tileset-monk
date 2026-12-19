@@ -7,7 +7,7 @@ namespace TilesetMonk.App;
 /// <code>
 /// row 0        status bar
 /// rows 1..     document view (or tile editor) | separator | panel: tabs, then tiles, palette, brush, hints (or the Pre, Pixel or Out tab)
-/// row R-3      buttons that write commands (Open, Save, Export PNG, Export SVG, Colors from, Help)
+/// row R-3      buttons that write commands (Open, Save, Export PNG, Export SVG, Colors from), Clear, Help and zoom
 /// row R-2      message
 /// row R-1      command line
 /// </code>

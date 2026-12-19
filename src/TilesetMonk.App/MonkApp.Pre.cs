@@ -66,8 +66,7 @@ public sealed partial class MonkApp
         _tab = tab;
         if (tab != PanelTab.Pixel)
         {
-            _stamp = null;
-            _stampShown = null;
+            DropStamp();
         }
 
         ClampDrawing();
@@ -117,7 +116,7 @@ public sealed partial class MonkApp
         var view = layout.View;
         using var clip = canvas.PushClip(view);
         canvas.Fill(view, ' ', new CellStyle(UiColors.Dim, UiColors.Void));
-        if (UpdatePreview() is not { } samples)
+        if (_previewSamples is not { } samples)
         {
             var text = _previewError is { } error ? $"No preview: {error}" : "Open a picture to see it here: open <picture>";
             canvas.Write(view.X + 1, view.Y + 1, text, new CellStyle(_previewError is null ? UiColors.Text : UiColors.Error, UiColors.Panel));
@@ -145,8 +144,8 @@ public sealed partial class MonkApp
     private void DrawPrePanel(ScreenLayout layout)
     {
         var x0 = layout.PanelLeft;
-        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
-        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var heading = UiColors.Heading;
+        var dim = UiColors.Hint;
         var button = UiColors.Button;
         var settings = _session.Preprocessing;
         var size = _previewSamples is { } samples && _session.SourceImage is not null
@@ -197,10 +196,7 @@ public sealed partial class MonkApp
             return;
         }
 
-        for (var i = 0; i < _preHints.Length; i++)
-        {
-            canvas.Write(x0, layout.PreHintsTop + i, _preHints[i], dim);
-        }
+        DrawHints(layout, layout.PreHintsTop, _preHints);
     }
 
     // A row of the Pre tab: a label, -, the value right-aligned in 4 columns, and +.
@@ -300,12 +296,7 @@ public sealed partial class MonkApp
                 Say("Preprocessing reset: nothing is changed. Process converts again.");
                 return;
             case "invert":
-                var invert = Arg(args, 1, "pre invert on|off").ToLowerInvariant() switch
-                {
-                    "on" => true,
-                    "off" => false,
-                    _ => throw new FormatException("Usage: pre invert on|off."),
-                };
+                var invert = IsOn(args, 1, "pre invert on|off");
                 _session.Preprocessing = settings with { Invert = invert };
                 Say(invert ? "Invert on: a negative of the picture. Process converts with it." : "Invert off.");
                 return;

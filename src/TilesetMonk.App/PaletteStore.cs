@@ -95,8 +95,7 @@ public static class PaletteStore
             text.Append(ColorMath.ToHex(color)).Append('\n');
         }
 
-        var bytes = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(text.ToString());
-        SafeFile.Write(path, stream => stream.Write(bytes));
+        SafeFile.WriteText(path, text.ToString());
     }
 
     // The position of the selected palette among the saved ones (the picture palette left out).

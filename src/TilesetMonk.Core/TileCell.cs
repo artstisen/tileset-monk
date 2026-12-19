@@ -18,8 +18,7 @@ public readonly record struct TileCell(int Tile, byte Foreground, byte Backgroun
     {
         ArgumentNullException.ThrowIfNull(mask);
         ArgumentNullException.ThrowIfNull(palette);
-        var hasShape = mask.SetCount > 0 && mask.SetCount < mask.Width * mask.Height;
-        return hasShape && palette[Foreground] == palette[Background]
+        return mask.HasShape && palette[Foreground] == palette[Background]
             ? this with { Foreground = palette.Contrasting(Background) }
             : this;
     }

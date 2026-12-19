@@ -29,7 +29,7 @@ public sealed partial class MonkApp
     private int? _managerDropTarget;
 
     // The index of the source tileset in the library, or -1 for the built-in tiles.
-    private int ManagerSourceIndex => _managerSourceId is { } id ? _session.Library.Ids.ToList().IndexOf(id) : -1;
+    private int ManagerSourceIndex => _managerSourceId is { } id ? Session.IndexOf(_session.Library.Ids, id) : -1;
 
     private Tileset ManagerSource =>
         ManagerSourceIndex is var index and >= 0 ? _session.Library.Sets[index]
@@ -56,8 +56,7 @@ public sealed partial class MonkApp
     {
         _managerOpen = false;
         _editingTile = null;
-        _managerDrag = null;
-        _managerDropTarget = null;
+        EndManagerDrag();
         Say("Tileset manager closed.");
     }
 
@@ -69,8 +68,8 @@ public sealed partial class MonkApp
         var tiles = _session.Tiles;
         var source = ManagerSource;
         var text = new CellStyle(UiColors.Text, UiColors.Panel);
-        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
-        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var heading = UiColors.Heading;
+        var dim = UiColors.Hint;
         _managerTop = Math.Clamp(_managerTop, 0, layout.MaxTop(source: false));
         _managerSourceTop = Math.Clamp(_managerSourceTop, 0, layout.MaxTop(source: true));
 
@@ -125,7 +124,7 @@ public sealed partial class MonkApp
 
     private void DrawManagerGrid(TilesetManagerLayout layout, Tileset tiles, bool source, int top, int selected, int used)
     {
-        var number = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var number = UiColors.Hint;
         for (var i = 0; i < tiles.Count; i++)
         {
             if (layout.TileCell(source, i, top) is not var (column, row))
@@ -315,6 +314,11 @@ public sealed partial class MonkApp
             Execute(string.Create(CultureInfo.InvariantCulture, $"tile move {from} {to}"));
         }
 
+        EndManagerDrag();
+    }
+
+    private void EndManagerDrag()
+    {
         _managerDrag = null;
         _managerDropTarget = null;
     }

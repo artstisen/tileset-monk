@@ -36,4 +36,13 @@ public sealed class PaletteTests
     [Fact]
     public void Contrasting_AllColorsTheSame_GivesBackgroundBack() =>
         Assert.Equal(1, new Palette([0x202020, 0x202020]).Contrasting(1));
+
+    [Fact]
+    public void IndexOf_Color_IsTheFirstEqualOrMinusOne()
+    {
+        var palette = new Palette([0x000000, 0x102030, 0x102030]);
+
+        Assert.Equal(1, palette.IndexOf(0x102030));
+        Assert.Equal(-1, palette.IndexOf(0x102031));
+    }
 }

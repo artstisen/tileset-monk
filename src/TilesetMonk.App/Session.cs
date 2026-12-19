@@ -76,8 +76,8 @@ public sealed partial class Session
     public Palette Colors => Palettes.Current;
 
     /// <summary>
-    /// The tilesets to paint with, and the one selected (<see cref="Tiles"/>). The document keeps the tiles it uses in a tileset
-    /// of its own (<see cref="TileDocument.Tileset"/>): painting with a tile it does not have yet adds the tile to it, so cells
+    /// The tilesets to paint with, and the one selected (<see cref="Tiles"/>). The document keeps the tiles it uses in a separate
+    /// tileset (<see cref="TileDocument.Tileset"/>): painting with a tile it does not have yet adds the tile to it, so cells
     /// painted from different tilesets keep their shapes. Each document tile belongs to the tileset that painted it: a tile with the
     /// same name and pixels painted from another tileset (a copy, say) becomes another document tile, so editing a tile in one
     /// tileset never changes cells painted from another.
@@ -156,8 +156,8 @@ public sealed partial class Session
     }
 
     /// <summary>
-    /// True when the picture palette was chosen by hand (taken from another picture, or colors changed): converting, also a new
-    /// picture, then uses the picture palette instead of picking one. <c>colors &lt;n&gt;</c> sets it back to false.
+    /// True when the picture palette was chosen by hand (taken from another picture, or colors changed): converting the picture again
+    /// then uses the picture palette instead of picking one. <c>colors &lt;n&gt;</c> and another picture set it back to false.
     /// </summary>
     public bool KeepPalette { get; set; }
 
@@ -364,7 +364,7 @@ public sealed partial class Session
     }
 
     /// <summary>The document color that color <paramref name="index"/> of the selected palette painted, or null when none has yet.</summary>
-    public int? DocumentColorOf(int index)
+    private int? DocumentColorOf(int index)
     {
         var origin = new ColorOrigin(Palettes.CurrentId, index);
         for (var i = 0; i < Document.Palette.Count; i++)
@@ -428,16 +428,7 @@ public sealed partial class Session
             return origin.Index;
         }
 
-        var color = Document.Palette[documentColor];
-        for (var i = 0; i < Colors.Count; i++)
-        {
-            if (Colors[i] == color)
-            {
-                return i;
-            }
-        }
-
-        return null;
+        return Colors.IndexOf(Document.Palette[documentColor]) is >= 0 and var same ? same : null;
     }
 
     private ColorOrigin? ColorOriginOf(int documentColor) => documentColor < _colorOrigins.Length ? _colorOrigins[documentColor] : null;
@@ -676,7 +667,7 @@ public sealed partial class Session
     {
         if (ColorOriginOf(cell.Foreground) is { } origin && origin.Palette != Palettes.CurrentId)
         {
-            var palette = Palettes.Ids.ToList().IndexOf(origin.Palette);
+            var palette = IndexOf(Palettes.Ids, origin.Palette);
             if (palette >= 0)
             {
                 Palettes = Palettes.Select(palette);
@@ -851,7 +842,7 @@ public sealed partial class Session
 
     /// <summary>
     /// Loads a tileset from a <c>.tiles</c> file or a folder of tile pictures. With a source picture, the picture is converted again;
-    /// without one, the cells keep their tile numbers.
+    /// without one, the document is not changed.
     /// </summary>
     public void LoadTiles(string path, string pattern) =>
         UseTileset(Directory.Exists(path) ? TileImages.ReadFolder(path, pattern) : ProjectFile.LoadTileset(path));
@@ -1147,7 +1138,7 @@ public sealed partial class Session
     }
 
     /// <summary>True when a cell shows no tile shape: the tile has no set pixels, or the cell's two colors look the same.</summary>
-    public bool IsEmpty(TileCell cell) =>
+    private bool IsEmpty(TileCell cell) =>
         Document.Tileset[cell.Tile].Mask.SetCount == 0 || Document.Palette[cell.Foreground] == Document.Palette[cell.Background];
 
     /// <summary>
@@ -1213,19 +1204,7 @@ public sealed partial class Session
     {
         var document = Document;
         var palette = document.Palette;
-        var matches = new List<(int Column, int Row)>();
-        for (var row = 0; row < document.Rows; row++)
-        {
-            for (var column = 0; column < document.Columns; column++)
-            {
-                var cell = document[column, row];
-                if (IsEmpty(cell) && (only is null || palette[cell.Background] == only))
-                {
-                    matches.Add((column, row));
-                }
-            }
-        }
-
+        var matches = EmptyCells().FindAll(cell => only is null || palette[document[cell.Column, cell.Row].Background] == only);
         if (matches.Count == 0)
         {
             return 0;
@@ -1331,7 +1310,7 @@ public sealed partial class Session
 
     // The tiles used that have a shape: set and clear pixels.
     private List<Tile> Shapes() =>
-        [.. Tiles.Tiles.Take(UsedTiles).Where(tile => tile.Mask.SetCount > 0 && tile.Mask.SetCount < Tiles.Width * Tiles.Height)];
+        [.. Tiles.Tiles.Take(UsedTiles).Where(tile => tile.Mask.HasShape)];
 
     // The tiles FillBlanks picks from: those in the document, and as many others as it has room for.
     private List<Tile> ShapesToFillWith()
@@ -1495,19 +1474,8 @@ public sealed partial class Session
     }
 
     /// <summary>
-    /// Changes every color of the selected palette at once, in OKLCH (see <see cref="ColorMath.Adjust"/>), as one undo step, with
-    /// the cells painted from it. The interface colors and the outline color are not part of it.
-    /// </summary>
-    /// <param name="lightness">The change of lightness in percent points (10 is a clear step).</param>
-    /// <param name="saturation">The change of saturation in percent (-20 is a fifth less, -100 gray).</param>
-    /// <param name="hue">The turn of the hue in degrees.</param>
-    /// <param name="brightness">The change of brightness in percent (<see cref="ColorMath.AdjustTone"/>).</param>
-    /// <param name="contrast">The change of contrast in percent, from the palette's average lightness.</param>
-    public void AdjustPalette(double lightness, double saturation, double hue, double brightness = 0, double contrast = 0) =>
-        AdjustPaletteFrom(Colors, new PaletteChange(saturation, hue, lightness, brightness, contrast), checkpoint: true);
-
-    /// <summary>
-    /// Sets the palette to <paramref name="from"/> changed by the given amounts. A row of clicks on the panel's buttons passes
+    /// Sets every color of the selected palette to those of <paramref name="from"/> changed by the given amounts, in OKLCH (see
+    /// <see cref="ColorMath.Adjust"/>), with the cells painted from it. The outline color is not part of it. A row of clicks on the panel's buttons passes
     /// the palette from before the first click and the total so far, so the colors are computed once from it (no rounding builds
     /// up, and going back to 0 gives the colors back exactly), and only the first click is an undo step.
     /// </summary>
@@ -1904,7 +1872,8 @@ public sealed partial class Session
         return true;
     }
 
-    private static int IndexOf(IReadOnlyList<Guid> ids, Guid id)
+    /// <summary>The place of a tileset or palette among the ids of its library, or -1.</summary>
+    internal static int IndexOf(IReadOnlyList<Guid> ids, Guid id)
     {
         for (var i = 0; i < ids.Count; i++)
         {

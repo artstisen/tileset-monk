@@ -25,11 +25,10 @@ public static class PathCompletion
         var typedFolder = typed[..(lastSeparator + 1)];
         var prefix = typed[(lastSeparator + 1)..];
         var separator = lastSeparator >= 0 ? typed[lastSeparator] : Path.DirectorySeparatorChar;
-        string folder;
         List<string> names;
         try
         {
-            folder = typedFolder.Length == 0 ? Directory.GetCurrentDirectory() : ParsedCommand.ExpandPath(typedFolder);
+            var folder = typedFolder.Length == 0 ? Directory.GetCurrentDirectory() : ParsedCommand.ExpandPath(typedFolder);
             if (!Directory.Exists(folder))
             {
                 return null;

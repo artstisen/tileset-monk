@@ -102,7 +102,7 @@ public sealed partial class MonkApp
             }
         }
 
-        canvas.VLine(layout.SeparatorColumn, layout.View.Y, layout.View.Height, BoxStyle.SingleLine, new CellStyle(UiColors.Dim, UiColors.Panel));
+        canvas.VLine(layout.SeparatorColumn, layout.View.Y, layout.View.Height, BoxStyle.SingleLine, UiColors.Hint);
         DrawPanel(layout);
         DrawButtonRow(layout);
         canvas.Write(1, layout.MessageRow, _message, new CellStyle(_messageIsError ? UiColors.Error : UiColors.Text, UiColors.Panel));
@@ -146,7 +146,7 @@ public sealed partial class MonkApp
         var grid = layout.Editor(tileset.Width, tileset.Height);
         var view = layout.View;
         using var clip = canvas.PushClip(view);
-        canvas.Write(view.X + 2, view.Y, $"Tile {index}: {tile.Name}", new CellStyle(UiColors.Accent, UiColors.Panel));
+        canvas.Write(view.X + 2, view.Y, $"Tile {index}: {tile.Name}", UiColors.Heading);
         canvas.Write(layout.EditorDoneColumn, view.Y, " Done ", UiColors.ButtonActive);
 
         // Blocks keep a one-cell seam to the right and below when they are big enough, which reads as a grid.
@@ -165,7 +165,7 @@ public sealed partial class MonkApp
         // Preview: the tile repeated, in the brush colors, as it appears in a picture.
         var brush = _session.Brush;
         var left = grid.Right + 3;
-        canvas.Write(left, grid.Top, "Preview", new CellStyle(UiColors.Dim, UiColors.Panel));
+        canvas.Write(left, grid.Top, "Preview", UiColors.Hint);
         var style = new CellStyle(CellColor.FromIndex(brush.Foreground), CellColor.FromIndex(brush.Background));
         for (var y = 0; y < 6; y++)
         {
@@ -175,13 +175,13 @@ public sealed partial class MonkApp
             }
         }
 
-        canvas.Write(left, grid.Top + 8, "Click or drag to set/clear pixels.", new CellStyle(UiColors.Dim, UiColors.Panel));
-        canvas.Write(left, grid.Top + 9, "Done or Esc to finish.", new CellStyle(UiColors.Dim, UiColors.Panel));
+        canvas.Write(left, grid.Top + 8, "Click or drag to set/clear pixels.", UiColors.Hint);
+        canvas.Write(left, grid.Top + 9, "Done or Esc to finish.", UiColors.Hint);
     }
 
     // The canvas palette: the colors of the panel's palette (color i in slot i), then the canvas color's swatch (in the
     // Pixel tab the pixel color's, in the Out tab the edge color's), then the color
-    // editor's swatches. The drawing is a picture with colors of its own (DrawDrawing), so only the panel and the editor need
+    // editor's swatches. The drawing is a picture with its colors in it (DrawDrawing), so only the panel and the editor need
     // slots. While a palette color is edited, its swatch shows the color chosen so far. Sets _canvasSlot and _editorFirst.
     private ColorPalette BuildCanvasPalette(TileDocument document, ColorEditor? editor)
     {
@@ -211,13 +211,13 @@ public sealed partial class MonkApp
         var paletteCount = EditorPaletteCount(editor);
         var place = ColorEditorLayout.For(layout.View, paletteCount);
         var text = UiColors.Normal;
-        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
-        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
+        var dim = UiColors.Hint;
+        var heading = UiColors.Heading;
         var first = _editorFirst;
         CellColor Slot(int slot) => CellColor.FromIndex((byte)(first + slot));
 
         using var clip = canvas.PushClip(layout.View);
-        canvas.Box(place.Box, BoxStyle.SingleLine, new CellStyle(UiColors.Accent, UiColors.Panel), fill: true);
+        canvas.Box(place.Box, BoxStyle.SingleLine, UiColors.Heading, fill: true);
         var title = editor.Target switch
         {
             ColorEditorTarget.PaletteColor => string.Create(CultureInfo.InvariantCulture, $"Color {editor.Index}"),
@@ -309,8 +309,8 @@ public sealed partial class MonkApp
         var brush = _session.Brush;
         var panel = layout.Panel;
         var x0 = layout.PanelLeft;
-        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
-        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var heading = UiColors.Heading;
+        var dim = UiColors.Hint;
         var text = UiColors.Normal;
 
         using var clip = canvas.PushClip(panel);
@@ -445,7 +445,7 @@ public sealed partial class MonkApp
             " Resample ",
             gridColumns == document.Columns ? UiColors.ButtonDim : UiColors.Button);
 
-        // The canvas color (the color most empty cells show) has a canvas slot of its own for the swatch (BuildCanvasPalette).
+        // The canvas color (the color most empty cells show) has a separate canvas slot for the swatch (BuildCanvasPalette).
         // Without one, no cell is empty and Fill blanks has nothing to do.
         var canvasColor = _session.CanvasColor;
         canvas.Write(x0, layout.FillBlanksRow, " Fill blanks ", canvasColor is not null ? UiColors.Button : UiColors.ButtonDim);
@@ -483,7 +483,7 @@ public sealed partial class MonkApp
             layout.PanelLeft,
             layout.PaletteHeaderRow,
             string.Create(CultureInfo.InvariantCulture, $"Palette ({colors.Count}, {paletteKind})"),
-            new CellStyle(UiColors.Accent, UiColors.Panel));
+            UiColors.Heading);
         for (var i = 0; i < colors.Count; i++)
         {
             var (column, row) = layout.SwatchCell(i);
@@ -501,7 +501,7 @@ public sealed partial class MonkApp
         for (var i = 0; i < Math.Min(room, hints.Length); i++)
         {
             var hint = room < hints.Length && i == room - 1 ? "F1: help with all keys" : hints[i];
-            canvas.Write(layout.PanelLeft, top + i, hint, new CellStyle(UiColors.Dim, UiColors.Panel));
+            canvas.Write(layout.PanelLeft, top + i, hint, UiColors.Hint);
         }
     }
 
@@ -533,14 +533,14 @@ public sealed partial class MonkApp
         }
         else
         {
-            canvas.Write(layout.TilesetAddColumn + 4, row, "sets", new CellStyle(UiColors.Dim, UiColors.Panel));
+            canvas.Write(layout.TilesetAddColumn + 4, row, "sets", UiColors.Hint);
         }
     }
 
     private void DrawCommandLine(ScreenLayout layout)
     {
         var row = layout.CommandRow;
-        var prompt = new CellStyle(UiColors.Accent, UiColors.Panel);
+        var prompt = UiColors.Heading;
         if (_confirm is not null)
         {
             // The question is on the message line; the command line waits for the answer.

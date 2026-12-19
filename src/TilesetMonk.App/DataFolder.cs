@@ -1,7 +1,7 @@
 namespace TilesetMonk.App;
 
 /// <summary>
-/// Where Tileset Monk keeps its own files between runs (the tilesets, the last commands): a <c>data</c> folder next to the
+/// Where Tileset Monk keeps files between runs (tilesets, palettes, the last commands and actions, and who makes the pictures): a <c>data</c> folder next to the
 /// program, so the data goes with the program folder. Only when the program folder cannot be written to (a program installed for all users) is it
 /// "TilesetMonk/data" in the user's application data. The folder is made at the first start.
 /// </summary>

@@ -83,4 +83,20 @@ public sealed class SafeFileTests : IDisposable
         Assert.Equal("new", File.ReadAllText(real));
         Assert.NotNull(new FileInfo(link).LinkTarget);
     }
+
+    [Fact]
+    public void WriteText_Text_IsUtf8WithoutAMark()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"tmonk-{Guid.NewGuid():N}.txt");
+        try
+        {
+            SafeFile.WriteText(path, "\u00e6\n");
+
+            Assert.Equal([0xC3, 0xA6, 0x0A], File.ReadAllBytes(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }

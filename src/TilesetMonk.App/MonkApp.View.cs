@@ -3,8 +3,8 @@ using AsciiCanvas;
 
 namespace TilesetMonk.App;
 
-// The drawing in the view: a picture of the document (DocumentImage) under the view's cells, with a zoom and a scroll of its
-// own (DrawingView), so the panel, the buttons and the command line keep their size whatever the zoom.
+// The drawing in the view: a picture of the document (DocumentImage) under the view's cells, with a separate zoom
+// and scroll (DrawingView), so the panel, the buttons and the command line keep their size whatever the zoom.
 public sealed partial class MonkApp
 {
     // A picture of the whole document up to this many pixels; a larger one is made of the cells in view, with room around them.
@@ -46,7 +46,7 @@ public sealed partial class MonkApp
         return _tab == PanelTab.Out ? OutBounds() : (0, 0, _session.Document.Pixels.Width, _session.Document.Pixels.Height);
     }
 
-    // A cell's height for a tile's height, as the drawing looked before it had a zoom of its own; fixed at the first cell size the
+    // A cell's height for a tile's height, the size of the tiles in the panel; fixed at the first cell size the
     // host tells, so a change of the interface size (ui size) leaves the drawing as it is.
     private double DefaultZoom()
     {

@@ -44,7 +44,7 @@ public sealed class DrawingViewTests
     {
         var view = new DrawingView(2, ScrollX: 9999, ScrollY: -5);
 
-        var clamped = view.Clamped(_view, _cell, 360, 205);
+        var clamped = view.Clamped(_view, _cell, (0, 0, 360, 205));
 
         Assert.Equal(360 - 250, clamped.ScrollX);
         Assert.Equal(0, clamped.ScrollY);
@@ -52,7 +52,7 @@ public sealed class DrawingViewTests
 
     [Fact]
     public void Clamped_SmallDrawing_StaysAtTheCorner() =>
-        Assert.Equal(new DrawingView(1), new DrawingView(1, 20, 20).Clamped(_view, _cell, 100, 100));
+        Assert.Equal(new DrawingView(1), new DrawingView(1, 20, 20).Clamped(_view, _cell, (0, 0, 100, 100)));
 
     [Fact]
     public void ZoomedAround_Point_KeepsTheTilePixelUnderIt()

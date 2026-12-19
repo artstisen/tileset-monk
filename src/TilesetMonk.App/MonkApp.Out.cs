@@ -47,8 +47,7 @@ public sealed partial class MonkApp
 
     private void PressInOutView(MouseEvent mouse, ScreenLayout layout)
     {
-        if (mouse.Button == MouseButton.Middle
-            || (mouse.Button == MouseButton.Left && (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0))
+        if (StartsPan(mouse))
         {
             StartPan(mouse);
         }
@@ -107,7 +106,7 @@ public sealed partial class MonkApp
                 return;
             }
 
-            // A size of one's own is before the first of the list.
+            // A size typed is before the first of the list.
             var at = Array.FindIndex(_outSizes, size => (size.Width, size.Height) == (frame.Width, frame.Height));
             var next = _outSizes[at < 0 ? step > 0 ? 0 : _outSizes.Length - 1 : (at + step + _outSizes.Length) % _outSizes.Length];
             Execute(string.Create(CultureInfo.InvariantCulture, $"out size {next.Width}x{next.Height}"));
@@ -164,23 +163,18 @@ public sealed partial class MonkApp
         switch (what)
         {
             case "size" when value.Length > 0:
-                var (width, height) = SizeArgument(value);
+                var (width, height) = ParsedCommand.ParseSize(value);
                 _session.SetFrame(frame.Resized(width, height, frame.Scale));
                 break;
             case "scale" when value.Length > 0:
                 _session.SetFrame(frame.Resized(frame.Width, frame.Height, Number(value, 1, ExportOptions.MaxPixelSize)));
                 break;
             case "at" when value.Length > 0:
-                var (x, y) = CornerArgument(value);
+                var (x, y) = ParsedCommand.ParseCorner(value);
                 _session.SetFrame(frame with { X = x, Y = y });
                 break;
             case "lines" when value.Length > 0:
-                _centerLines = value.ToLowerInvariant() switch
-                {
-                    "on" => true,
-                    "off" => false,
-                    _ => throw new FormatException("Usage: out lines on|off."),
-                };
+                _centerLines = IsOn([value], 0, "out lines on|off");
                 SwitchTab(PanelTab.Out);
                 Say(_centerLines ? "Center lines on; they are not exported." : "Center lines off.");
                 return;
@@ -283,8 +277,8 @@ public sealed partial class MonkApp
         var frame = _session.Frame;
         var tiles = _session.Document.Tileset;
         var x0 = layout.PanelLeft;
-        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
-        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var heading = UiColors.Heading;
+        var dim = UiColors.Hint;
         var text = UiColors.Normal;
         canvas.Write(x0, layout.OutHeadingRow, "Output", heading);
         canvas.Write(x0 + 7, layout.OutHeadingRow, "what is exported", dim);

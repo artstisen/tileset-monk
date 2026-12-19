@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace TilesetMonk;
 
 /// <summary>
@@ -38,6 +40,16 @@ public static class SafeFile
                 DeleteQuietly(temporary);
             }
         }
+    }
+
+    /// <summary>Writes a text file in UTF-8 (without a byte order mark), replacing any file at <paramref name="path"/>.</summary>
+    /// <param name="path">The file to write.</param>
+    /// <param name="text">The content, with the line ends it should have.</param>
+    public static void WriteText(string path, string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var bytes = Encoding.UTF8.GetBytes(text);
+        Write(path, stream => stream.Write(bytes));
     }
 
     // A symbolic link is followed, so the file it points to is written and the link stays.

@@ -36,9 +36,17 @@ public sealed record ExportFrame(int Width, int Height, int Scale, int X, int Y)
         Width = width,
         Height = height,
         Scale = scale,
-        X = (int)Math.Round(X + (TilePixelsWide / 2) - ((double)width / scale / 2)),
-        Y = (int)Math.Round(Y + (TilePixelsHigh / 2) - ((double)height / scale / 2)),
+        X = (int)Math.Round(X + (TilePixelsWide / 2) - ((double)width / scale / 2), MidpointRounding.AwayFromZero),
+        Y = (int)Math.Round(Y + (TilePixelsHigh / 2) - ((double)height / scale / 2), MidpointRounding.AwayFromZero),
     };
+
+    /// <summary>The frame in the middle of <paramref name="document"/>.</summary>
+    public ExportFrame CenteredOn(TileDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var pixels = document.Pixels;
+        return this with { X = (int)Math.Floor((pixels.Width - TilePixelsWide) / 2), Y = (int)Math.Floor((pixels.Height - TilePixelsHigh) / 2) };
+    }
 
     /// <summary>The color where the frame reaches past <paramref name="document"/>.</summary>
     public uint EdgeOf(TileDocument document) => ToOptions().EdgeOf(document);

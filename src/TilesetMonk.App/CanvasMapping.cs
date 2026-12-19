@@ -27,7 +27,7 @@ public static class CanvasMapping
     }
 
     /// <summary>
-    /// The canvas palette: the document's colors first, then any <paramref name="extra"/> colors (the color editor's), unused
+    /// The canvas palette: the colors of the palette shown first, then any <paramref name="extra"/> colors (the color editor's), unused
     /// entries black, the interface colors at the top, and the outline color in the slot after them.
     /// </summary>
     public static ColorPalette PaletteFor(Palette palette, uint outlineColor, ReadOnlySpan<uint> extra = default)

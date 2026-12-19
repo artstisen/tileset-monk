@@ -75,7 +75,7 @@ public sealed class TileDocument
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            var used = _cells.Length == 0 ? 0 : _cells.Max(c => c.Tile) + 1;
+            var used = _cells.Max(c => c.Tile) + 1;
             if (value.Count < used)
             {
                 throw new ArgumentException($"The cells use {used} tiles; the new tileset has {value.Count}.", nameof(value));
@@ -97,7 +97,7 @@ public sealed class TileDocument
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            var used = _cells.Length == 0 ? 0 : _cells.Max(c => Math.Max(c.Foreground, c.Background)) + 1;
+            var used = _cells.Max(c => Math.Max(c.Foreground, c.Background)) + 1;
             if (value.Count < used)
             {
                 throw new ArgumentException($"The cells use {used} colors; the new palette has {value.Count}.", nameof(value));

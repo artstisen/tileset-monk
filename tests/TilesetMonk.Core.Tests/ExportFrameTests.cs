@@ -7,7 +7,8 @@ public sealed class ExportFrameTests
     {
         var frame = new ExportFrame(80, 40, 4, 10, 20);
 
-        Assert.Equal(new ExportFrame(80, 40, 8, 15, 23), frame.Resized(80, 40, 8) with { Y = 23 });
+        // The middle is 22.5 tile pixels down: half goes up, as everywhere.
+        Assert.Equal(new ExportFrame(80, 40, 8, 15, 23), frame.Resized(80, 40, 8));
         Assert.Equal((0, 15), (frame.Resized(160, 80, 4).X, frame.Resized(160, 80, 4).Y));
     }
 
@@ -29,5 +30,18 @@ public sealed class ExportFrameTests
         Assert.Equal(document.Palette[2], frame.EdgeOf(document));
         Assert.Equal(new ExportOptions().GroutColor, (frame with { Style = PixelStyle.Gap }).EdgeOf(document));
         Assert.Equal(0x123456u, (frame with { EdgeColor = 0x123456 }).EdgeOf(document));
+    }
+
+    [Fact]
+    public void CenteredOn_SmallerAndLargerThanTheDrawing_IsInTheMiddle()
+    {
+        var document = TestData.SampleDocument();
+        var (width, height) = (document.Pixels.Width, document.Pixels.Height);
+
+        var small = new ExportFrame(10, 10, 5, 99, 99).CenteredOn(document);
+        var large = new ExportFrame(width + 3, height + 4, 1, 0, 0).CenteredOn(document);
+
+        Assert.Equal(((width - 2) / 2, (height - 2) / 2), (small.X, small.Y));
+        Assert.Equal((-2, -2), (large.X, large.Y));
     }
 }

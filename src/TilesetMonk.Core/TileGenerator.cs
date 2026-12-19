@@ -280,7 +280,7 @@ public static class TileGenerator
         }
 
         var order = Enumerable.Range(1, tiles.Count - 1).OrderByDescending(t => uses[t]).ThenBy(t => tiles[t]);
-        List<Tile> result = [new Tile("empty", shapes.ToMask(0))];
+        List<Tile> result = [new("empty", shapes.ToMask(0))];
         var number = 1;
         foreach (var t in order)
         {

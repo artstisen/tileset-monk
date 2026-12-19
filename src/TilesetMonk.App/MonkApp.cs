@@ -473,19 +473,12 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
                     return Execute(line);
                 }
             case Key.Escape:
-                if (_commandLine.Text.Length > 0)
-                {
-                    _commandLine.Clear();
-                }
-                else if (_editingTile is not null)
+                if (_commandLine.Text.Length == 0 && _editingTile is not null)
                 {
                     return Execute("done");
                 }
-                else
-                {
-                    _commandLine.Clear();
-                }
 
+                _commandLine.Clear();
                 break;
             case Key.Tab:
                 CompletePath();
@@ -518,12 +511,6 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             case Key.Down:
                 _commandLine.Next();
                 break;
-            case Key.PageUp when _showHelp:
-                _helpTop -= Math.Max(1, Layout.HelpRows - 2);
-                break;
-            case Key.PageDown when _showHelp:
-                _helpTop += Math.Max(1, Layout.HelpRows - 2);
-                break;
             case Key.PageUp:
                 ScrollBy(0, -Math.Max(1, Layout.View.Height - 2));
                 break;
@@ -539,7 +526,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
     {
         var layout = Layout;
         var inView = layout.View.Contains(mouse.Column, mouse.Row);
-        // The drawing has a zoom of its own: the cell under the pointer comes from its position in screen pixels.
+        // The drawing is zoomed apart from the screen: the cell under the pointer comes from its position in screen pixels.
         var tiles = _session.Document.Tileset;
         var (docX, docY) = _drawing.CellAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow(), tiles.Width, tiles.Height);
 
@@ -550,7 +537,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
 
         switch (mouse.Action)
         {
-            case MouseAction.Wheel when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
+            case MouseAction.Wheel when IsCommand(mouse):
                 // Zooms around the pointer, so what is under it stays there.
                 ZoomDrawing(mouse.WheelDelta > 0 ? "in" : "out", inView ? (mouse.PixelX, mouse.PixelY) : null);
                 break;
@@ -853,7 +840,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         // In the preview, a left-click picks a picture color to change; Ctrl+left and the middle button scroll it.
         if (_tab == PanelTab.Pre)
         {
-            var control = (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+            var control = IsCommand(mouse);
             if (mouse.Button is MouseButton.Middle || (mouse.Button is MouseButton.Left && control))
             {
                 StartPan(mouse);
@@ -913,7 +900,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         switch (mouse.Button)
         {
             // Ctrl+left drag scrolls as the middle button does, for a mouse or touchpad without a middle button.
-            case MouseButton.Left when (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0:
+            case MouseButton.Left when IsCommand(mouse):
             case MouseButton.Middle:
                 StartPan(mouse);
                 break;
@@ -974,16 +961,14 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
     private void Recover(Exception error)
     {
         _managerOpen = false;
-        _managerDrag = null;
-        _managerDropTarget = null;
+        EndManagerDrag();
         _colorEditor = null;
         _editingTile = null;
         _hexInput = false;
         _confirm = null;
         EndStroke();
         _showHelp = false;
-        _stamp = null;
-        _stampShown = null;
+        DropStamp();
         _tab = PanelTab.Tiles;
         _commandLine.Clear();
         _drawing = new DrawingView(1);
@@ -1215,7 +1200,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             return false;
         }
 
-        if ((mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0)
+        if (IsCommand(mouse))
         {
             OpenColorEditor(ColorEditorTarget.PaletteColor, color);
         }
@@ -1342,6 +1327,12 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         };
         ClampDrawing();
     }
+
+    // Ctrl, or Command on a Mac, held with the mouse.
+    private static bool IsCommand(MouseEvent mouse) => (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
+
+    // The middle button, or Ctrl+left, scrolls the drawing in every tab.
+    private static bool StartsPan(MouseEvent mouse) => mouse.Button == MouseButton.Middle || (mouse.Button == MouseButton.Left && IsCommand(mouse));
 
     private void EndStroke()
     {
