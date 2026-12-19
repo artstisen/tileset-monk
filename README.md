@@ -11,6 +11,26 @@ Tileset Monk ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md); licenses in [THIRD-PAR
 dotnet run --project src/TilesetMonk.App -- path/to/picture.jpg
 ```
 
+## Install
+
+The releases have .NET in them, so nothing else has to be installed. `<version>` is the version, such as 0.1.0.
+
+**Windows.** Run the installer, `TilesetMonk-<version>-win-x64-setup.exe` (`win-arm64` for a computer with an ARM processor). It
+needs no administrator rights, adds Tileset Monk to the start menu and, if you want, opens projects (`.tmonk`) with it, adds it to
+"Open with" for pictures and adds the `TilesetMonk` command to the `PATH`. Or unpack the zip anywhere and start `TilesetMonk.exe`. The program is
+not signed, so Windows may warn at the first start: choose "More info", then "Run anyway".
+
+**Linux.** Unpack `TilesetMonk-<version>-linux-x64.tar.gz` anywhere (`linux-arm64` or `linux-arm` for a computer with an ARM
+processor), and run `./install-desktop.sh` once in the folder. It needs no root, adds Tileset Monk to the menu of programs with the
+monk icon, opens projects with it, adds it to "Open with" for pictures, and adds the command `tilesetmonk`. Run it again after the
+folder is moved; `./install-desktop.sh --remove` takes all of it away. Without the script, start `./TilesetMonk`.
+
+Tileset Monk keeps tilesets, palettes and earlier commands in a folder `data` next to the program, or in your application data when
+the program folder cannot be written to. The folder stays when you uninstall Tileset Monk or install a new version.
+
+`TilesetMonk-<version>-checksums.txt` has the SHA256 checksum of each download: `sha256sum -c --ignore-missing` checks them on
+Linux, and `Get-FileHash` shows one on Windows.
+
 ## Use the app
 
 A tile with a shape always gets two colors that look different, so the shape stays visible. Flat areas of a picture get an
@@ -202,3 +222,9 @@ with fewer different shapes than asked for gets fewer tiles.
 - `src/TilesetMonk.App`: the app
 - `src/AsciiCanvas.Core` and `src/AsciiCanvas.Avalonia`: the canvas the app is drawn with ([docs/ASCIICANVAS.md](docs/ASCIICANVAS.md))
 - `tests/`: xUnit tests for the canvas, the library and the app
+- `publish.ps1`: builds the releases in `publish/release` (PowerShell 7.3 or later, Python, and Inno Setup 6 for the installers)
+
+## License
+
+Tileset Monk is under the [MIT License](LICENSE). The software it is made with has other licenses: see
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and `THIRD-PARTY-NOTICES.txt` in each release.

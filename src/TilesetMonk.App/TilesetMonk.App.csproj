@@ -6,7 +6,21 @@
     <AssemblyName>TilesetMonk</AssemblyName>
     <!-- Drawn by tools/icon.py: change the script and run it again rather than editing the files. -->
     <ApplicationIcon>Assets\TilesetMonk.ico</ApplicationIcon>
+    <Product>Tileset Monk</Product>
+    <AssemblyTitle>Tileset Monk</AssemblyTitle>
+    <Copyright>Copyright (c) 2026 Lars Brandt Stisen</Copyright>
+    <!-- No dependency on the ICU libraries of the system, which a Linux computer may not have; the app uses no culture -->
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
+
+  <!-- A release holds only what the program needs: not the debug symbols that come with the native libraries of SkiaSharp and
+       HarfBuzzSharp (about 100 MB), nor the documentation for programmers. The native libraries stay next to the program:
+       nothing is unpacked to a temporary folder when it starts -->
+  <Target Name="LeaveOutSymbolsAndDocumentation" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' or '%(Extension)' == '.xml'" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <!-- The window icon, on every system (the .ico is only the icon of the program file on Windows). -->

@@ -35,6 +35,22 @@ stopped (the window closed, the computer turned off).
 - What only reads a file (opening a picture, a project or a tileset) never writes it
 - `SafeWriteTests` reads the source of `src/` and fails on the ways of writing that empty a file first, outside `SafeFile`
 
+## Releases
+- The version is set in one place, `Version` in `Directory.Build.props`; the help, the metadata of exported pictures and the names
+  of the downloads take it from there
+- `publish.ps1` builds the releases for Windows (x64, ARM64) and Linux (x64, ARM64, ARM) in `publish/release`, after running the
+  tests: a zip and an installer for Windows (Inno Setup 6, `tools/installer.iss`; ISCC is found where Inno Setup installs itself,
+  or by `INNO_SETUP`), a tar.gz with `tools/install-desktop.sh` and the icon for Linux, and the SHA256 checksums. It stops when a
+  file has a path of this computer in it, or a build folder has a `data` folder (a version was tried there)
+- .NET is in the program file, and the native libraries are files next to it, never unpacked to a temporary folder. The program
+  keeps `data` next to itself, and neither the installer nor the uninstaller touches it
+- Every download has the license (`LICENSE.txt`) and the notices of the software in it (`THIRD-PARTY-NOTICES.txt`), made by
+  `tools/notices.py` from the packages of the build. The notices of Avalonia are kept in `tools/notices` for the version used: when
+  Avalonia is updated, put the `NOTICE.md` of the new version there (the script stops without it, and on a package it has no
+  license for)
+- The `AppId` in `tools/installer.iss` never changes: a new version replaces the one installed by it
+- Before a release is published, start the build on Windows and on Linux, and search the unpacked archives as the files below
+
 ## Publishing
 The repository is on the author's computer only; it will go to GitHub later, and then the whole history is public. Nothing
 private goes up.

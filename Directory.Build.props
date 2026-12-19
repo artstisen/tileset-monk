@@ -9,5 +9,7 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Version>0.1.0</Version>
     <IsPackable>false</IsPackable>
+    <!-- The product version of the program file is the version alone, without the commit .NET adds to it -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

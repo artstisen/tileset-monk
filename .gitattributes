@@ -2,3 +2,5 @@
 *.md text eol=lf
 *.png binary
 .githooks/* text eol=lf
+# Shell scripts run on Linux
+*.sh text eol=lf

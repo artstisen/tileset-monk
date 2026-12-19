@@ -27,6 +27,8 @@ tests/
   TilesetMonk.Core.Tests/  xUnit v3; uses the example tiles in test-data/ and a picture drawn in code (TestData.Picture)
   TilesetMonk.App.Tests/   command line, session (paint, undo, pick), screen geometry, the app without a window
 test-data/                 example tiles (tile-example1..8.png); local pictures (test-image*, monk*) are git-ignored
+tools/                     icon.py (icon), installer.iss (Windows), install-desktop.sh (Linux), notices.py (licenses in a release)
+publish.ps1                builds the releases in publish/ (git-ignored)
 docs/ASCIICANVAS.md        where the canvas came from and how it differs from AsciiCanvas
 out/                       conversion output from manual runs (git-ignored)
 ```
@@ -39,6 +41,7 @@ dotnet test                              # xUnit v3 on Microsoft.Testing.Platfor
 dotnet format --verify-no-changes
 dotnet list package --vulnerable --include-transitive
 dotnet run --project src/TilesetMonk.App -- [project.tmonk | picture] [--font-size=N]
+./publish.ps1                            # the releases for Windows and Linux in publish/release (AGENTS.md, Releases)
 dotnet tool restore                      # once: ReSharper command-line tools
 python tools/icon.py                     # draws the app icon again (needs Pillow)
 dotnet jb inspectcode TilesetMonk.slnx --no-build --format=Xml --severity=WARNING --output=inspect.xml   # build first; do not commit inspect.xml

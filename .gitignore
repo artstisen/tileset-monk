@@ -34,6 +34,9 @@ appsettings.*.json
 # Conversion output written by tests and manual runs
 out/
 
+# Release builds (publish.ps1)
+publish/
+
 # Third-party pictures kept for local testing only, never committed
 test-data/Sk*rmbillede*
 test-data/mosaic2.png
