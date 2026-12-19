@@ -61,7 +61,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
     private (int X, int Y) _lastPaint;
 
     // A yes/no question (shown on the message line when asked), such as before Resample; nothing else happens until it is answered.
-    private sealed record Confirmation(Action OnYes, string OnNo);
+    private sealed record Confirmation(Action OnYes, string OnNo, bool EnterIsYes);
 
     private enum Stroke
     {
@@ -167,6 +167,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
     {
         bool? yes = input switch
         {
+            KeyEvent { Key: Key.Enter } when !question.EnterIsYes => null,
             KeyEvent { Key: Key.Y or Key.Enter } answer when (answer.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta | KeyModifiers.Alt)) == 0 => true,
             KeyEvent { Key: Key.N or Key.Escape } => false,
             MouseEvent { Action: MouseAction.Press } => false,
@@ -190,9 +191,9 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         }
     }
 
-    private void Ask(string question, Action onYes, string onNo)
+    private void Ask(string question, Action onYes, string onNo, bool enterIsYes = true)
     {
-        _confirm = new Confirmation(onYes, onNo);
+        _confirm = new Confirmation(onYes, onNo, enterIsYes);
         Say(question);
     }
 

@@ -156,8 +156,7 @@ public sealed class MonkAppTests : IDisposable
     public void Step_RenderThatCutsPixels_AsksFirst()
     {
         var app = Start(out _);
-        var picture = Path.Combine(_folder, "flat.png");
-        ImageFile.SavePng(new RgbImage(60, 30, 0x204060), picture);
+        var picture = SavePicture("flat.png");
         app.Session.UseTileset(new Tileset([new Tile("a", TileMask.Parse("#.", "..")), new Tile("b", TileMask.Parse("##", ".."))]));
         app.Session.SelectTileset(0);
         Type(app, "grid 20");
@@ -302,6 +301,117 @@ public sealed class MonkAppTests : IDisposable
         app.Step(new KeyEvent(Key.Z, KeyModifiers.Control));
 
         Assert.Equal(10, app.Session.ShadeOffset);
+    }
+
+    [Theory]
+    [InlineData("save", "photo.png")]
+    [InlineData("savetiles", "photo.png")]
+    [InlineData("export", "photo.png")]
+    [InlineData("out", "photo.png")]
+    public void Step_WritingToTheOpenPicture_NeverReplacesIt(string command, string name)
+    {
+        var app = Start(out _);
+        var picture = SavePicture(name);
+        var before = File.ReadAllBytes(picture);
+        Type(app, $"open {picture}");
+
+        Type(app, $"{command} {picture}");
+        app.Step(new KeyEvent(Key.Y));
+
+        Assert.Equal(before, File.ReadAllBytes(picture));
+    }
+
+    [Theory]
+    [InlineData("save", "there.tmonk")]
+    [InlineData("savetiles", "there.tiles")]
+    [InlineData("export", "there.svg")]
+    [InlineData("out", "there.png")]
+    public void Step_WritingToAFileThatExists_AsksFirst(string command, string name)
+    {
+        var app = Start(out var canvas);
+        var path = Path.Combine(_folder, name);
+        File.WriteAllText(path, "mine");
+
+        // Enter is no answer here: it may be the second of two quick ones.
+        Type(app, $"{command} {path}");
+        Assert.Contains("y/n", Screen(canvas), StringComparison.Ordinal);
+        app.Step(new KeyEvent(Key.Enter));
+        app.Step(new KeyEvent(Key.N));
+        Assert.Equal("mine", File.ReadAllText(path));
+
+        Type(app, $"{command} {path}");
+        app.Step(new KeyEvent(Key.Y));
+        Assert.NotEqual("mine", File.ReadAllText(path));
+
+        // Written for this drawing: the next time needs no question.
+        File.WriteAllText(path, "mine");
+        Type(app, $"{command} {path}");
+        Assert.NotEqual("mine", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Step_ExportedForAnotherDrawing_AsksAgain()
+    {
+        var app = Start(out _);
+        var path = Path.Combine(_folder, "x.png");
+        Type(app, $"export {path}");
+        var before = File.ReadAllBytes(path);
+        Type(app, $"open {SavePicture("photo.png")}");
+
+        Type(app, $"export {path}");
+
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Theory]
+    [InlineData("save", ".tmonk")]
+    [InlineData("savetiles", ".tiles")]
+    public void Step_SaveWithoutAnExtension_AddsIt(string command, string extension)
+    {
+        var app = Start(out _);
+        var path = Path.Combine(_folder, "my work");
+
+        Type(app, $"{command} {path}");
+
+        Assert.False(File.Exists(path));
+        Assert.True(File.Exists(path + extension));
+    }
+
+    [Fact]
+    public void Step_SaveButtonAfterARestart_DoesNotReplaceTheLastProject()
+    {
+        var project = Path.Combine(_folder, "last.tmonk");
+        var app = Start(out _);
+        app.Session.Paint(1, 1, checkpoint: true);
+        Type(app, $"save {project}");
+
+        var restarted = Start(out var canvas);
+        Click(restarted, canvas, " Save ");
+
+        Assert.DoesNotContain("last.tmonk", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_ExportButtonAfterAnExport_WritesItAgain()
+    {
+        var path = Path.Combine(_folder, "again.png");
+        var app = Start(out var canvas);
+        Type(app, $"export {path} scale=2");
+
+        Click(app, canvas, " Export PNG ");
+        Assert.Contains("again.png scale=2", Screen(canvas), StringComparison.Ordinal);
+        app.Step(new KeyEvent(Key.Escape));
+        Type(app, $"open {SavePicture("photo.png")}");
+        Click(app, canvas, " Export PNG ");
+
+        Assert.Contains("photo-tiles.png", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    private string SavePicture(string name)
+    {
+        var path = Path.Combine(_folder, name);
+        ImageFile.SavePng(new RgbImage(60, 30, 0x204060), path);
+        return path;
     }
 
     private static string PanelOf(CellCanvas canvas) =>

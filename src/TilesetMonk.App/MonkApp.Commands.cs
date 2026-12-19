@@ -18,6 +18,20 @@ public sealed partial class MonkApp
         try
         {
             var keepRunning = Run(command);
+            if (_confirm is { } question)
+            {
+                // Done only after a yes, and remembered then.
+                _confirm = question with
+                {
+                    OnYes = () =>
+                    {
+                        question.OnYes();
+                        RememberAction(command, line);
+                    },
+                };
+                return keepRunning;
+            }
+
             RememberAction(command, line);
             return keepRunning;
         }
@@ -142,8 +156,19 @@ public sealed partial class MonkApp
                 AdjustPalette(command, args);
                 break;
             case "save":
-                session.SaveProject(parsed.Count > 0 ? PathArgument(parsed, 0, null, "save [file.tmonk]") : null);
-                Say($"Saved {session.ProjectPath}");
+                if (parsed.Count == 0)
+                {
+                    session.SaveProject(null);
+                    Say($"Saved {session.ProjectPath}");
+                    break;
+                }
+
+                var project = WithExtension(PathArgument(parsed, 0, null, "save [file.tmonk]"), ".tmonk");
+                WriteFile(project, () =>
+                {
+                    session.SaveProject(project);
+                    Say($"Saved {project}");
+                });
                 break;
             case "export":
                 Export(parsed);
@@ -168,9 +193,12 @@ public sealed partial class MonkApp
                 Say($"{session.Tiles.Count} tiles loaded as tileset {session.Library.Count}. {Describe()}");
                 break;
             case "savetiles":
-                var tilesFile = PathArgument(parsed, 0, null, "savetiles <file.tiles>");
-                ProjectFile.SaveTileset(session.Tiles, tilesFile);
-                Say($"Saved {session.Tiles.Count} tiles to {tilesFile}");
+                var tilesFile = WithExtension(PathArgument(parsed, 0, null, "savetiles <file.tiles>"), ".tiles");
+                WriteFile(tilesFile, () =>
+                {
+                    ProjectFile.SaveTileset(session.Tiles, tilesFile);
+                    Say($"Saved {session.Tiles.Count} tiles to {tilesFile}");
+                });
                 break;
             case "edit":
                 var edited = args.Length > 0 ? Number(args[0], 0, session.Tiles.Count - 1) : session.Brush.Tile;

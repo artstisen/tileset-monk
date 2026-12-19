@@ -1,8 +1,10 @@
 namespace TilesetMonk.App;
 
 /// <summary>
-/// What a button of the button row writes on the command line, best first: the commands of its kind done or typed before (newest
-/// first), then one made from the file open (its folder or name), then an example to edit. Nothing is run: the user decides.
+/// What a button of the button row writes on the command line, best first. A button that reads a file gives the commands of its
+/// kind done or typed before (newest first), then one made from the file open (its folder), then an example to edit. A button that
+/// writes a file gives those done for this drawing, then one made from the file open (its name), or an example, and only then
+/// earlier ones: they name files of other drawings. Nothing is run: the user decides.
 /// </summary>
 public static class ButtonSuggestions
 {
@@ -11,7 +13,9 @@ public static class ButtonSuggestions
     /// <param name="earlier">Commands done or typed before, newest first.</param>
     /// <param name="projectPath">The project file open, if any.</param>
     /// <param name="sourceImage">The picture of the drawing, if any.</param>
-    public static IReadOnlyList<string> For(ActionButton button, IEnumerable<string> earlier, string? projectPath, string? sourceImage)
+    /// <param name="thisDrawing">Commands done for the drawing open, newest first; null for none.</param>
+    public static IReadOnlyList<string> For(
+        ActionButton button, IEnumerable<string> earlier, string? projectPath, string? sourceImage, IEnumerable<string>? thisDrawing = null)
     {
         ArgumentNullException.ThrowIfNull(earlier);
         if (button is ActionButton.Help or ActionButton.Clear)
@@ -19,17 +23,17 @@ public static class ButtonSuggestions
             return [];
         }
 
-        List<string> suggestions = [.. earlier.Select(line => line.Trim()).Where(line => Matches(button, line)).Distinct(StringComparer.Ordinal)];
-        foreach (var line in (ReadOnlySpan<string?>)[FromFile(button, projectPath, sourceImage), Example(button)])
-        {
-            if (line is not null && !suggestions.Contains(line, StringComparer.Ordinal))
-            {
-                suggestions.Add(line);
-            }
-        }
-
-        return suggestions;
+        var before = earlier.Select(line => line.Trim()).Where(line => Matches(button, line));
+        var made = FromFile(button, projectPath, sourceImage);
+        var example = Example(button);
+        IEnumerable<string?> suggestions = Writes(button)
+            ? [.. (thisDrawing ?? []).Where(line => Matches(button, line)), made ?? example, .. before, example]
+            : [.. before, made, example];
+        return [.. suggestions.OfType<string>().Distinct(StringComparer.Ordinal)];
     }
+
+    private static bool Writes(ActionButton button) =>
+        button is ActionButton.Save or ActionButton.ExportPng or ActionButton.ExportSvg or ActionButton.OutPng or ActionButton.OutSvg;
 
     /// <summary>True when <paramref name="line"/> is a command the button writes, with a file name.</summary>
     public static bool Matches(ActionButton button, string line)

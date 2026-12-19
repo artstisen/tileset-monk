@@ -59,20 +59,17 @@ public sealed partial class MonkApp
 
     private void ExportTo(string path, ExportOptions options)
     {
-        var extension = Path.GetExtension(path).ToLowerInvariant();
-        switch (extension)
+        Action<TileDocument, string, ExportOptions> save = Path.GetExtension(path).ToLowerInvariant() switch
         {
-            case ".svg":
-                SvgExporter.Save(_session.Document, path, options);
-                break;
-            case ".png":
-                PngExporter.Save(_session.Document, path, options);
-                break;
-            default:
-                throw new FormatException("Export to a .svg or .png file.");
-        }
-
-        Say($"Exported {Path.GetFullPath(path)}");
+            ".svg" => SvgExporter.Save,
+            ".png" => PngExporter.Save,
+            _ => throw new FormatException("Export to a .svg or .png file."),
+        };
+        WriteFile(path, () =>
+        {
+            save(_session.Document, path, options);
+            Say($"Exported {path}");
+        });
     }
 
     private static double Fraction(string text) =>

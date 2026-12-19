@@ -54,6 +54,9 @@ public sealed partial class Session
         OwnAllColors();
     }
 
+    /// <summary>Tells one drawing from another: new for each picture or project opened and each Clear, and given back by undo.</summary>
+    public Guid DrawingId => _drawingId;
+
     public TileDocument Document { get; private set; }
 
     /// <summary>

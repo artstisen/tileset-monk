@@ -5,13 +5,13 @@ public sealed class ButtonSuggestionsTests
     private static readonly string _picture = Path.Combine(Path.GetTempPath(), "pics", "mosaic.png");
 
     [Fact]
-    public void For_EarlierCommands_ComeFirstNewestFirstAndOnlyTheirKind()
+    public void For_EarlierCommandsThatWrite_ComeAfterTheExampleNewestFirstAndOnlyTheirKind()
     {
         string[] earlier = ["export b.svg", "zoom in", "export a.png scale=2", "export old.png", "export a.png scale=2"];
 
         var suggestions = ButtonSuggestions.For(ActionButton.ExportPng, earlier, null, null);
 
-        Assert.Equal(["export a.png scale=2", "export old.png", "export ~/Pictures/my project.png scale=4"], suggestions);
+        Assert.Equal(["export ~/Pictures/my project.png scale=4", "export a.png scale=2", "export old.png"], suggestions);
     }
 
     [Fact]
@@ -38,6 +38,10 @@ public sealed class ButtonSuggestionsTests
     [InlineData(ActionButton.Save, "save ~/Documents/my project.tmonk")]
     [InlineData(ActionButton.ExportSvg, "export ~/Pictures/my project.svg style=rounded")]
     [InlineData(ActionButton.ColorsFrom, "colors from ~/Pictures/colors.png")]
+    [InlineData(ActionButton.ExportPng, "export ~/Pictures/my project.png scale=4")]
+    [InlineData(ActionButton.Stamp, "stamp ~/Pictures/figure.png")]
+    [InlineData(ActionButton.OutPng, "out ~/Pictures/social.png")]
+    [InlineData(ActionButton.OutSvg, "out ~/Pictures/social.svg")]
     public void For_NothingEarlier_GivesAnExample(ActionButton button, string example) =>
         Assert.Equal([example], ButtonSuggestions.For(button, [], null, null));
 
@@ -79,14 +83,15 @@ public sealed class ButtonSuggestionsTests
     }
 
     [Fact]
-    public void For_Out_GivesEarlierOnesOfTheKindThenANameNextToTheFile()
+    public void For_Out_GivesThoseOfThisDrawingThenANameNextToTheFileThenEarlierOnes()
     {
         var project = Path.Combine(Path.GetTempPath(), "pics", "social.tmonk");
 
         var lines = ButtonSuggestions.For(ActionButton.OutPng, ["out size 1280x640", "out a b.png", "out c.svg", "export d.png"], project, null);
 
-        Assert.Equal(["out a b.png", $"out {Path.Combine(Path.GetTempPath(), "pics", "social-out.png")}", "out ~/Pictures/social.png"], lines);
-        Assert.Equal("out c.svg", ButtonSuggestions.For(ActionButton.OutSvg, ["out c.svg"], project, null)[0]);
+        var next = $"out {Path.Combine(Path.GetTempPath(), "pics", "social-out.png")}";
+        Assert.Equal([next, "out a b.png", "out ~/Pictures/social.png"], lines);
+        Assert.Equal(["out z.png", next, "out a b.png", "out ~/Pictures/social.png"], ButtonSuggestions.For(ActionButton.OutPng, ["out a b.png"], project, null, ["out c.svg", "out z.png"]));
     }
 
     [Fact]

@@ -18,8 +18,9 @@ empty tile if the tileset has one; without one, they show a tile's shape in two 
 
 
 The buttons above the message line (Open, Save, Export PNG, Export SVG, Colors from) write a command on the command line, to run
-with Enter or change first: the last one of its kind you ran (also after a restart), else one made from the file open (its
-folder, or a name next to it), else an example. A click again on the same button writes an earlier one. Help opens the help.
+with Enter or change first. Open and Colors from write the last one of their kind you ran (also after a restart), else the folder of
+the file open. Save and the exports write the last one you ran for this drawing, else a name next to the file open. Without any of
+these it is an example. A click again on the same button writes an earlier one. Help opens the help.
 Clear starts again with an empty drawing, as when the program starts (the saved tilesets and palettes stay); it asks y/n first
 when unsaved changes would be lost, and Ctrl+Z brings the drawing back. The typed `clear` does the same without asking.
 Tab completes file and folder names on the command line, as a terminal does; with several matches it completes as far as they
@@ -67,7 +68,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
 | `canvas [color]` | The canvas color: the color most empty cells show, such as the background of a drawing. Gives those cells another color, a palette number or `#rrggbb`; without a color, or with the color button under "Canvas" in the panel, open the color editor |
 | `outline on\|off`, `outline color [#rrggbb]`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports; also On/Off, - and + for the width, and a color button that opens the color editor, under "Outline" in the panel |
-| `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset shown |
+| `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset shown (`.tmonk` or `.tiles` is added when you leave it out). Saving and exporting ask y/n before they replace a file, but not the project open or a file already written for this drawing, and never replace the picture the drawing is made from |
 | `export <file.svg\|file.png> [style=square\|gap\|rounded] [scale=N]` | Export. `scale` is the number of output pixels for each tile pixel (8 without it) |
 | `export <file> size=1280x640 [edge=#101010]` | Export a picture of exactly that size, such as GitHub's social image: the drawing is as large as fits in whole pixels, in the middle, with `edge` as the color around it (without it, the background color most cells have, or the grout) |
 | `export <file> size=1280x640 scale=8 [at=12,30]` | Crop: the picture is a frame of that size over the drawing, at 8 output pixels for each tile pixel. It is in the middle of the drawing, or has its top-left corner at a tile pixel (`at`, also negative). The drawing itself is not cropped |

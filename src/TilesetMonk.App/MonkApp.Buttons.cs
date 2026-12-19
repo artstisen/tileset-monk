@@ -34,7 +34,7 @@ public sealed partial class MonkApp
 
         (ActionButton Button, IReadOnlyList<string> Suggestions, int Index) cycle = _buttonCycle is { } last && last.Button == button && _commandLine.Text == last.Suggestions[last.Index]
             ? last with { Index = (last.Index + 1) % last.Suggestions.Count }
-            : (button, ButtonSuggestions.For(button, Earlier(), _session.ProjectPath, _session.SourceImage), 0);
+            : (button, ButtonSuggestions.For(button, Earlier(), _session.ProjectPath, _session.SourceImage, DoneForThisDrawing()), 0);
         if (cycle.Suggestions.Count == 0)
         {
             return;
@@ -51,6 +51,12 @@ public sealed partial class MonkApp
 
     // The commands done and typed before, newest first: the actions, then the history of the command line.
     private IEnumerable<string> Earlier() => Enumerable.Reverse(_actions).Concat(Enumerable.Reverse(_commandLine.History));
+
+    private IEnumerable<string> DoneForThisDrawing()
+    {
+        ForgetOtherDrawings();
+        return Enumerable.Reverse(_drawingActions);
+    }
 
     // Tab: completes the file name at the end of the command line as far as the matches agree; when it cannot go further, each
     // Tab writes the next match. The matches are listed on the message line.
@@ -115,6 +121,9 @@ public sealed partial class MonkApp
             return;
         }
 
+        ForgetOtherDrawings();
+        _drawingActions.Remove(action);
+        _drawingActions.Add(action);
         _actions.Remove(action);
         _actions.Add(action);
         if (_actions.Count > CommandHistory.MaxCommands)
