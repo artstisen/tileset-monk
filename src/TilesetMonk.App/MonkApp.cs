@@ -518,7 +518,7 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
         }
 
         var rows = _session.RowsForColumns(columns);
-        var question = _session.SourceImage is not null
+        var question = _session.CanConvert
             ? $"Resample to {columns} x {rows}? The picture is converted again, losing any unsaved changes. y/n"
             : $"Scale the drawing to {columns} x {rows}? Cells are repeated or left out to fit, losing any unsaved changes. y/n";
         Ask(cuts ? $"Pixels outside the new grid are cut off. {question}" : question, Resample, "Grid not changed.");

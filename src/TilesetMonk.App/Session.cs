@@ -29,8 +29,11 @@ public sealed partial class Session
     private readonly List<Snapshot> _redo = [];
     private readonly Random _random;
 
-    // True from a conversion until the next change; see HasUnsavedEdits.
+    // True from a conversion until the next change that converting again would lose; see HasUnsavedEdits.
     private bool _freshConversion;
+
+    // True when something was changed that converting keeps, but Clear does not (title, frame, outline, pixels, settings).
+    private bool _keptChanges;
 
     // Which drawing is open: a new one for each picture or project opened and each Clear, the same when it is converted again or
     // saved under another name. Undo gives the file settings back only when it goes to another drawing (InThisDrawing).
@@ -146,9 +149,22 @@ public sealed partial class Session
     public Preprocessing Preprocessing
     {
         get;
-        set => field = value.IsValid
-            ? value
-            : throw new ArgumentOutOfRangeException(nameof(value), value, Preprocessing.Limits);
+        set
+        {
+            if (!value.IsValid)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, Preprocessing.Limits);
+            }
+
+            if (value == field)
+            {
+                return;
+            }
+
+            // Saved with the project, so a change marks it as changed.
+            field = value;
+            MarkChangedKeptByConverting();
+        }
     }
 
     /// <summary>
@@ -174,6 +190,10 @@ public sealed partial class Session
             {
                 _freshConversion = false;
             }
+            else
+            {
+                _keptChanges = false;
+            }
         }
     }
 
@@ -184,6 +204,12 @@ public sealed partial class Session
     public bool HasUnsavedEdits => IsDirty && !_freshConversion;
 
     /// <summary>
+    /// True when Clear would lose unsaved changes: those of <see cref="HasUnsavedEdits"/>, and what converting keeps, such as pixels,
+    /// the outline, the title and the settings of the Pre tab.
+    /// </summary>
+    public bool HasUnsavedChanges => HasUnsavedEdits || (IsDirty && _keptChanges);
+
+    /// <summary>
     /// True to paint each cell with a random tile from the tiles that have set pixels (empty tiles are skipped), to fill an area.
     /// The brush colors and mode apply as usual; with <see cref="BrushMode.Colors"/> no tile is painted, so it has no effect.
     /// </summary>
@@ -192,11 +218,11 @@ public sealed partial class Session
     /// <summary>Raised when the tileset or palette object changes, so the screen can update glyphs and colors.</summary>
     public event Action? AppearanceChanged;
 
-    // Marks the project as changed by something that converting the picture again keeps: a picture just converted then still has
-    // nothing to lose (HasUnsavedEdits).
+    // Marks the project as changed by something that converting the picture again keeps: a picture just converted, or a project
+    // without unsaved changes, then still has nothing to lose by it (HasUnsavedEdits).
     private void MarkChangedKeptByConverting(bool checkpoint = false)
     {
-        var fresh = _freshConversion;
+        var fresh = _freshConversion || !IsDirty;
         if (checkpoint)
         {
             Checkpoint();
@@ -204,6 +230,7 @@ public sealed partial class Session
 
         IsDirty = true;
         _freshConversion = fresh;
+        _keptChanges = true;
     }
 
     /// <summary>
@@ -459,7 +486,8 @@ public sealed partial class Session
         TakePicturePalette(ShadesOf(project));
         ProjectPath = full;
         SourceImage = project.SourceImage;
-        _sourceSize = SizeOfPicture(SourceImage);
+        _sourceSize = null;
+        _sizeAskedFor = null;
         if (project.Conversion is { } conversion)
         {
             Columns = conversion.Columns;

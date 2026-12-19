@@ -196,7 +196,7 @@ public sealed partial class Session
             return false;
         }
 
-        var tiles = SourceImage is null ? Document.Tileset : Tiles;
+        var tiles = CanConvert ? Tiles : Document.Tileset;
         var (width, height) = (columns * tiles.Width, rows * tiles.Height);
         return (width < Document.Pixels.Width || height < Document.Pixels.Height)
             && Document.Pixels.Runs().Any(run => run.X + run.Length > width || run.Y >= height);

@@ -174,23 +174,18 @@ public sealed partial class MonkApp
                 Export(parsed);
                 break;
             case "tiles" when args.Length == 1 && args[0].Equals("reset", StringComparison.OrdinalIgnoreCase):
-                session.ResetTiles();
-                DocumentReplaced();
-                Say($"Built-in tiles added as tileset {session.Library.Count}. {Describe()}");
+                SayTilesAdded(session.ResetTiles(), $"Built-in tiles added as tileset {session.Library.Count}.");
                 break;
             case "tiles" when args.Length == 1 && args[0].Equals("letters", StringComparison.OrdinalIgnoreCase):
-                session.AddLetters();
-                DocumentReplaced();
-                Say($"Letters and digits added as tileset {session.Library.Count}. {Describe()}");
+                SayTilesAdded(session.AddLetters(), $"Letters and digits added as tileset {session.Library.Count}.");
                 break;
             case "tiles":
                 // A last word with * or ? is the pattern; everything before it is the folder or file, spaces included.
                 var hasPattern = parsed.Count > 1 && args[^1].AsSpan().IndexOfAny('*', '?') >= 0;
-                session.LoadTiles(
+                var converted = session.LoadTiles(
                     PathArgument(parsed, 0, hasPattern ? parsed.Count - 1 : null, "tiles <folder|file.tiles> [pattern]"),
                     hasPattern ? args[^1] : "*.png");
-                DocumentReplaced();
-                Say($"{session.Tiles.Count} tiles loaded as tileset {session.Library.Count}. {Describe()}");
+                SayTilesAdded(converted, $"{session.Tiles.Count} tiles loaded as tileset {session.Library.Count}.");
                 break;
             case "savetiles":
                 var tilesFile = WithExtension(PathArgument(parsed, 0, null, "savetiles <file.tiles>"), ".tiles");
@@ -298,12 +293,10 @@ public sealed partial class MonkApp
                 UiSize(args);
                 break;
             case "undo":
-                Say(session.Undo() ? "Undone." : "Nothing to undo.");
-                DocumentReplaced();
+                StepThroughUndo(() => Say(session.Undo() ? "Undone." : "Nothing to undo."));
                 break;
             case "redo":
-                Say(session.Redo() ? "Redone." : "Nothing to redo.");
-                DocumentReplaced();
+                StepThroughUndo(() => Say(session.Redo() ? "Redone." : "Nothing to redo."));
                 break;
             default:
                 Say($"Unknown command '{command}'. Type 'help'.", error: true);
@@ -311,6 +304,20 @@ public sealed partial class MonkApp
         }
 
         return true;
+    }
+
+    private void StepThroughUndo(Action step)
+    {
+        var edited = _editingTile is { } tile ? _session.Tiles[tile].Name : null;
+        step();
+
+        // A tile added or moved can be another one at the same place now.
+        if (_editingTile is { } index && (index >= _session.Tiles.Count || _session.Tiles[index].Name != edited))
+        {
+            EndTileEditing();
+        }
+
+        DocumentReplaced();
     }
 
     private void Grid(string[] args)
@@ -321,7 +328,7 @@ public sealed partial class MonkApp
         int? rows = args.Length > 1 && !args[1].Equals("auto", StringComparison.OrdinalIgnoreCase)
             ? Number(args[1], 1, TileDocument.MaxSize)
             : null;
-        if (session.SourceImage is null)
+        if (!session.CanConvert)
         {
             session.ConvertToGrid(columns, rows);
             DocumentReplaced();
@@ -355,6 +362,7 @@ public sealed partial class MonkApp
                 break;
             case "duplicate":
                 var copied = session.DuplicateTile(Number(Arg(args, 1, usage), 0, last));
+                EndTileEditing();
                 Say(string.Create(CultureInfo.InvariantCulture, $"Tile {copied - 1} copied to {copied}. Change the copy and the original stays as it was."));
                 break;
             case "flip":
@@ -604,7 +612,7 @@ public sealed partial class MonkApp
     // The Clear button: starts again as at start, asking first when there are unsaved changes it would lose (the typed clear does not).
     private void AskClear()
     {
-        if (!_session.HasUnsavedEdits && !_session.HasUnsavedPixels)
+        if (!_session.HasUnsavedChanges)
         {
             RunSafely(ClearAll);
             return;
@@ -668,6 +676,14 @@ public sealed partial class MonkApp
     {
         var text = parsed.Text(from, to);
         return string.IsNullOrWhiteSpace(text) ? throw new FormatException($"Usage: {usage}.") : ParsedCommand.ExpandPath(text);
+    }
+
+    private void SayTilesAdded(bool converted, string added)
+    {
+        DocumentReplaced();
+        Say(converted || _session.SourceImage is null
+            ? $"{added} {Describe()}"
+            : $"{added} The picture {Path.GetFileName(_session.SourceImage)} cannot be read, so the drawing is not converted.");
     }
 
     private void UseTiles(string count)

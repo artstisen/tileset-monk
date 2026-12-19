@@ -106,6 +106,16 @@ public sealed partial class MonkApp
         : _session.SourceImage is { } source ? Path.GetFileName(source)
         : "untitled";
 
+    // A tile and a color of the drawing as commands take them: the number in the tileset or palette shown, else the name or #rrggbb.
+    private string TileLabel(Tile tile)
+    {
+        var index = _session.Tiles.Tiles.Index().FirstOrDefault(other => other.Item == tile, (Index: -1, Item: tile)).Index;
+        return index >= 0 ? index.ToString(CultureInfo.InvariantCulture) : $"'{tile.Name}'";
+    }
+
+    private string ColorLabel(byte color) =>
+        _session.PaletteIndexOf(color) is { } index ? index.ToString(CultureInfo.InvariantCulture) : ColorMath.ToHex(_session.Document.Palette[color]);
+
     private void DrawStatus(ScreenLayout layout)
     {
         var document = _session.Document;
@@ -124,7 +134,9 @@ public sealed partial class MonkApp
         else if (_hover is var (x, y) && x >= 0 && y >= 0 && x < document.Columns && y < document.Rows)
         {
             var cell = document[x, y];
-            text += string.Create(CultureInfo.InvariantCulture, $"   cell {x},{y}: tile {cell.Tile} fg {cell.Foreground} bg {cell.Background}");
+            text += string.Create(
+                CultureInfo.InvariantCulture,
+                $"   cell {x},{y}: tile {TileLabel(document.Tileset[cell.Tile])} fg {ColorLabel(cell.Foreground)} bg {ColorLabel(cell.Background)}");
         }
 
         canvas.Write(0, 0, text, style);

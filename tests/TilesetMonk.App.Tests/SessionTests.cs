@@ -1128,17 +1128,22 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
-    public void Resample_PictureGone_KeepsTheGridSettings()
+    public void Resample_PictureDamagedOrGone_KeepsTheSettingsOrScalesTheDrawing()
     {
         var picture = Path.Combine(_folder, "picture.png");
         ImageFile.SavePng(new RgbImage(6, 10, 0x404040), picture);
         var session = new Session { Columns = 2 };
         session.OpenPicture(picture);
+        File.WriteAllText(picture, "no picture");
+
+        Assert.Throws<InvalidDataException>(() => session.Resample(4));
+        Assert.Equal((2, 2), (session.Columns, session.Document.Columns));
         File.Delete(picture);
+        session.Resample(4);
 
-        Assert.ThrowsAny<IOException>(() => session.Resample(4));
-
-        Assert.Equal(2, session.Columns);
+        Assert.Equal((4, 4), (session.Columns, session.Document.Columns));
+        session.Undo();
+        Assert.Equal((2, 2), (session.Columns, session.Document.Columns));
     }
 
     [Fact]
@@ -2274,6 +2279,23 @@ public sealed class SessionTests : IDisposable
 
         Assert.Equal(session.Document.Cells.ToArray(), opened.Document.Cells.ToArray());
         Assert.Equal(session.DocumentColorCount, opened.DocumentColorCount);
+    }
+
+    [Fact]
+    public void OpenProject_ShadeThatEmptyCellsShow_IsAnOrdinaryColor()
+    {
+        var path = Path.Combine(_folder, "flat.tmonk");
+        var shade = ColorMath.Shade(0x203080);
+        var document = new TileDocument(new Session().Tiles, new Palette([0x203080, shade]), 2, 1);
+        document[0, 0] = new TileCell(2, 1, 0);
+        document[1, 0] = new TileCell(0, 1, 1);
+        ProjectFile.Save(new TileProject(document, Shades: new Dictionary<int, int> { [1] = 0 }), path);
+        var session = new Session();
+        session.OpenProject(path);
+
+        session.SetShadeOffset(9);
+
+        Assert.Equal(shade, session.Document.Palette[session.Document[1, 0].Background]);
     }
 
     [Fact]

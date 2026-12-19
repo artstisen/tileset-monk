@@ -61,7 +61,7 @@ public sealed partial class Session
     }
 
     // The palette index (of the selected palette) a document color stands for: the color it was painted from, or the same color.
-    private int? PaletteIndexOf(int documentColor)
+    public int? PaletteIndexOf(int documentColor)
     {
         if (ColorOriginOf(documentColor) is { IsShade: false } origin && origin.Palette == Palettes.CurrentId && origin.Index < Colors.Count)
         {

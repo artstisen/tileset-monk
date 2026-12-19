@@ -458,6 +458,92 @@ public sealed class MonkAppTests : IDisposable
         Assert.Equal(2, SavedFiles(TilesetStore.FolderName, "*.tiles"));
     }
 
+    [Fact]
+    public void Step_PictureOfAProjectGone_TilesetsAndGridStillWork()
+    {
+        var app = Start(out var canvas);
+        var picture = SavePicture("gone.png");
+        var project = Path.Combine(_folder, "gone.tmonk");
+        Type(app, "grid 20");
+        Type(app, $"open {picture}");
+        Type(app, $"save {project}");
+        File.Delete(picture);
+        Type(app, $"open {project}");
+        var before = app.Session.Document.Cells.ToArray();
+
+        Type(app, "tiles letters");
+        Assert.Equal(2, app.Session.Library.Count);
+        Assert.Equal(before, app.Session.Document.Cells.ToArray());
+        Assert.Contains("not converted", Screen(canvas), StringComparison.Ordinal);
+        Type(app, "grid 30");
+
+        Assert.Equal(30, app.Session.Document.Columns);
+        app.Session.Resample(10);
+        Assert.Equal(10, app.Session.Document.Columns);
+    }
+
+    [Fact]
+    public void Step_PreChangedAfterSaving_MarksTheProjectButProcessNeedsNoQuestion()
+    {
+        var app = Start(out var canvas);
+        Type(app, $"open {SavePicture("photo.png")}");
+        Type(app, $"save {Path.Combine(_folder, "pre.tmonk")}");
+        Assert.False(app.Session.IsDirty);
+
+        Type(app, "pre dark 50");
+        Assert.True(app.Session.IsDirty);
+        Type(app, "process");
+
+        Assert.Contains("Converted", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_ClearAfterATitleChangedInASavedProject_AsksFirst()
+    {
+        var app = Start(out var canvas);
+        Type(app, $"save {Path.Combine(_folder, "title.tmonk")}");
+        Type(app, "metadata title Monk");
+
+        Click(app, canvas, " Clear ");
+
+        Assert.Equal("Monk", app.Session.Title);
+        Assert.Contains("y/n", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("tile duplicate 2")]
+    [InlineData("undo")]
+    public void Step_TilesMoveWhileOneIsEdited_NeverEditsAnother(string command)
+    {
+        var app = Start(out var canvas);
+        Type(app, "tile duplicate 2");
+        Type(app, "edit 7");
+        var name = app.Session.Tiles[7].Name;
+        Assert.Contains($"Tile 7: {name}", Screen(canvas), StringComparison.Ordinal);
+
+        Type(app, command);
+
+        Assert.DoesNotContain("Tile 7: ", Screen(canvas), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Step_PointAtACell_ShowsTheNumbersThatCommandsTake()
+    {
+        var app = Start(out var canvas);
+        Type(app, "fill auto off");
+        Type(app, $"open {SavePicture("photo.png")}");
+        Mouse(app, MouseAction.Move, 4, 5);
+        Assert.Contains("bg 0", Screen(canvas), StringComparison.Ordinal);
+
+        // Another palette and tileset are shown: the cell's color and tile are not in them.
+        Type(app, "palette next");
+        Mouse(app, MouseAction.Move, 5, 5);
+        Assert.Contains("bg #204060", Screen(canvas), StringComparison.Ordinal);
+        Type(app, "empty #ffffff #204060");
+
+        Assert.Equal(0xFFFFFFu, app.Session.CanvasColor);
+    }
+
     private int SavedFiles(string store, string pattern) => Directory.GetFiles(Path.Combine(_folder, "data", store), pattern).Length;
 
     private string SavePicture(string name)

@@ -39,6 +39,8 @@ compared with AsciiCanvas there; the small fixes listed below were made here aft
   can place things in finer steps than cells (`PictureLayer.PictureAt`). With `CellCanvas.ReportsPixelMoves` the host posts
   every pointer move, not only those into another cell.
 - **Plus and minus keys**: `Key.OemPlus`, `Key.OemMinus`, `Key.Add` and `Key.Subtract`, for the zoom shortcuts.
+- **Wheel fractions**: touchpads and fine wheels send small fractions of a notch, which are added up to whole ones (`WheelSteps`)
+  before they are posted as `MouseAction.Wheel`, instead of each counting as a notch.
 - **Small fixes after copying**: an unused variable, a hidden variable name and an assignment ReSharper found, and three test
   files moved into the `AsciiCanvas.Tests` namespace.
 

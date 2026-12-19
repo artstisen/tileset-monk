@@ -73,14 +73,15 @@ public sealed partial class Session
     /// Loads a tileset from a <c>.tiles</c> file or a folder of tile pictures. With a source picture, the picture is converted again;
     /// without one, the document is not changed.
     /// </summary>
-    public void LoadTiles(string path, string pattern) =>
+    /// <returns>False when there is no picture, or it cannot be read: the tileset is added and the document not changed.</returns>
+    public bool LoadTiles(string path, string pattern) =>
         UseTileset(Directory.Exists(path) ? TileImages.ReadFolder(path, pattern) : ProjectFile.LoadTileset(path));
 
     /// <summary>Adds the built-in tiles as a new tileset (see <see cref="UseTileset"/>).</summary>
-    public void ResetTiles() => UseTileset(BuiltInTiles.Create());
+    public bool ResetTiles() => UseTileset(BuiltInTiles.Create());
 
     /// <summary>Adds the built-in letters and digits (space, A-Z, 0-9) as a new tileset (see <see cref="UseTileset"/>).</summary>
-    public void AddLetters() => UseTileset(BuiltInTiles.Letters());
+    public bool AddLetters() => UseTileset(BuiltInTiles.Letters());
 
     /// <summary>
     /// Starts with the tilesets saved from the last run, before anything is done: no undo step, and the document, still empty,
@@ -98,15 +99,17 @@ public sealed partial class Session
 
     /// <summary>
     /// Adds a tileset to the library and selects it, as one undo step. With a source picture, the picture is converted again with
-    /// it; without one, the document is not changed.
+    /// it; without one, or when it cannot be read, the document is not changed.
     /// </summary>
-    public void UseTileset(Tileset tileset)
+    /// <returns>True when the picture was converted.</returns>
+    public bool UseTileset(Tileset tileset)
     {
         ArgumentNullException.ThrowIfNull(tileset);
         var library = Library.Add(tileset);
-        if (SourceImage is not null)
+        var picture = PictureIfReadable();
+        if (picture is not null)
         {
-            var converted = InSameDrawing(Convert(LoadPicture(SourceImage), tileset));
+            var converted = InSameDrawing(Convert(picture, tileset));
             Checkpoint();
             Library = library;
             Document = converted;
@@ -120,6 +123,7 @@ public sealed partial class Session
 
         ClampBrush();
         AppearanceChanged?.Invoke();
+        return picture is not null;
     }
 
     /// <summary>Selects another tileset (no undo step: only what the panel offers changes).</summary>

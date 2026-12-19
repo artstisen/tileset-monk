@@ -5,8 +5,9 @@ namespace TilesetMonk.App;
 // From picture to tiles: the conversion, the samples it starts from, and the size of the grid.
 public sealed partial class Session
 {
-    // The size of the source picture; null when there is none, or it could not be read when the project was opened.
+    // The size of the source picture, when known (SourceSize), and the picture that it was last read from the file for.
     private (int Width, int Height)? _sourceSize;
+    private string? _sizeAskedFor;
 
     // The source picture as last read, so the preview of the preprocessing does not read the file again for every change.
     private (string Path, RgbImage Picture)? _picture;
@@ -30,16 +31,19 @@ public sealed partial class Session
         _freshConversion = true;
     }
 
+    /// <summary>True when there is a source picture and the file is still there.</summary>
+    public bool CanConvert => SourceImage is not null && File.Exists(SourceImage);
+
     /// <summary>Converts the source picture again (after a change of the tiles or the preprocessing), as one undo step.</summary>
     public void Reconvert() => ReconvertWith(() => { });
 
     /// <summary>
     /// Sets the grid, as one undo step: the source picture is converted again (rows null to follow the picture's proportions), or
-    /// a drawing without one is resized (<see cref="ResizeDocument"/>; rows null to keep them).
+    /// a drawing without one, or with one that is gone, is resized (<see cref="ResizeDocument"/>; rows null to keep them).
     /// </summary>
     public void ConvertToGrid(int columns, int? rows)
     {
-        if (SourceImage is null)
+        if (!CanConvert)
         {
             ResizeDocument(columns, rows ?? Document.Rows);
             (Columns, Rows) = (columns, rows);
@@ -100,7 +104,7 @@ public sealed partial class Session
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
         var tiles = SourceImage is null ? Document.Tileset : Tiles;
-        if (SourceImage is not null && Rows is null && _sourceSize is var (width, height))
+        if (SourceImage is not null && Rows is null && SourceSize() is var (width, height))
         {
             return TileConverter.RowsFor(width, height, columns, tiles);
         }
@@ -120,9 +124,15 @@ public sealed partial class Session
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(columns, TileDocument.MaxSize);
         var rows = RowsForColumns(columns);
-        if (SourceImage is null)
+        if (!CanConvert)
         {
             ScaleDocument(columns, rows);
+            if (SourceImage is not null)
+            {
+                // For when the picture is back: converting then gives the size the drawing has.
+                (Columns, Rows) = (columns, Rows is null ? null : rows);
+            }
+
             return;
         }
 
@@ -215,12 +225,31 @@ public sealed partial class Session
     public uint? SourceColorAt(int x, int y) =>
         SourceSamples() is { } source && x >= 0 && y >= 0 && x < source.Width && y < source.Height ? source[x, y] : null;
 
-    // The size of the picture of a project, so the rows of another grid are known before it is converted; null when it is gone.
-    private static (int Width, int Height)? SizeOfPicture(string? path)
+    // The size of the source picture, or null when it cannot be read. For a project just opened it is read when first needed, and not
+    // when opening: a picture on a network drive that is gone can keep the app waiting.
+    private (int Width, int Height)? SourceSize()
+    {
+        if (_sourceSize is null && SourceImage is not null && _sizeAskedFor != SourceImage)
+        {
+            _sizeAskedFor = SourceImage;
+            try
+            {
+                _sourceSize = ImageFile.SizeOf(SourceImage);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                // Not known: the rows then follow the drawing.
+            }
+        }
+
+        return _sourceSize;
+    }
+
+    private RgbImage? PictureIfReadable()
     {
         try
         {
-            return path is null ? null : ImageFile.SizeOf(path);
+            return SourceImage is null ? null : LoadPicture(SourceImage);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {

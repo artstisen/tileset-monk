@@ -94,6 +94,7 @@ public sealed class CanvasView : Control
 
     // The part of a scrollback row that wheel movement has not scrolled yet.
     private double _wheelScrollRows;
+    private readonly WheelSteps _wheel = new();
 
     // The buttons held: pressed in the grid (the program's), or on the frame or a drag region
     private readonly MousePresses _presses = new();
@@ -545,17 +546,12 @@ public sealed class CanvasView : Control
             return;
         }
 
-        var notches = (int)Math.Round(e.Delta.Y);
-        if (notches == 0 && e.Delta.Y != 0)
-        {
-            notches = Math.Sign(e.Delta.Y);
-        }
-
-        if (notches != 0)
+        if (_wheel.Add(e.Delta.Y) is var notches and not 0)
         {
             PostMouse(e.GetPosition(this), MouseButton.None, MouseAction.Wheel, notches, e.KeyModifiers);
-            e.Handled = true;
         }
+
+        e.Handled = e.Delta.Y != 0;
     }
 
     // For a window without a frame the control moves and resizes the window itself, because only the OS can run a drag.

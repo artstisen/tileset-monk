@@ -65,7 +65,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `fill` | Give every empty cell (a cell that shows no tile shape) a random tile, for texture on flat areas: the background keeps the color of the cell, and the tile is drawn a little lighter (a little darker on a nearly white cell). The tiles come from the tileset shown, as many as the use button says. Also Fill blanks under Outline in the panel. Ctrl+Z undoes it |
 | `fill auto on\|off` | Fill the empty cells each time a picture is opened or converted (on at start); also the box by Fill blanks in the panel. With it off, pictures keep their empty cells, and Fill blanks fills them when you want |
 | `fill offset <0.1-10>` | How much the tiles in filled cells stand out from the color of the cell, in steps of 0.1: 0.1 is the smallest difference a color can have, 3 the start value, 10 clearly visible. The cells filled before change at once and keep their tiles. Also Offset under Fill blanks in the panel (Shift+click steps by 1) |
-| `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its color numbers in the status bar |
+| `empty <color> [<old color>]` | Give every empty cell (a cell that shows no tile shape) one color, or only those in the old color; a palette number or `#rrggbb` (a new color is added to the palette). Point at a cell to see its colors in the status bar: the numbers in the palette shown, or `#rrggbb` for a color that is not in it |
 | `canvas [color]` | The canvas color: the color most empty cells show, such as the background of a drawing. Gives those cells another color, a palette number or `#rrggbb`; without a color, or with the color button under "Canvas" in the panel, open the color editor |
 | `outline on\|off`, `outline color [#rrggbb]`, `outline width <n>` | A thin line inside the edge of every tile's shape, on screen and in exports; also On/Off, - and + for the width, and a color button that opens the color editor, under "Outline" in the panel |
 | `save [file.tmonk]`, `savetiles <file.tiles>` | Save the project or the tileset shown (`.tmonk` or `.tiles` is added when you leave it out). Saving and exporting ask y/n before they replace a file, but not the project open or a file already written for this drawing, and never replace the picture the drawing is made from |
@@ -152,8 +152,8 @@ the copyright to change it. The program's name and version are always there. The
 
 ## How a picture becomes tiles
 
-A conversion follows fixed rules: the same picture, tileset and settings always give the same result. (Only the Random button
-for painting by hand chooses tiles at random.)
+A conversion follows fixed rules: the same picture, tileset and settings always give the same result, but for empty cells: Fill
+blanks, which fills them after each conversion while its box is checked, chooses tiles at random, as the Random button does.
 
 1. **Samples.** The picture is shrunk so that every cell covers one sample for each tile pixel (3 x 5 for the built-in
    tiles). Each sample is the average color of the part of the picture it covers, so no detail is skipped. Then the settings

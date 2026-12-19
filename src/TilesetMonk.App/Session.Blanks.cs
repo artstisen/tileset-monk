@@ -306,7 +306,22 @@ public sealed partial class Session
     /// <summary>The number of colors of the document, without the shades its empty cells were filled with.</summary>
     public int DocumentColorCount => Enumerable.Range(0, Document.Palette.Count).Count(i => ColorOriginOf(i) is not { IsShade: true });
 
-    private static IReadOnlyDictionary<int, int> ShadesOf(TileProject project) => project.Shades ?? GuessShades(project.Document, project.ShadeOffset);
+    // A color that a cell has as background is no shade, whatever the file says: it would change with the offset.
+    private static Dictionary<int, int> ShadesOf(TileProject project)
+    {
+        if (project.Shades is not { } shades)
+        {
+            return GuessShades(project.Document, project.ShadeOffset);
+        }
+
+        var backgrounds = new HashSet<int>();
+        foreach (var cell in project.Document.Cells)
+        {
+            backgrounds.Add(cell.Background);
+        }
+
+        return shades.Where(shade => !backgrounds.Contains(shade.Key)).ToDictionary();
+    }
 
     // The shades in a project file that does not say which colors they are: those at the end of the palette, where FillBlanks adds
     // them, each known by its use, since it is drawn only on the color it is the shade of.
