@@ -89,7 +89,7 @@ public static class ProjectFile
         Expect(dto.Format == ProjectFormat, $"Not a Tileset Monk project (format '{dto.Format}').");
         Expect(dto.Columns is >= 1 and <= TileDocument.MaxSize && dto.Rows is >= 1 and <= TileDocument.MaxSize, "The grid size is out of range.");
         Expect(dto.Cells.Count == dto.Rows, $"Expected {dto.Rows} rows of cells, found {dto.Cells.Count}.");
-        Expect(dto.ShadeOffset is >= 1 and <= ColorMath.MaxShadeOffset, "The shade offset is out of range.");
+        Expect(dto.ShadeOffset is >= ColorMath.MinShadeOffset and <= ColorMath.MaxShadeOffset, "The shade offset is out of range.");
         var cellRows = Required(dto.Cells, "A row of cells is missing.");
         var colors = Required(dto.Palette, "A palette color is missing.");
 

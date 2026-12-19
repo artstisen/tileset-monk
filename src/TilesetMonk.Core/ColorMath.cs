@@ -6,10 +6,13 @@ namespace TilesetMonk;
 public static class ColorMath
 {
     /// <summary>The largest offset of <see cref="Shade"/>.</summary>
-    public const int MaxShadeOffset = 10;
+    public const double MaxShadeOffset = 10;
+
+    /// <summary>The smallest offset of <see cref="Shade"/>, and the step between offsets.</summary>
+    public const double MinShadeOffset = 0.1;
 
     /// <summary>The offset of <see cref="Shade"/> for a faint texture.</summary>
-    public const int DefaultShadeOffset = 3;
+    public const double DefaultShadeOffset = 3;
 
     /// <summary>
     /// The difference between two colors: squared RGB distance weighted 2:4:3, a cheap approximation of how different
@@ -141,17 +144,27 @@ public static class ColorMath
     /// the same hue: for a texture on an area of the color. Near black the step is larger, because a small one could not be seen.
     /// </summary>
     /// <param name="color">The color as 0xRRGGBB.</param>
-    /// <param name="offset">How far from the color, 1 (barely visible) to <see cref="MaxShadeOffset"/> (clearly visible).</param>
+    /// <param name="offset">How far from the color, <see cref="MinShadeOffset"/> (the next color there is) to <see cref="MaxShadeOffset"/> (clearly visible).</param>
     /// <returns>The shade, never the color itself.</returns>
-    public static uint Shade(uint color, int offset = DefaultShadeOffset)
+    public static uint Shade(uint color, double offset = DefaultShadeOffset)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(offset, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(offset, MinShadeOffset);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, MaxShadeOffset);
         const double nearlyWhite = 0.945;
         var step = offset * 0.015;
-        var darkestVisible = 0.16 + (offset * 0.01);
+        var darkestVisible = offset < 1 ? 0.07 + (offset * 0.1) : 0.16 + (offset * 0.01);
         var c = ToOklch(color);
-        return FromOklch(c with { L = c.L + step > nearlyWhite ? c.L - step : Math.Max(c.L + step, darkestVisible) });
+        var lightness = c.L + step > nearlyWhite ? c.L - step : Math.Max(c.L + step, darkestVisible);
+
+        // A small step can round to the color itself: go on to the next color there is.
+        var further = lightness < c.L ? -0.0005 : 0.0005;
+        uint shade;
+        while ((shade = FromOklch(c with { L = lightness })) == (color & 0xFFFFFF))
+        {
+            lightness += further;
+        }
+
+        return shade;
     }
 
     /// <summary>

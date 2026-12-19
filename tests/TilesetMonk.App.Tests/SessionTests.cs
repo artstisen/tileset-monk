@@ -1913,13 +1913,13 @@ public sealed class SessionTests : IDisposable
         var project = Path.Combine(_folder, "offset.tmonk");
         var saved = new Session(new Random(1)) { Columns = 2 };
         saved.OpenPicture(FlatPicture());
-        saved.SetShadeOffset(8);
+        saved.SetShadeOffset(0.1 + 0.2);
         saved.SaveProject(project);
         var session = new Session();
 
         session.OpenProject(project);
 
-        Assert.Equal(8, session.ShadeOffset);
+        Assert.Equal(0.3, session.ShadeOffset);
         Assert.Equal(1, session.Colors.Count);
     }
 }

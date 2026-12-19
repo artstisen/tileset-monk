@@ -185,15 +185,15 @@ public sealed class ProjectFileTests : IDisposable
     public void SaveAndLoad_ShadeOffset_IsKeptAndChecked()
     {
         var path = Path.Combine(_folder, "offset.tmonk");
-        ProjectFile.Save(new TileProject(TestData.SampleDocument(), ShadeOffset: 7), path);
-        Assert.Equal(7, ProjectFile.Load(path).ShadeOffset);
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), ShadeOffset: 0.3), path);
+        Assert.Equal(0.3, ProjectFile.Load(path).ShadeOffset);
 
         var text = File.ReadAllText(path);
-        File.WriteAllText(path, text.Replace("\"shadeOffset\": 7", "\"shadeOffset\": 11", StringComparison.Ordinal));
+        File.WriteAllText(path, text.Replace("\"shadeOffset\": 0.3", "\"shadeOffset\": 11", StringComparison.Ordinal));
         Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
 
         // A project saved before the offset existed.
-        File.WriteAllText(path, text.Replace("\"shadeOffset\": 7", "\"other\": 7", StringComparison.Ordinal));
+        File.WriteAllText(path, text.Replace("\"shadeOffset\": 0.3", "\"other\": 7", StringComparison.Ordinal));
         Assert.Equal(ColorMath.DefaultShadeOffset, ProjectFile.Load(path).ShadeOffset);
     }
 }

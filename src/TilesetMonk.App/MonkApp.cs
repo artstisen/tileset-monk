@@ -1061,8 +1061,10 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
 
         if (layout.ShadeOffsetButtonAt(mouse.Column, mouse.Row) is { } offsetStep)
         {
-            // As the outline width, a row of clicks is one undo step.
-            _session.SetShadeOffset(Math.Clamp(_session.ShadeOffset + offsetStep, 1, ColorMath.MaxShadeOffset), checkpoint: !_offsetRow);
+            // As the outline width, a row of clicks is one undo step. 0.1 a click, 1 with Shift.
+            var step = (mouse.Modifiers & KeyModifiers.Shift) != 0 ? 1 : ColorMath.MinShadeOffset;
+            var offset = Math.Clamp(_session.ShadeOffset + (offsetStep * step), ColorMath.MinShadeOffset, ColorMath.MaxShadeOffset);
+            _session.SetShadeOffset(offset, checkpoint: !_offsetRow);
             _offsetRow = true;
             SayShadeOffset();
             return;

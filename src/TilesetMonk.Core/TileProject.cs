@@ -9,4 +9,4 @@ public sealed record TileProject(
     TileDocument Document,
     string? SourceImage = null,
     ConversionOptions? Conversion = null,
-    int ShadeOffset = ColorMath.DefaultShadeOffset);
+    double ShadeOffset = ColorMath.DefaultShadeOffset);

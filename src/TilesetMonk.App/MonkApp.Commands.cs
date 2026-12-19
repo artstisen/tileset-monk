@@ -93,8 +93,8 @@ internal sealed partial class MonkApp
         "                              darker on white), for texture on flat areas; also Fill blanks in the panel",
         "  fill auto on|off            do that each time a picture is opened or converted (on at start); also the",
         "                              box by Fill blanks",
-        "  fill offset <1-10>          how much the tiles in filled cells stand out, also those filled before (3 at",
-        "                              start); also Offset under Fill blanks",
+        "  fill offset <0.1-10>        how much the tiles in filled cells stand out, also those filled before (3 at",
+        "                              start); also Offset under Fill blanks (Shift+click steps by 1)",
         "  canvas [color]              the canvas color: the empty cells in the color most of them show; a",
         "                              palette number or #rrggbb; without one, open the color editor (also",
         "                              the color button under Canvas in the panel)",
@@ -562,14 +562,19 @@ internal sealed partial class MonkApp
     }
 
     private void SayShadeOffset() =>
-        Say(string.Create(CultureInfo.InvariantCulture, $"Fill blanks offset {_session.ShadeOffset} of {ColorMath.MaxShadeOffset}: how much the tiles in filled cells stand out."));
+        Say(string.Create(CultureInfo.InvariantCulture, $"Fill blanks offset {_session.ShadeOffset:0.0} (0.1 to 10): how much the tiles in filled cells stand out. Shift+click steps by 1."));
 
     private void FillBlanks(string[] args)
     {
-        const string usage = "fill, fill auto on|off, or fill offset <1-10>";
+        const string usage = "fill, fill auto on|off, or fill offset <0.1-10>";
         if (args.Length > 0 && args[0].Equals("offset", StringComparison.OrdinalIgnoreCase))
         {
-            _session.SetShadeOffset(Number(Arg(args, 1, usage), 1, ColorMath.MaxShadeOffset));
+            if (!ParsedCommand.TryParseDecimal(Arg(args, 1, usage), out var offset) || offset is < ColorMath.MinShadeOffset or > ColorMath.MaxShadeOffset)
+            {
+                throw new FormatException($"Usage: {usage}.");
+            }
+
+            _session.SetShadeOffset(offset);
             SayShadeOffset();
             return;
         }

@@ -184,17 +184,18 @@ public sealed class Session
     /// How far the shades of <see cref="FillBlanks"/> are from the color of their cells (<see cref="ColorMath.Shade"/>). Saved with
     /// the project and part of undo.
     /// </summary>
-    public int ShadeOffset { get; private set; } = ColorMath.DefaultShadeOffset;
+    public double ShadeOffset { get; private set; } = ColorMath.DefaultShadeOffset;
 
     /// <summary>
-    /// Sets <see cref="ShadeOffset"/> and gives the shades in the drawing their new colors; the tiles stay. An undo step when the
+    /// Sets <see cref="ShadeOffset"/>, to one decimal, and gives the shades in the drawing their new colors; the tiles stay. An undo step when the
     /// drawing has shades and <paramref name="checkpoint"/> is true (false for the next clicks of a row).
     /// </summary>
-    public void SetShadeOffset(int offset, bool checkpoint = true)
+    public void SetShadeOffset(double offset, bool checkpoint = true)
     {
-        ArgumentOutOfRangeException.ThrowIfLessThan(offset, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThan(offset, ColorMath.MinShadeOffset);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, ColorMath.MaxShadeOffset);
-        if (offset == ShadeOffset)
+        offset = Math.Round(offset, 1);
+        if (offset.Equals(ShadeOffset))
         {
             return;
         }
@@ -1248,7 +1249,7 @@ public sealed class Session
 
     // The shades at the end of a document's palette, where FillBlanks adds them: for each, the color it is made from. A project
     // file holds only colors, so a shade is known by its use: it is drawn only on the color it is the shade of.
-    private static List<int> SavedShades(TileDocument document, int offset)
+    private static List<int> SavedShades(TileDocument document, double offset)
     {
         var palette = document.Palette;
         var usedOn = new Dictionary<int, HashSet<int>>();
@@ -1821,12 +1822,12 @@ public sealed class Session
         bool KeepPalette,
         bool SampledPalette,
         int? TileCount,
-        int ShadeOffset,
+        double ShadeOffset,
         (int Width, int Height)? SourceSize);
 
     // A color of a palette: the palette's id and the index in it; or the shade of it that FillBlanks draws its tiles in.
     private readonly record struct ColorOrigin(Guid Palette, int Index, bool IsShade = false)
     {
-        public uint ColorIn(Palette palette, int shadeOffset) => IsShade ? ColorMath.Shade(palette[Index], shadeOffset) : palette[Index];
+        public uint ColorIn(Palette palette, double shadeOffset) => IsShade ? ColorMath.Shade(palette[Index], shadeOffset) : palette[Index];
     }
 }

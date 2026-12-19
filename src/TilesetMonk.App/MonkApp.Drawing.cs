@@ -440,8 +440,8 @@ internal sealed partial class MonkApp
         canvas.Write(layout.AutoFillColumn, layout.FillBlanksRow, _session.AutoFillBlanks ? "[x] auto" : "[ ] auto", _session.AutoFillBlanks ? text : dim);
         var offset = _session.ShadeOffset;
         canvas.Write(x0, layout.ShadeOffsetRow, "Offset", dim);
-        canvas.Write(layout.OutlineMinusColumn, layout.ShadeOffsetRow, " - ", offset > 1 ? UiColors.Button : UiColors.ButtonDim);
-        canvas.Write(layout.OutlineMinusColumn + 4, layout.ShadeOffsetRow, offset.ToString(CultureInfo.InvariantCulture), text);
+        canvas.Write(layout.OutlineMinusColumn, layout.ShadeOffsetRow, " - ", offset > ColorMath.MinShadeOffset ? UiColors.Button : UiColors.ButtonDim);
+        canvas.Write(layout.OutlineMinusColumn + 4, layout.ShadeOffsetRow, offset.ToString("0.0", CultureInfo.InvariantCulture), text);
         canvas.Write(layout.OutlinePlusColumn, layout.ShadeOffsetRow, " + ", offset < ColorMath.MaxShadeOffset ? UiColors.Button : UiColors.ButtonDim);
         var canvasEdited = _colorEditor is { Target: ColorEditorTarget.Canvas } canvasEditor ? canvasEditor.Current : canvasColor;
         canvas.Write(x0, layout.CanvasHeadingRow, "Canvas", heading);

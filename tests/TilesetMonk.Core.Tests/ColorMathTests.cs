@@ -56,7 +56,7 @@ public sealed class ColorMathTests
     [Fact]
     public void Shade_EveryOffset_DiffersAndStaysNearTheColor()
     {
-        for (var offset = 1; offset <= ColorMath.MaxShadeOffset; offset++)
+        foreach (var offset in (double[])[0.1, 0.2, 0.5, 0.9, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
         {
             // Every 17th step of each channel, so black, white, grays and full colors are all tried.
             for (var i = 0; i < 16 * 16 * 16; i++)
@@ -66,14 +66,31 @@ public sealed class ColorMathTests
                 var shade = ColorMath.Shade(color, offset);
 
                 Assert.NotEqual(color, shade);
-                Assert.InRange(Math.Abs(ColorMath.ToOklch(shade).L - ColorMath.ToOklch(color).L), 0.005, 0.27);
+                Assert.InRange(Math.Abs(ColorMath.ToOklch(shade).L - ColorMath.ToOklch(color).L), 0, 0.27);
             }
         }
     }
 
     [Theory]
+    [InlineData(0x000000u)]
+    [InlineData(0x060709u)]
+    [InlineData(0x2B3F6Bu)]
+    [InlineData(0xC08040u)]
+    [InlineData(0xFFFFFFu)]
+    public void Shade_SmallestOffset_IsOnlyAFewLevelsAway(uint color)
+    {
+        var shade = ColorMath.Shade(color, ColorMath.MinShadeOffset);
+
+        foreach (var shift in (int[])[0, 8, 16])
+        {
+            Assert.InRange(Math.Abs((int)((shade >> shift) & 0xFF) - (int)((color >> shift) & 0xFF)), 0, 3);
+        }
+    }
+
+    [Theory]
     [InlineData(0)]
-    [InlineData(11)]
-    public void Shade_OffsetOutOfRange_Throws(int offset) =>
+    [InlineData(10.1)]
+    [InlineData(double.NaN)]
+    public void Shade_OffsetOutOfRange_Throws(double offset) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => ColorMath.Shade(0x808080, offset));
 }
