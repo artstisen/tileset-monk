@@ -1954,4 +1954,23 @@ public sealed class SessionTests : IDisposable
         session.Clear();
         Assert.True(session.Document.Pixels.IsEmpty);
     }
+
+    [Fact]
+    public void Convert_SamePictureAgain_KeepsTheOutline()
+    {
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.OpenPicture(FlatPicture());
+        var outline = new TileOutline { Visible = true, Color = 0x804020, Width = 0.3 };
+        session.SetOutline(outline);
+
+        Assert.False(session.HasUnsavedEdits);
+        session.Reconvert();
+        Assert.Equal(outline, session.Document.Outline);
+
+        session.Resample(1);
+        Assert.Equal(outline, session.Document.Outline);
+
+        session.ResetTiles();
+        Assert.Equal(outline, session.Document.Outline);
+    }
 }

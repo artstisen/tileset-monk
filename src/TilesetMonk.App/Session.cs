@@ -674,7 +674,7 @@ public sealed class Session
             throw new InvalidOperationException("There is no picture to convert; use 'open <picture>' first.");
         }
 
-        Replace(WithPixels(Convert(LoadPicture(SourceImage))));
+        Replace(InSameDrawing(Convert(LoadPicture(SourceImage))));
         FinishConversion();
     }
 
@@ -775,7 +775,7 @@ public sealed class Session
         var library = Library.Add(tileset);
         if (SourceImage is not null)
         {
-            var converted = WithPixels(Convert(LoadPicture(SourceImage), tileset));
+            var converted = InSameDrawing(Convert(LoadPicture(SourceImage), tileset));
             Checkpoint();
             Library = library;
             Document = converted;
@@ -995,12 +995,15 @@ public sealed class Session
             return;
         }
 
+        // Converting the picture again keeps the outline, so a picture just converted has nothing to lose.
+        var fresh = _freshConversion;
         if (checkpoint)
         {
             Checkpoint();
         }
 
         IsDirty = true;
+        _freshConversion = fresh;
         Document.Outline = outline;
         AppearanceChanged?.Invoke();
     }
@@ -1632,7 +1635,7 @@ public sealed class Session
     private void ScaleDocument(int columns, int rows)
     {
         var old = Document;
-        var scaled = new TileDocument(old.Tileset, old.Palette, columns, rows) { Outline = old.Outline };
+        var scaled = new TileDocument(old.Tileset, old.Palette, columns, rows);
         for (var y = 0; y < rows; y++)
         {
             for (var x = 0; x < columns; x++)
@@ -1641,13 +1644,13 @@ public sealed class Session
             }
         }
 
-        Replace(WithPixels(scaled));
+        Replace(InSameDrawing(scaled));
     }
 
     /// <summary>Gives a document without a source picture a new size, keeping the cells at the top-left; new cells are tile 0.</summary>
     public void ResizeDocument(int columns, int rows)
     {
-        var resized = new TileDocument(Document.Tileset, Document.Palette, columns, rows) { Outline = Document.Outline };
+        var resized = new TileDocument(Document.Tileset, Document.Palette, columns, rows);
         for (var y = 0; y < Math.Min(rows, Document.Rows); y++)
         {
             for (var x = 0; x < Math.Min(columns, Document.Columns); x++)
@@ -1656,7 +1659,7 @@ public sealed class Session
             }
         }
 
-        Replace(WithPixels(resized));
+        Replace(InSameDrawing(resized));
     }
 
     private void ClampBrush()
@@ -1746,12 +1749,13 @@ public sealed class Session
         return TileConverter.Convert(image, tileset ?? Tiles, fitPalette ? Options() with { Palette = null } : Options());
     }
 
-    // Another version of the same drawing (converted again, or with another grid) keeps the pixel layer: the pixels stay where they
-    // are, and those outside the new grid are left out.
-    private TileDocument WithPixels(TileDocument document)
+    // Another version of the same drawing (converted again, or with another grid) keeps the outline and the pixel layer: the pixels
+    // stay where they are, and those outside the new grid are left out.
+    private TileDocument InSameDrawing(TileDocument document)
     {
         document.Pixels = Document.Pixels.Resized(document.Columns, document.Rows, document.Tileset.Width, document.Tileset.Height);
         document.PixelsVisible = Document.PixelsVisible;
+        document.Outline = Document.Outline;
         return document;
     }
 
