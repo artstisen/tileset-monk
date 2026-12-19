@@ -228,9 +228,7 @@ public sealed class ProjectFileTests : IDisposable
     [Theory]
     [InlineData("1")]
     [InlineData("1:99")]
-    [InlineData("1:1")]
     [InlineData("1:0\", \"1:0")]
-    [InlineData("1:0\", \"0:1")]
     public void Load_BadShades_ThrowsInvalidData(string shade)
     {
         var path = Path.Combine(_folder, "badshades.tmonk");
@@ -238,6 +236,19 @@ public sealed class ProjectFileTests : IDisposable
         File.WriteAllText(path, File.ReadAllText(path).Replace("\"1:0\"", $"\"{shade}\"", StringComparison.Ordinal));
 
         Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
+
+    [Theory]
+    [InlineData("1:1", 0)]
+    [InlineData("1:0\", \"0:1", 0)]
+    [InlineData("1:0\", \"2:1", 1)]
+    public void Load_ShadeOfAShade_IsAnOrdinaryColor(string shade, int left)
+    {
+        var path = Path.Combine(_folder, "shadeofshade.tmonk");
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Shades: new Dictionary<int, int> { [1] = 0 }), path);
+        File.WriteAllText(path, File.ReadAllText(path).Replace("\"1:0\"", $"\"{shade}\"", StringComparison.Ordinal));
+
+        Assert.Equal(left, ProjectFile.Load(path).Shades!.Count);
     }
 
     [Fact]

@@ -57,7 +57,7 @@ public sealed partial class Session
         var shades = new Dictionary<int, int>();
         for (var i = 0; i < Document.Palette.Count; i++)
         {
-            if (ColorOriginOf(i) is { IsShade: true } shade && SourceOf(shade) is >= 0 and var source)
+            if (ColorOriginOf(i) is { IsShade: true } shade && SourceOf(shade) is >= 0 and var source && ColorOriginOf(source) is not { IsShade: true })
             {
                 shades[i] = source;
             }
@@ -65,6 +65,11 @@ public sealed partial class Session
 
         return shades;
     }
+
+    // The first document color equal to this one that is not a shade, or -1. Empty cells never get a shade: it would change with the
+    // color it is made from and the offset, and filling them would make a shade of a shade.
+    private int PlainColorOf(uint color) =>
+        Enumerable.Range(0, Document.Palette.Count).FirstOrDefault(i => Document.Palette[i] == color && ColorOriginOf(i) is not { IsShade: true }, -1);
 
     // The document color a shade is made from, or -1 when the document does not have that color any more.
     private int SourceOf(ColorOrigin shade) =>
@@ -178,9 +183,8 @@ public sealed partial class Session
             return 0;
         }
 
-        // Not a shade, which would change with its color and the offset.
         color &= 0xFFFFFF;
-        var index = Enumerable.Range(0, palette.Count).FirstOrDefault(i => palette[i] == color && ColorOriginOf(i) is not { IsShade: true }, -1);
+        var index = PlainColorOf(color);
         if (index < 0 && palette.Count >= MaxColors)
         {
             throw new InvalidOperationException($"The palette is full ({MaxColors} colors); use a color that is in it.");

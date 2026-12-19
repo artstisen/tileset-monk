@@ -164,8 +164,8 @@ public static class ProjectFile
             }
         }
 
-        Expect(!shades.Values.Any(shades.ContainsKey), "A shade cannot be made from another shade.");
-        return shades;
+        // A shade of a shade is taken for an ordinary color: no reason to refuse the whole drawing.
+        return shades.Where(shade => !shades.ContainsKey(shade.Value)).ToDictionary();
     }
 
     private static ExportFrame FrameOf(FrameDto dto)

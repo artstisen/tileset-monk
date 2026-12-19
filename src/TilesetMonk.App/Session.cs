@@ -287,7 +287,15 @@ public sealed partial class Session
     /// The document color an eraser stroke paints with: the canvas color (<see cref="CanvasColor"/>), or the brush's background when
     /// no cell is empty (when it has been painted; otherwise color 0). Taken once at the start of a stroke, because finding the canvas color reads every cell.
     /// </summary>
-    public byte EraseColor() => CanvasColor is { } color ? Document.Palette.Nearest(color) : (byte)(DocumentColorOf(Brush.Background) ?? 0);
+    public byte EraseColor()
+    {
+        if (CanvasColor is not { } color)
+        {
+            return (byte)(DocumentColorOf(Brush.Background) ?? 0);
+        }
+
+        return PlainColorOf(color) is >= 0 and var plain ? (byte)plain : Document.Palette.Nearest(color);
+    }
 
     /// <summary>
     /// Makes one cell blank: a tile with no set pixels, in <paramref name="color"/> on both sides. Returns false if the cell is

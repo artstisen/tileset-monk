@@ -2255,6 +2255,28 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public void SaveProject_ErasedInTheColorOfAShadeAndFilled_OpensAgain()
+    {
+        var path = Path.Combine(_folder, "shade.tmonk");
+        var session = new Session(new Random(1));
+        var shade = ColorMath.Shade(session.CanvasColor!.Value);
+        session.FillBlanks();
+        session.Erase(1, 1, session.EraseColor(), checkpoint: true);
+        session.SetCanvasColor(shade);
+        session.Erase(5, 5, session.EraseColor(), checkpoint: true);
+        session.SetShadeOffset(9);
+        Assert.Equal(shade, session.Document.Palette[session.Document[5, 5].Background]);
+        session.FillBlanks();
+        session.SaveProject(path);
+        var opened = new Session();
+
+        opened.OpenProject(path);
+
+        Assert.Equal(session.Document.Cells.ToArray(), opened.Document.Cells.ToArray());
+        Assert.Equal(session.DocumentColorCount, opened.DocumentColorCount);
+    }
+
+    [Fact]
     public void RecolorEmpty_ColorOfAShade_GivesTheCellsAColorOfTheirOwn()
     {
         var session = new Session(new Random(1));
