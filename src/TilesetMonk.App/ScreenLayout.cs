@@ -153,6 +153,13 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         return null;
     }
 
+    /// <summary>The Stamp button (" Stamp ", 7 wide), right of the tools: writes a command, as the button row does.</summary>
+    public int StampColumn => PanelLeft + 16;
+
+    public int StampRow => PixelHeadingRow + 2;
+
+    public bool IsStamp(int column, int row) => row == StampRow && Within(column, StampColumn, 7);
+
     public bool IsPixelsShown(int column, int row) => row == PixelLayerRow && Within(column, PanelLeft, 8);
 
     public bool IsClearPixels(int column, int row) => row == PixelLayerRow && Within(column, ClearPixelsColumn, 14);

@@ -44,6 +44,7 @@ public static class ButtonSuggestions
             ActionButton.ExportSvg => IsExport(parsed, ".svg"),
             ActionButton.ColorsFrom => parsed.Name == "colors" && parsed.Count > 1
                 && parsed.Arguments[0].Equals("from", StringComparison.OrdinalIgnoreCase),
+            ActionButton.Stamp => parsed.Name == "stamp" && parsed.Count > 0,
             _ => false,
         };
     }
@@ -51,7 +52,7 @@ public static class ButtonSuggestions
     private static bool IsExport(ParsedCommand parsed, string extension) =>
         parsed.Name == "export" && parsed.Text(0, parsed.FirstSetting(0)).Trim().EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
-    // From the file open: its folder for open and colors from, and names next to it for save and export. Exports get "-tiles"
+    // From the file open: its folder for open, colors from and stamp, and names next to it for save and export. Exports get "-tiles"
     // in the name, so an export never takes the name of the picture it was made from.
     private static string? FromFile(ActionButton button, string? projectPath, string? sourceImage)
     {
@@ -72,6 +73,7 @@ public static class ButtonSuggestions
             ActionButton.ExportPng => $"export {Path.Combine(folder, name + "-tiles.png")}",
             ActionButton.ExportSvg => $"export {Path.Combine(folder, name + "-tiles.svg")}",
             ActionButton.ColorsFrom => $"colors from {folder}{separator}",
+            ActionButton.Stamp => $"stamp {folder}{separator}",
             _ => null,
         };
     }
@@ -83,6 +85,7 @@ public static class ButtonSuggestions
         ActionButton.ExportPng => "export ~/Pictures/my project.png scale=4",
         ActionButton.ExportSvg => "export ~/Pictures/my project.svg style=rounded",
         ActionButton.ColorsFrom => "colors from ~/Pictures/colors.png",
+        ActionButton.Stamp => "stamp ~/Pictures/figure.png",
         _ => null,
     };
 }

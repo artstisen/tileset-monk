@@ -67,4 +67,14 @@ public sealed class ButtonSuggestionsTests
 
     [Fact]
     public void For_Clear_IsEmpty() => Assert.Empty(ButtonSuggestions.For(ActionButton.Clear, ["clear"], null, null));
+
+    [Fact]
+    public void For_Stamp_GivesEarlierStampsThenTheFolderThenAnExample()
+    {
+        var picture = Path.Combine(Path.GetTempPath(), "pics", "street.png");
+
+        var lines = ButtonSuggestions.For(ActionButton.Stamp, ["open a.png", "stamp monk.png", "stamp"], null, picture);
+
+        Assert.Equal(["stamp monk.png", $"stamp {Path.GetDirectoryName(picture)}{Path.DirectorySeparatorChar}", "stamp ~/Pictures/figure.png"], lines);
+    }
 }

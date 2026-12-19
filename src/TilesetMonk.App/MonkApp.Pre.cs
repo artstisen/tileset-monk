@@ -63,6 +63,12 @@ internal sealed partial class MonkApp
         // The status bar's readout is a cell in the Tiles tab and a pixel in the Pixel tab.
         _hover = null;
         _tab = tab;
+        if (tab != PanelTab.Pixel)
+        {
+            _stamp = null;
+            _stampShown = null;
+        }
+
         ClampDrawing();
     }
 

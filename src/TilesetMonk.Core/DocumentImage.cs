@@ -110,8 +110,10 @@ public sealed class DocumentImage
     /// <summary>
     /// As <see cref="Update(TileDocument)"/>, with other colors or another outline than the document's: a color being chosen,
     /// shown before it is used. <paramref name="palette"/> needs as many colors as the document's palette.
+    /// <paramref name="pixels"/> is a pixel layer to show in place of the document's, such as one with a stamp being moved over it;
+    /// null for the document's own, when it is visible.
     /// </summary>
-    public bool Update(TileDocument document, Palette palette, TileOutline outline)
+    public bool Update(TileDocument document, Palette palette, TileOutline outline, PixelLayer? pixels = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(palette);
@@ -155,6 +157,7 @@ public sealed class DocumentImage
             }
         }
 
+        var layer = pixels ?? (document.PixelsVisible ? document.Pixels : null);
         var changed = false;
         for (var row = 0; row < rows; row++)
         {
@@ -162,13 +165,13 @@ public sealed class DocumentImage
             {
                 var cell = document[firstColumn + column, firstRow + row];
                 var index = (row * columns) + column;
-                var pixels = document.PixelsVisible ? document.Pixels.Cell(firstColumn + column, firstRow + row) : null;
-                if (all || _drawn[index] != cell || !ReferenceEquals(_drawnPixels[index], pixels))
+                var cellPixels = layer?.Cell(firstColumn + column, firstRow + row);
+                if (all || _drawn[index] != cell || !ReferenceEquals(_drawnPixels[index], cellPixels))
                 {
                     DrawCell(cell, column, row);
-                    DrawPixels(pixels, column, row);
+                    DrawPixels(cellPixels, column, row);
                     _drawn[index] = cell;
-                    _drawnPixels[index] = pixels;
+                    _drawnPixels[index] = cellPixels;
                     changed = true;
                 }
             }

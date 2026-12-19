@@ -2119,4 +2119,17 @@ public sealed class SessionTests : IDisposable
         session.SaveProject(Path.Combine(_folder, "cut.tmonk"));
         Assert.False(session.ResampleCutsPixels(30));
     }
+
+    [Fact]
+    public void DrawPixels_Stamp_IsOneUndoStepAndCutOffAtTheEdge()
+    {
+        var session = new Session(new Random(1));
+        var stamp = new PixelStamp(2, 2, [0xFF0000u, null, 0x00FF00u, 0x0000FFu]);
+
+        Assert.True(session.DrawPixels(stamp.At(-1, 0), checkpoint: true));
+
+        Assert.Equal([new PixelRun(0, 1, 1, 0x0000FF)], session.Document.Pixels.Runs());
+        Assert.True(session.Undo());
+        Assert.False(session.Undo());
+    }
 }

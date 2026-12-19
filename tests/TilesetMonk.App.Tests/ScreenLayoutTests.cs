@@ -492,6 +492,9 @@ public sealed class ScreenLayoutTests
             Assert.NotEqual(tool, layout.PixelToolAt(column + width, row));
         }
 
+        Assert.True(layout.IsStamp(layout.StampColumn + 6, layout.StampRow));
+        Assert.Null(layout.PixelToolAt(layout.StampColumn, layout.StampRow));
+        Assert.True(layout.StampColumn + 7 <= layout.Panel.Right);
         Assert.True(layout.IsPixelsShown(layout.PanelLeft + 7, layout.PixelLayerRow));
         Assert.False(layout.IsPixelsShown(layout.PanelLeft + 8, layout.PixelLayerRow));
         Assert.True(layout.IsClearPixels(layout.ClearPixelsColumn + 13, layout.PixelLayerRow));

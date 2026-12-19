@@ -23,4 +23,7 @@ public enum ActionButton
 
     /// <summary>Starts again with an empty drawing, as at start (asks first when unsaved changes would be lost).</summary>
     Clear,
+
+    /// <summary>Writes a <c>stamp</c> command; in the Pixel tab, not in the button row.</summary>
+    Stamp,
 }

@@ -91,4 +91,8 @@ public sealed class PathCompletionTests : IDisposable
         Assert.NotNull(completion);
         Assert.StartsWith($"open ~{Path.DirectorySeparatorChar}", completion.Line, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Complete_Stamp_CompletesItsFile() =>
+        Assert.Equal($"stamp {_folder}/notes.txt", PathCompletion.Complete($"stamp {_folder}/no")!.Line);
 }

@@ -106,6 +106,8 @@ internal sealed partial class MonkApp
         "  pixels pencil|erase         the tool of the left button: draw, or show the tiles again",
         "  pixels fill|pick            fill up to the pixels drawn, or take a color from the drawing",
         "  pixels color <#rrggbb>      draw in a color the palette does not have",
+        "  stamp <picture>             put a small picture on the drawing, pixel for pixel, its transparent parts left",
+        "                              out (or Stamp): it follows the mouse; a click or Enter stamps, arrows move it, Esc ends",
         "  pixels show|hide|clear      show or hide the pixels, also in exports, or remove them all",
         "Other",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
@@ -118,7 +120,7 @@ internal sealed partial class MonkApp
         "  middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways). In the Pre tab, left picks a color to change.",
         "  In the Pixel tab, left uses the tool, Alt+left erases and right picks a color.",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
-        "  Tab completes a file or folder name after open, save, export, colors from, tiles and savetiles;",
+        "  Tab completes a file or folder name after open, save, export, colors from, tiles, savetiles, stamp;",
         "  Tab again goes through the matches when there are several.",
         "Buttons above the message line write a command to run with Enter or change first: Open, Save,",
         "  Export PNG, Export SVG and Colors from write the last one done, else one for the file open, else an",
@@ -209,6 +211,9 @@ internal sealed partial class MonkApp
                 break;
             case "pixels":
                 PixelsCommand(args);
+                break;
+            case "stamp":
+                LoadStamp(PathArgument(parsed, 0, null, "stamp <picture>"));
                 break;
             case "pre":
                 PreCommand(args);

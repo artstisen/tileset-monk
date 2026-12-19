@@ -104,6 +104,7 @@ internal sealed partial class MonkApp
             "export" or "colors" when ButtonSuggestions.Matches(ActionButton.ExportPng, line)
                 || ButtonSuggestions.Matches(ActionButton.ExportSvg, line)
                 || ButtonSuggestions.Matches(ActionButton.ColorsFrom, line) => line.Trim(),
+            "stamp" => line.Trim(),
             _ => null,
         };
         if (action is null)

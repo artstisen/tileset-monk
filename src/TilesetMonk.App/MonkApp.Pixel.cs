@@ -35,6 +35,13 @@ internal sealed partial class MonkApp
             case MouseButton.Middle:
                 StartPan(mouse);
                 break;
+            case MouseButton.Left when _stamp is not null:
+                MoveStampTo((x, y));
+                PutStampDown();
+                break;
+            case MouseButton.Right when _stamp is not null:
+                EndStamp();
+                break;
             case MouseButton.Left when (mouse.Modifiers & KeyModifiers.Alt) != 0 || _pixelTool == PixelTool.Erase:
                 _stroke = Stroke.RubPixels;
                 StrokePixels([(x, y)]);
@@ -91,6 +98,10 @@ internal sealed partial class MonkApp
         {
             Execute($"pixels {tool.ToString().ToLowerInvariant()}");
         }
+        else if (layout.IsStamp(mouse.Column, mouse.Row))
+        {
+            PressButtonRow(ActionButton.Stamp);
+        }
         else if (layout.IsPixelsShown(mouse.Column, mouse.Row))
         {
             Execute(_session.Document.PixelsVisible ? "pixels hide" : "pixels show");
@@ -146,6 +157,8 @@ internal sealed partial class MonkApp
     {
         SwitchTab(PanelTab.Pixel);
         _pixelTool = tool;
+        _stamp = null;
+        _stampShown = null;
         Say(message);
     }
 
@@ -160,9 +173,10 @@ internal sealed partial class MonkApp
         foreach (var tool in Enum.GetValues<PixelTool>())
         {
             var (column, row, _) = layout.PixelToolCell(tool);
-            canvas.Write(column, row, $" {tool} ", tool == _pixelTool ? UiColors.ButtonActive : UiColors.Button);
+            canvas.Write(column, row, $" {tool} ", tool == _pixelTool && _stamp is null ? UiColors.ButtonActive : UiColors.Button);
         }
 
+        canvas.Write(layout.StampColumn, layout.StampRow, " Stamp ", _stamp is not null ? UiColors.ButtonActive : UiColors.Button);
         canvas.Write(x0, layout.PixelLayerRow, document.PixelsVisible ? "[x] show" : "[ ] show", document.PixelsVisible ? UiColors.Normal : dim);
         canvas.Write(layout.ClearPixelsColumn, layout.PixelLayerRow, " Clear pixels ", document.Pixels.IsEmpty ? UiColors.ButtonDim : UiColors.Button);
         DrawPalette(layout);
@@ -172,6 +186,6 @@ internal sealed partial class MonkApp
         canvas.Write(x0, layout.PixelColorRow, "Color", UiColors.Normal);
         canvas.Write(x0 + 6, layout.PixelColorRow, "   ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)_canvasSlot)));
         canvas.Write(x0 + 10, layout.PixelColorRow, _session.OtherPixelColor is null ? color : $"{color} picked", dim);
-        DrawHints(layout, layout.PixelHintsTop, _pixelHints);
+        DrawHints(layout, layout.PixelHintsTop, _stamp is null ? _pixelHints : _stampHints);
     }
 }

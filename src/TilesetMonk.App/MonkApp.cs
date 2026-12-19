@@ -410,6 +410,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return true;
         }
 
+        if (_stamp is not null && !_showHelp && _colorEditor is null && _commandLine.Text.Length == 0 && HandleStampKey(key.Key, shift))
+        {
+            return true;
+        }
+
         // The help covers the manager, so its keys wait until the help is closed.
         if (_managerOpen && !_showHelp && _editingTile is null && _colorEditor is null && _commandLine.Text.Length == 0 && HandleManagerKey(key.Key))
         {
@@ -559,6 +564,13 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 break;
             case MouseAction.Move when _managerDrag is not null:
                 DragInManager(mouse, layout);
+                break;
+            case MouseAction.Move when _stamp is not null && _stroke == Stroke.None:
+                if (inView && !_showHelp)
+                {
+                    MoveStampTo(PixelUnder(mouse, layout));
+                }
+
                 break;
             case MouseAction.Move:
                 DragTo(mouse, layout, docX, docY);
@@ -915,6 +927,8 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         _confirm = null;
         _stroke = Stroke.None;
         _showHelp = false;
+        _stamp = null;
+        _stampShown = null;
         _tab = PanelTab.Tiles;
         _commandLine.Clear();
         ClampDrawing();

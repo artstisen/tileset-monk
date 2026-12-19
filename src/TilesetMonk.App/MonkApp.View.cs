@@ -113,7 +113,7 @@ internal sealed partial class MonkApp
             _picture = null;
         }
 
-        if (_image.Update(document, palette, outline) || _picture is null)
+        if (_image.Update(document, palette, outline, LayerWithStamp()) || _picture is null)
         {
             _picture = new CanvasPicture(_image.Width, _image.Height, _image.Pixels);
         }

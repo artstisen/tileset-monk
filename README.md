@@ -33,6 +33,7 @@ Type commands in the line at the bottom (F1 shows them all; when the help is lon
 | `convert`, `render` | Convert the picture again, with the tileset shown: after choosing another tileset, to see the picture in its tiles. Render on the Random row under the tiles does the same, and asks y/n first when unsaved changes would be lost |
 | `tab pre\|tiles\|pixel` | Show a tab of the panel (or click it): Tiles has the tiles, palettes and drawing tools, Pre the preprocessing, Pixel the tools to draw pixels over the tiles |
 | `pixels pencil\|erase\|fill\|pick` | The tool of the left mouse button in the Pixel tab (or its button): draw pixels, show the tiles again, fill the area up to the pixels drawn, or take a color from the drawing |
+| `stamp <picture>` | Put a small picture on the drawing, pixel for pixel (or Stamp in the Pixel tab) |
 | `pixels color <#rrggbb>`, `pixels show\|hide\|clear` | Draw in a color the palette does not have; show or hide the pixels, also in exports, or remove them all |
 | `pre dark\|mid\|bright <n>`, `pre contrast <n>`, `pre saturation <n>`, `pre sharpen <n>`, `pre reset` | Lighten (up to 100) or darken (down to -100) the dark, middle or bright tones of the picture, spread its lightness from the average (contrast up to 100) or draw it in (down to -100), make the colors more saturated (up to 100, double) or less (down to -100, gray), and sharpen the contours (0-100); also - and + in the Pre tab (Shift+click for steps of 20) |
 | `pre invert on\|off`, `pre color\|gray\|bw` | A negative of the picture; keep the colors, make the picture gray, or black and white (split at the middle lightness, which Mid moves); also Invert and the button next to it in the Pre tab |
@@ -120,6 +121,11 @@ The Pixel tab draws on a transparent layer over the tiles, with one pixel for ea
 pixel and the tile shows again. Choose a color in the palette, then drag with the pencil. Erase (or Alt+left with any tool)
 makes pixels transparent, Fill colors the area up to the pixels drawn, such as the inside of a closed line, and Pick, or the right mouse button, takes a color from the
 drawing. Pixels keep their color when the palette changes. The box by "show" hides the layer, also in exports.
+
+Stamp puts a small picture, such as a figure drawn in another program, over the tiles with its own colors. It follows the mouse:
+click to put it down, as often as you like, and press Esc when you are done. The arrow keys move it one pixel (Shift: ten), and
+Enter puts it down there. Transparent parts of a PNG stay transparent. Pixel art that was saved enlarged is brought back to one
+pixel for each.
 
 Converting the picture again keeps the pixels in their place; a smaller grid cuts off those outside it. They are saved with the
 project.

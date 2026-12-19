@@ -191,4 +191,19 @@ public sealed class DocumentImageTests
 
         Assert.Equal(PngExporter.Render(document, new ExportOptions { PixelSize = pixelSize }).Pixels.ToArray(), image.Pixels.ToArray());
     }
+
+    [Fact]
+    public void Update_OtherPixelLayer_IsShownInPlaceOfTheDocuments()
+    {
+        var document = Document();
+        document.PixelsVisible = false;
+        var image = new DocumentImage(document, 1);
+        var before = image.Pixels.ToArray();
+
+        Assert.True(image.Update(document, document.Palette, document.Outline, document.Pixels.With([(0, 0, 0x123456u)])));
+        Assert.Equal(0x123456u, image.Pixels[0]);
+
+        Assert.True(image.Update(document));
+        Assert.Equal(before, image.Pixels.ToArray());
+    }
 }

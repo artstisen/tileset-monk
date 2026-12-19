@@ -83,7 +83,13 @@ public sealed partial class Session
     public bool DrawPixels(IEnumerable<(int X, int Y)> pixels, uint? color, bool checkpoint)
     {
         ArgumentNullException.ThrowIfNull(pixels);
-        var layer = Document.Pixels.With(pixels.Select(at => (at.X, at.Y, color)));
+        return DrawPixels(pixels.Select(at => (at.X, at.Y, color)), checkpoint);
+    }
+
+    /// <summary>As <see cref="DrawPixels(IEnumerable{ValueTuple{int, int}}, uint?, bool)"/>, with a color for each pixel: a stamp.</summary>
+    public bool DrawPixels(IEnumerable<(int X, int Y, uint? Color)> pixels, bool checkpoint)
+    {
+        var layer = Document.Pixels.With(pixels);
         if (ReferenceEquals(layer, Document.Pixels))
         {
             return false;
