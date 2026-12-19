@@ -41,7 +41,7 @@ internal sealed partial class MonkApp
         "  metadata title|author|copyright <text>  texts written into exported files, with the program's name; metadata",
         "                              shows them, metadata clear removes them",
         "Preprocess (the Pre tab)",
-        "  tab pre|tiles|pixel         show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
+        "  tab pre|tiles|pixel|out     show a tab of the panel (or click it); Pre shows the samples the tiles are fitted to",
         "  pre dark|mid|bright <n>     lighten (up to 100) or darken (down to -100) the dark, middle or bright tones",
         "  pre contrast <n>            spread the lightness from the picture's average (up to 100) or draw it in (-100)",
         "  pre saturation <n>          more (up to 100, double) or less (down to -100, gray) saturated colors",
@@ -117,6 +117,12 @@ internal sealed partial class MonkApp
         "  stamp <picture>             put a small picture on the drawing, pixel for pixel, its transparent parts left",
         "                              out (or Stamp): it follows the mouse; a click or Enter stamps, arrows move it, Esc ends",
         "  pixels show|hide|clear      show or hide the pixels, also in exports, or remove them all",
+        "Output (the Out tab): a frame over the drawing that crops what is exported; the drawing stays as it is",
+        "  out <file.png|file.svg>     export what is in the frame (or Export PNG and Export SVG in the tab)",
+        "  out size <WxH>, out scale <n>  the size of the picture, and its pixels for each tile pixel",
+        "  out at <x,y>, out center    move the frame: its corner in tile pixels, or to the middle (or drag it; arrows",
+        "                              move it one pixel, Shift+arrows ten)",
+        "  out style square|gap|rounded, out edge <#rrggbb>|auto  how pixels are drawn; the color past the drawing",
         "Other",
         "  undo, redo                  (Ctrl+Z, Ctrl+Y)",
         "  zoom in|out|reset|fit|<n>   zoom the drawing (Ctrl+wheel, Ctrl+plus, Ctrl+minus, Ctrl+0, or - + Fit",
@@ -127,8 +133,9 @@ internal sealed partial class MonkApp
         "Mouse: left paints, Alt+left erases, right picks tile and colors;",
         "  middle drag, Ctrl+left drag or wheel scrolls (Shift: sideways). In the Pre tab, left picks a color to change.",
         "  In the Pixel tab, left uses the tool, Alt+left erases and right picks a color.",
+        "  In the Out tab, left moves the frame.",
         "Keys: Ctrl+arrows scroll, PageUp/PageDown, Up/Down for earlier commands, F1 toggles this help.",
-        "  Tab completes a file or folder name after open, save, export, colors from, tiles, savetiles, stamp;",
+        "  Tab completes a file or folder name after open, save, export, colors from, tiles, savetiles, stamp, out;",
         "  Tab again goes through the matches when there are several.",
         "Buttons above the message line write a command to run with Enter or change first: Open, Save,",
         "  Export PNG, Export SVG and Colors from write the last one done, else one for the file open, else an",
@@ -209,12 +216,13 @@ internal sealed partial class MonkApp
                 ClearAll();
                 break;
             case "tab":
-                SwitchTab(Arg(args, 0, "tab pre|tiles|pixel").ToLowerInvariant() switch
+                SwitchTab(Arg(args, 0, "tab pre|tiles|pixel|out").ToLowerInvariant() switch
                 {
                     "pre" => PanelTab.Pre,
                     "tiles" => PanelTab.Tiles,
                     "pixel" => PanelTab.Pixel,
-                    _ => throw new FormatException("Usage: tab pre|tiles|pixel."),
+                    "out" => PanelTab.Out,
+                    _ => throw new FormatException("Usage: tab pre|tiles|pixel|out."),
                 });
                 break;
             case "pixels":
@@ -222,6 +230,9 @@ internal sealed partial class MonkApp
                 break;
             case "metadata":
                 MetadataCommand(parsed);
+                break;
+            case "out":
+                OutCommand(parsed);
                 break;
             case "stamp":
                 LoadStamp(PathArgument(parsed, 0, null, "stamp <picture>"));
@@ -707,12 +718,7 @@ internal sealed partial class MonkApp
             scaled |= parts[0].Equals("scale", StringComparison.OrdinalIgnoreCase);
             options = parts[0].ToLowerInvariant() switch
             {
-                "style" => options with
-                {
-                    Style = Enum.TryParse<PixelStyle>(value, ignoreCase: true, out var style) && Enum.IsDefined(style)
-                        ? style
-                        : throw new FormatException($"Unknown style '{value}'; use square, gap or rounded."),
-                },
+                "style" => options with { Style = StyleArgument(value) },
                 "scale" => options with { PixelSize = Number(value, 1, ExportOptions.MaxPixelSize) },
                 "size" => options with { Size = SizeArgument(value) },
                 "at" => options with { Corner = CornerArgument(value) },
@@ -748,6 +754,16 @@ internal sealed partial class MonkApp
             };
         }
 
+        ExportTo(path, options);
+    }
+
+    private static PixelStyle StyleArgument(string text) =>
+        Enum.TryParse<PixelStyle>(text, ignoreCase: true, out var style) && Enum.IsDefined(style)
+            ? style
+            : throw new FormatException($"Unknown style '{text}'; use square, gap or rounded.");
+
+    private void ExportTo(string path, ExportOptions options)
+    {
         var extension = Path.GetExtension(path).ToLowerInvariant();
         switch (extension)
         {

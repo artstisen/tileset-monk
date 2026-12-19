@@ -16,7 +16,11 @@ internal sealed record ProjectDto(
     ConversionDto? Conversion = null,
     OutlineDto? Outline = null,
     double ShadeOffset = ColorMath.DefaultShadeOffset,
-    PixelsDto? Pixels = null);
+    PixelsDto? Pixels = null,
+    FrameDto? Frame = null);
+
+// The frame that crops exports: the size in output pixels, the scale, the corner in tile pixels, and how it is drawn.
+internal sealed record FrameDto(int Width, int Height, int Scale, int X, int Y, string Style = "square", string? Edge = null);
 
 // The pixel layer: each row with pixels as "row: <first>x<count>#rrggbb ...", runs of one color.
 internal sealed record PixelsDto(bool Visible, List<string?> Rows);

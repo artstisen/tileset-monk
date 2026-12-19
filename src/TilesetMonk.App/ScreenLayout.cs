@@ -6,7 +6,7 @@ namespace TilesetMonk.App;
 /// Where things are on the screen, and what is under a cell. Pure math, so drawing and mouse handling agree and it can be tested.
 /// <code>
 /// row 0        status bar
-/// rows 1..     document view (or tile editor) | separator | panel: tabs, then tiles, palette, brush, hints (or the Pre or Pixel tab)
+/// rows 1..     document view (or tile editor) | separator | panel: tabs, then tiles, palette, brush, hints (or the Pre, Pixel or Out tab)
 /// row R-3      buttons that write commands (Open, Save, Export PNG, Export SVG, Colors from, Help)
 /// row R-2      message
 /// row R-1      command line
@@ -17,9 +17,9 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
     /// <summary>The most tile rows the panel shows at once; a larger tileset scrolls (<see cref="TileTop"/>).</summary>
     public const int TileRowsShown = 3;
 
-    // A blank column after the separator (which is the view's last column), 26 columns of controls and an empty column on the
-    // right, so nothing touches the window's edge.
-    private const int PanelWidth = 28;
+    // A blank column after the separator (which is the view's last column), 27 columns of controls (the tabs need them all) and an empty
+    // column on the right, so nothing touches the window's edge.
+    private const int PanelWidth = 29;
     private const int TilesPerRow = 8;
     public const int SwatchesPerRow = 12;
 
@@ -114,6 +114,83 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
 
     /// <summary>The first column of the Pixel tab (" Pixel ", 7 wide).</summary>
     public int PixelTabColumn => PanelLeft + 14;
+
+    /// <summary>The first column of the Out tab (" Out ", 5 wide).</summary>
+    public int OutTabColumn => PanelLeft + 22;
+
+    /// <summary>The heading of the Out tab.</summary>
+    public int OutHeadingRow => TabRow + 2;
+
+    /// <summary>The row of the frame's size: &lt; (3 wide), the size (13 wide) and &gt;; the size's name is under it.</summary>
+    public int OutSizeRow => OutHeadingRow + 1;
+
+    public int OutSizeColumn => PanelLeft + 4;
+
+    public int OutNextSizeColumn => PanelLeft + 18;
+
+    /// <summary>The row of the scale: a label, -, the value and +; what the frame covers is under it.</summary>
+    public int OutScaleRow => OutSizeRow + 3;
+
+    /// <summary>The row of the frame's corner and Center (" Center ", 8 wide).</summary>
+    public int OutPlaceRow => OutScaleRow + 3;
+
+    public int OutCenterColumn => PanelLeft + 17;
+
+    public int OutStyleRow => OutPlaceRow + 2;
+
+    /// <summary>The row of the edge color: a label, its swatch and its code (24 wide in all).</summary>
+    public int OutEdgeRow => OutStyleRow + 2;
+
+    /// <summary>The row of Export PNG and Export SVG (12 wide each).</summary>
+    public int OutExportRow => OutEdgeRow + 2;
+
+    public int OutSvgColumn => PanelLeft + 13;
+
+    public int OutHintsTop => OutExportRow + 2;
+
+    /// <summary>-1 for &lt;, 1 for &gt;, 0 for the size between them, or null.</summary>
+    public int? OutSizeButtonAt(int column, int row) =>
+        row != OutSizeRow ? null
+        : Within(column, OutSizeColumn, 13) ? 0
+        : MinusPlusAt(column, PanelLeft, OutNextSizeColumn, 3);
+
+    /// <summary>-1 for the - of the scale, 1 for +, or null.</summary>
+    public int? OutScaleButtonAt(int column, int row) =>
+        row == OutScaleRow ? MinusPlusAt(column, PreMinusColumn, PrePlusColumn, 3) : null;
+
+    public bool IsOutCenter(int column, int row) => row == OutPlaceRow && Within(column, OutCenterColumn, 8);
+
+    /// <summary>Where a style's button is (its name with a space on each side).</summary>
+    public (int Column, int Width) OutStyleCell(PixelStyle style) => style switch
+    {
+        PixelStyle.Square => (PanelLeft, 8),
+        PixelStyle.Gap => (PanelLeft + 9, 5),
+        _ => (PanelLeft + 15, 9),
+    };
+
+    /// <summary>The style under a cell, or null.</summary>
+    public PixelStyle? OutStyleAt(int column, int row)
+    {
+        foreach (var style in Enum.GetValues<PixelStyle>())
+        {
+            var (start, width) = OutStyleCell(style);
+            if (row == OutStyleRow && Within(column, start, width))
+            {
+                return style;
+            }
+        }
+
+        return null;
+    }
+
+    public bool IsOutEdge(int column, int row) => row == OutEdgeRow && Within(column, PanelLeft, 24);
+
+    /// <summary>The export button under a cell, or null.</summary>
+    public ActionButton? OutExportAt(int column, int row) =>
+        row != OutExportRow ? null
+        : Within(column, PanelLeft, 12) ? ActionButton.OutPng
+        : Within(column, OutSvgColumn, 12) ? ActionButton.OutSvg
+        : null;
 
     /// <summary>The heading of the Pixel tab.</summary>
     public int PixelHeadingRow => TabRow + 2;
@@ -245,6 +322,7 @@ public readonly record struct ScreenLayout(int Columns, int Rows, int TileCount,
         : Within(column, PreTabColumn, 5) ? PanelTab.Pre
         : Within(column, TilesTabColumn, 7) ? PanelTab.Tiles
         : Within(column, PixelTabColumn, 7) ? PanelTab.Pixel
+        : Within(column, OutTabColumn, 5) ? PanelTab.Out
         : null;
 
     /// <summary>The heading of the Pre tab.</summary>

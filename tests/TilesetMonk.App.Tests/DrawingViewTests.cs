@@ -79,4 +79,14 @@ public sealed class DrawingViewTests
 
     [Fact]
     public void DefaultZoom_Cell_IsACellHighForATile() => Assert.Equal(4, DrawingView.DefaultZoom(_cell, 5));
+
+    [Fact]
+    public void Clamped_AreaBeforeTheDrawing_ScrollsToItsCorner()
+    {
+        var view = new CellRect(0, 0, 10, 10);
+        var cell = new CellSize(10, 10);
+
+        Assert.Equal(-20, new DrawingView(1, -50).Clamped(view, cell, (-20, 0, 50, 50)).ScrollX);
+        Assert.Equal(200, new DrawingView(1, 900).Clamped(view, cell, (-20, 0, 300, 50)).ScrollX);
+    }
 }

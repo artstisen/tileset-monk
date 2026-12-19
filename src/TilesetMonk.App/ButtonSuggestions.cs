@@ -45,6 +45,8 @@ public static class ButtonSuggestions
             ActionButton.ColorsFrom => parsed.Name == "colors" && parsed.Count > 1
                 && parsed.Arguments[0].Equals("from", StringComparison.OrdinalIgnoreCase),
             ActionButton.Stamp => parsed.Name == "stamp" && parsed.Count > 0,
+            ActionButton.OutPng => parsed.Name == "out" && parsed.Text(0).Trim().EndsWith(".png", StringComparison.OrdinalIgnoreCase),
+            ActionButton.OutSvg => parsed.Name == "out" && parsed.Text(0).Trim().EndsWith(".svg", StringComparison.OrdinalIgnoreCase),
             _ => false,
         };
     }
@@ -53,7 +55,7 @@ public static class ButtonSuggestions
         parsed.Name == "export" && parsed.Text(0, parsed.FirstSetting(0)).Trim().EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
     // From the file open: its folder for open, colors from and stamp, and names next to it for save and export. Exports get "-tiles"
-    // in the name, so an export never takes the name of the picture it was made from.
+    // or "-out" in the name, so an export never takes the name of the picture it was made from.
     private static string? FromFile(ActionButton button, string? projectPath, string? sourceImage)
     {
         var file = projectPath ?? sourceImage;
@@ -74,6 +76,8 @@ public static class ButtonSuggestions
             ActionButton.ExportSvg => $"export {Path.Combine(folder, name + "-tiles.svg")}",
             ActionButton.ColorsFrom => $"colors from {folder}{separator}",
             ActionButton.Stamp => $"stamp {folder}{separator}",
+            ActionButton.OutPng => $"out {Path.Combine(folder, name + "-out.png")}",
+            ActionButton.OutSvg => $"out {Path.Combine(folder, name + "-out.svg")}",
             _ => null,
         };
     }
@@ -86,6 +90,8 @@ public static class ButtonSuggestions
         ActionButton.ExportSvg => "export ~/Pictures/my project.svg style=rounded",
         ActionButton.ColorsFrom => "colors from ~/Pictures/colors.png",
         ActionButton.Stamp => "stamp ~/Pictures/figure.png",
+        ActionButton.OutPng => "out ~/Pictures/social.png",
+        ActionButton.OutSvg => "out ~/Pictures/social.svg",
         _ => null,
     };
 }

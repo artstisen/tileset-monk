@@ -25,7 +25,7 @@ internal readonly record struct ExportPlace(TileDocument Document, int PixelSize
             return new ExportPlace(document, options.PixelSize, width * options.PixelSize, height * options.PixelSize, 0, 0, 0);
         }
 
-        var edge = options.EdgeColor ?? (options.Style == PixelStyle.Square ? MostUsedBackground(document) : options.GroutColor);
+        var edge = options.EdgeOf(document);
         if (options.Corner is var (x, y))
         {
             return InFrame(document, options.PixelSize, (exactWidth, exactHeight), (x, y), edge);
@@ -85,16 +85,5 @@ internal readonly record struct ExportPlace(TileDocument Document, int PixelSize
         var first = Math.Max(0, (int)Math.Floor((double)corner / cell));
         var end = Math.Min(count, (int)Math.Ceiling((((double)corner * size) + length) / (cell * size)));
         return (first, end - first);
-    }
-
-    private static uint MostUsedBackground(TileDocument document)
-    {
-        var counts = new int[document.Palette.Count];
-        foreach (var cell in document.Cells)
-        {
-            counts[cell.Background]++;
-        }
-
-        return document.Palette[Array.IndexOf(counts, counts.Max())];
     }
 }

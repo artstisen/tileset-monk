@@ -243,4 +243,23 @@ public sealed class ProjectFileTests : IDisposable
 
         Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
     }
+
+    [Theory]
+    [InlineData("\"scale\": 5", "\"scale\": 0")]
+    [InlineData("\"style\": \"gap\"", "\"style\": \"7\"")]
+    [InlineData("\"style\": \"gap\"", "\"style\": \"round\"")]
+    [InlineData("\"x\": -3", "\"x\": -2147483648")]
+    public void Load_BadFrame_ThrowsInvalidData(string from, string to)
+    {
+        var path = Path.Combine(_folder, "frame.tmonk");
+        var frame = new ExportFrame(300, 200, 5, -3, 7) { Style = PixelStyle.Gap };
+        ProjectFile.Save(new TileProject(TestData.SampleDocument(), Frame: frame), path);
+        Assert.Equal(frame, ProjectFile.Load(path).Frame);
+        var text = File.ReadAllText(path);
+        Assert.Contains(from, text, StringComparison.Ordinal);
+
+        File.WriteAllText(path, text.Replace(from, to, StringComparison.Ordinal));
+
+        Assert.Throws<InvalidDataException>(() => ProjectFile.Load(path));
+    }
 }

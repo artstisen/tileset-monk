@@ -68,6 +68,7 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         Pan,
         DrawPixels,
         RubPixels,
+        Frame,
     }
 
     private ScreenLayout Layout =>
@@ -411,6 +412,11 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         }
 
         if (_stamp is not null && !_showHelp && _colorEditor is null && _commandLine.Text.Length == 0 && HandleStampKey(key.Key, shift))
+        {
+            return true;
+        }
+
+        if (_tab == PanelTab.Out && !_showHelp && _colorEditor is null && _commandLine.Text.Length == 0 && HandleOutKey(key.Key, shift))
         {
             return true;
         }
@@ -828,6 +834,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
             return;
         }
 
+        if (_tab == PanelTab.Out)
+        {
+            PressInOutView(mouse, layout);
+            return;
+        }
+
         if (_managerOpen && _editingTile is null)
         {
             PressInManager(mouse, layout);
@@ -964,6 +976,12 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
         if (_tab == PanelTab.Pixel)
         {
             PressInPixelPanel(mouse, layout);
+            return;
+        }
+
+        if (_tab == PanelTab.Out)
+        {
+            PressInOutPanel(mouse, layout);
             return;
         }
 
@@ -1206,6 +1224,9 @@ internal sealed partial class MonkApp(CellCanvas canvas, string? startFile)
                 break;
             case Stroke.DrawPixels or Stroke.RubPixels when mouse.Button == MouseButton.Left:
                 DragPixels(mouse, layout);
+                break;
+            case Stroke.Frame when mouse.Button == MouseButton.Left:
+                DragFrame(mouse, layout);
                 break;
             case Stroke.Pan when mouse.Button is MouseButton.Middle or MouseButton.Left:
                 // Smooth: the drawing moves with the pointer, pixel for pixel.

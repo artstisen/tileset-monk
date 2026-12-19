@@ -50,6 +50,7 @@ internal sealed partial class MonkApp
         Say(tab switch
         {
             PanelTab.Tiles => "Tiles.",
+            PanelTab.Out => "Out: drag the frame over what to export; the drawing itself is not cropped.",
             PanelTab.Pixel => "Pixel: draw pixels over the tiles; the tiles stay as they are.",
             _ when _session.SourceImage is null => "Pre: open a picture first.",
             _ => "Pre: change the tones, or click the view to change a color; then Process. Ctrl+drag scrolls.",
@@ -217,6 +218,7 @@ internal sealed partial class MonkApp
         canvas.Write(layout.PreTabColumn, layout.TabRow, " Pre ", _tab == PanelTab.Pre ? active : inactive);
         canvas.Write(layout.TilesTabColumn, layout.TabRow, " Tiles ", _tab == PanelTab.Tiles ? active : inactive);
         canvas.Write(layout.PixelTabColumn, layout.TabRow, " Pixel ", _tab == PanelTab.Pixel ? active : inactive);
+        canvas.Write(layout.OutTabColumn, layout.TabRow, " Out ", _tab == PanelTab.Out ? active : inactive);
     }
 
     private void PressInPrePanel(MouseEvent mouse, ScreenLayout layout)

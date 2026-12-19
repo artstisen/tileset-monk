@@ -51,6 +51,29 @@ public sealed record ExportOptions
     /// <summary>For <see cref="PixelStyle.Gap"/> and <see cref="PixelStyle.Rounded"/>: the grout color, as 0xRRGGBB.</summary>
     public uint GroutColor { get; init; } = 0x101010;
 
+    /// <summary>The color around the drawing: <see cref="EdgeColor"/>, or the one it stands for when it is null.</summary>
+    internal uint EdgeOf(TileDocument document)
+    {
+        if (EdgeColor is { } color)
+        {
+            return color;
+        }
+
+        if (Style != PixelStyle.Square)
+        {
+            return GroutColor;
+        }
+
+        // The background color most cells have.
+        var counts = new int[document.Palette.Count];
+        foreach (var cell in document.Cells)
+        {
+            counts[cell.Background]++;
+        }
+
+        return document.Palette[Array.IndexOf(counts, counts.Max())];
+    }
+
     internal void Validate()
     {
         if (PixelSize is < 1 or > MaxPixelSize)

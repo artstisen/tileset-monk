@@ -356,7 +356,7 @@ public sealed class ScreenLayoutTests
         Assert.True(_layout.IsManage(_layout.ManageColumn + 7, _layout.TilesetRow));
         Assert.False(_layout.IsManage(_layout.ManageColumn - 1, _layout.TilesetRow));
         Assert.Null(_layout.TilesetButtonAt(_layout.ManageColumn, _layout.TilesetRow));
-        Assert.Equal(_layout.Columns - 1, _layout.ManageColumn + 8);
+        Assert.Equal(_layout.Columns - 2, _layout.ManageColumn + 8);
     }
 
     [Fact]
@@ -512,5 +512,34 @@ public sealed class ScreenLayoutTests
         Assert.Equal(13, layout.SwatchAt(column, row));
         Assert.NotEqual(_layout.SwatchCell(13), (column, row));
         Assert.Equal(1, layout.PaletteButtonAt(layout.TilesetNextColumn, layout.PaletteSetRow));
+    }
+
+    [Fact]
+    public void OutTab_Parts_AreFoundAndFitThePanel()
+    {
+        var layout = _layout with { Tab = PanelTab.Out };
+
+        Assert.Equal(PanelTab.Out, layout.TabAt(layout.OutTabColumn + 4, layout.TabRow));
+        Assert.Equal(PanelTab.Pixel, layout.TabAt(layout.OutTabColumn - 2, layout.TabRow));
+        Assert.Null(layout.TabAt(layout.OutTabColumn - 1, layout.TabRow));
+        Assert.True(layout.OutTabColumn + 5 < layout.Panel.Right);
+        Assert.Equal(-1, layout.OutSizeButtonAt(layout.PanelLeft + 2, layout.OutSizeRow));
+        Assert.Equal(0, layout.OutSizeButtonAt(layout.OutSizeColumn + 12, layout.OutSizeRow));
+        Assert.Equal(1, layout.OutSizeButtonAt(layout.OutNextSizeColumn, layout.OutSizeRow));
+        Assert.Equal(1, layout.OutScaleButtonAt(layout.PrePlusColumn, layout.OutScaleRow));
+        Assert.True(layout.IsOutCenter(layout.OutCenterColumn + 7, layout.OutPlaceRow));
+        foreach (var style in Enum.GetValues<PixelStyle>())
+        {
+            var (column, width) = layout.OutStyleCell(style);
+            Assert.Equal(style.ToString().Length + 2, width);
+            Assert.Equal(style, layout.OutStyleAt(column + width - 1, layout.OutStyleRow));
+            Assert.NotEqual(style, layout.OutStyleAt(column + width, layout.OutStyleRow));
+        }
+
+        Assert.True(layout.IsOutEdge(layout.PanelLeft + 5, layout.OutEdgeRow));
+        Assert.Equal(ActionButton.OutPng, layout.OutExportAt(layout.PanelLeft + 11, layout.OutExportRow));
+        Assert.Null(layout.OutExportAt(layout.PanelLeft + 12, layout.OutExportRow));
+        Assert.Equal(ActionButton.OutSvg, layout.OutExportAt(layout.OutSvgColumn + 11, layout.OutExportRow));
+        Assert.True(layout.OutHintsTop + 5 <= layout.Panel.Bottom);
     }
 }

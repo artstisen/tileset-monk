@@ -77,4 +77,15 @@ public sealed class ButtonSuggestionsTests
 
         Assert.Equal(["stamp monk.png", $"stamp {Path.GetDirectoryName(picture)}{Path.DirectorySeparatorChar}", "stamp ~/Pictures/figure.png"], lines);
     }
+
+    [Fact]
+    public void For_Out_GivesEarlierOnesOfTheKindThenANameNextToTheFile()
+    {
+        var project = Path.Combine(Path.GetTempPath(), "pics", "social.tmonk");
+
+        var lines = ButtonSuggestions.For(ActionButton.OutPng, ["out size 1280x640", "out a b.png", "out c.svg", "export d.png"], project, null);
+
+        Assert.Equal(["out a b.png", $"out {Path.Combine(Path.GetTempPath(), "pics", "social-out.png")}", "out ~/Pictures/social.png"], lines);
+        Assert.Equal("out c.svg", ButtonSuggestions.For(ActionButton.OutSvg, ["out c.svg"], project, null)[0]);
+    }
 }

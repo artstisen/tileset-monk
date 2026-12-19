@@ -54,12 +54,16 @@ public readonly record struct DrawingView(double Zoom, double ScrollX = 0, doubl
     /// The view kept on the drawing: it cannot scroll past the right or bottom edge while there is more to show, nor before the
     /// top-left corner. A drawing smaller than the view stays at the top-left corner.
     /// </summary>
-    public DrawingView Clamped(CellRect view, CellSize cell, double drawingWidth, double drawingHeight)
+    public DrawingView Clamped(CellRect view, CellSize cell, double drawingWidth, double drawingHeight) =>
+        Clamped(view, cell, (0, 0, drawingWidth, drawingHeight));
+
+    /// <summary>As <see cref="Clamped(CellRect, CellSize, double, double)"/>, for an area that need not start at the drawing's corner.</summary>
+    public DrawingView Clamped(CellRect view, CellSize cell, (double Left, double Top, double Right, double Bottom) area)
     {
         var zoom = Math.Clamp(Zoom, MinZoom, MaxZoom);
-        var maxX = Math.Max(0, drawingWidth - (view.Width * cell.Width / zoom));
-        var maxY = Math.Max(0, drawingHeight - (view.Height * cell.Height / zoom));
-        return new DrawingView(zoom, Math.Clamp(ScrollX, 0, maxX), Math.Clamp(ScrollY, 0, maxY));
+        var maxX = Math.Max(area.Left, area.Right - (view.Width * cell.Width / zoom));
+        var maxY = Math.Max(area.Top, area.Bottom - (view.Height * cell.Height / zoom));
+        return new DrawingView(zoom, Math.Clamp(ScrollX, area.Left, maxX), Math.Clamp(ScrollY, area.Top, maxY));
     }
 
     /// <summary>The view at another zoom, with the tile pixel under the point of the grid (x, y) kept under it.</summary>

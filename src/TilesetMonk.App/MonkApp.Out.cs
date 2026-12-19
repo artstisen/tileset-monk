@@ -1,0 +1,275 @@
+using System.Globalization;
+using AsciiCanvas;
+
+namespace TilesetMonk.App;
+
+// The Out tab: a frame over the drawing that crops what is exported. The view shows the drawing, dark outside the frame.
+internal sealed partial class MonkApp
+{
+    private static readonly string[] _outHints =
+    [
+        "Drag: move the frame",
+        "Arrows: move one pixel",
+        "Shift+arrows: move ten",
+        "M or Ctrl+L drag scroll",
+        "Ctrl+wheel zoom",
+    ];
+
+    // Sizes that the < and > buttons go round; any other is typed.
+    private static readonly (int Width, int Height, string Name)[] _outSizes =
+    [
+        (1280, 640, "GitHub social image"),
+        (1200, 630, "link preview"),
+        (1920, 1080, "full HD"),
+        (1080, 1080, "square"),
+        (1500, 500, "banner"),
+    ];
+
+    // The frame's corner and the tile pixel under the pointer when a drag began.
+    private ((int X, int Y) Corner, (double X, double Y) Pointer) _frameDrag;
+
+    // The picture of the drawing with the frame, kept while nothing in it changes; _imageVersion counts the changes of the drawing's.
+    private (object Key, CanvasPicture Picture)? _framedPicture;
+    private int _imageVersion;
+
+    private void PressInOutView(MouseEvent mouse, ScreenLayout layout)
+    {
+        if (mouse.Button == MouseButton.Middle
+            || (mouse.Button == MouseButton.Left && (mouse.Modifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0))
+        {
+            StartPan(mouse);
+        }
+        else if (mouse.Button == MouseButton.Left)
+        {
+            _stroke = Stroke.Frame;
+            _frameDrag = ((_session.Frame.X, _session.Frame.Y), _drawing.TilePixelAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow()));
+        }
+    }
+
+    private void DragFrame(MouseEvent mouse, ScreenLayout layout)
+    {
+        var (x, y) = _drawing.TilePixelAt(mouse.PixelX, mouse.PixelY, layout.View, CellSizeNow());
+        MoveFrameTo(
+            _frameDrag.Corner.X + (int)Math.Round(x - _frameDrag.Pointer.X),
+            _frameDrag.Corner.Y + (int)Math.Round(y - _frameDrag.Pointer.Y));
+    }
+
+    private void MoveFrameTo(int x, int y)
+    {
+        const int far = ExportOptions.MaxCorner;
+        _session.SetFrame(_session.Frame with { X = Math.Clamp(x, -far, far), Y = Math.Clamp(y, -far, far) });
+        Say(string.Create(CultureInfo.InvariantCulture, $"Frame at {_session.Frame.X},{_session.Frame.Y}."));
+    }
+
+    private bool HandleOutKey(Key key, bool shift)
+    {
+        var step = shift ? 10 : 1;
+        var (x, y) = key switch
+        {
+            Key.Left => (-step, 0),
+            Key.Right => (step, 0),
+            Key.Up => (0, -step),
+            Key.Down => (0, step),
+            _ => (0, 0),
+        };
+        if ((x, y) == (0, 0))
+        {
+            return false;
+        }
+
+        MoveFrameTo(_session.Frame.X + x, _session.Frame.Y + y);
+        return true;
+    }
+
+    private void PressInOutPanel(MouseEvent mouse, ScreenLayout layout)
+    {
+        var (column, row) = (mouse.Column, mouse.Row);
+        var frame = _session.Frame;
+        if (layout.OutSizeButtonAt(column, row) is { } step)
+        {
+            if (step == 0)
+            {
+                _commandLine.SetText(string.Create(CultureInfo.InvariantCulture, $"out size {frame.Width}x{frame.Height}"));
+                Say("Type the size in pixels, and press Enter.");
+                return;
+            }
+
+            // A size of one's own is before the first of the list.
+            var at = Array.FindIndex(_outSizes, size => (size.Width, size.Height) == (frame.Width, frame.Height));
+            var next = _outSizes[at < 0 ? step > 0 ? 0 : _outSizes.Length - 1 : (at + step + _outSizes.Length) % _outSizes.Length];
+            Execute(string.Create(CultureInfo.InvariantCulture, $"out size {next.Width}x{next.Height}"));
+        }
+        else if (layout.OutScaleButtonAt(column, row) is { } scaleStep)
+        {
+            Execute(string.Create(CultureInfo.InvariantCulture, $"out scale {Math.Clamp(frame.Scale + scaleStep, 1, ExportOptions.MaxPixelSize)}"));
+        }
+        else if (layout.IsOutCenter(column, row))
+        {
+            Execute("out center");
+        }
+        else if (layout.OutStyleAt(column, row) is { } style)
+        {
+            Execute($"out style {style.ToString().ToLowerInvariant()}");
+        }
+        else if (layout.IsOutEdge(column, row))
+        {
+            _commandLine.SetText($"out edge {(frame.EdgeColor is null ? ColorMath.ToHex(frame.EdgeOf(_session.Document)) : "auto")}");
+            Say("The color where the frame reaches past the drawing: #rrggbb, or auto.");
+        }
+        else if (layout.OutExportAt(column, row) is { } button)
+        {
+            PressButtonRow(button);
+        }
+    }
+
+    private void OutCommand(ParsedCommand parsed)
+    {
+        const string usage = "out <file.png|file.svg>, out size <WxH>, out scale <n>, out at <x,y>, out center, out style square|gap|rounded, or out edge <#rrggbb>|auto";
+        var args = parsed.Arguments;
+        var what = (args.Count > 0 ? args[0] : throw new FormatException($"Usage: {usage}.")).ToLowerInvariant();
+        var value = args.Count == 2 ? args[1] : string.Empty;
+        var frame = _session.Frame;
+        switch (what)
+        {
+            case "size" when value.Length > 0:
+                var (width, height) = SizeArgument(value);
+                _session.SetFrame(frame.Resized(width, height, frame.Scale));
+                break;
+            case "scale" when value.Length > 0:
+                _session.SetFrame(frame.Resized(frame.Width, frame.Height, Number(value, 1, ExportOptions.MaxPixelSize)));
+                break;
+            case "at" when value.Length > 0:
+                var (x, y) = CornerArgument(value);
+                _session.SetFrame(frame with { X = x, Y = y });
+                break;
+            case "center" when args.Count == 1:
+                _session.CenterFrame();
+                break;
+            case "style" when value.Length > 0:
+                _session.SetFrame(frame with { Style = StyleArgument(value) });
+                break;
+            case "edge" when value.Length > 0:
+                _session.SetFrame(frame with { EdgeColor = value.Equals("auto", StringComparison.OrdinalIgnoreCase) ? null : HexArgument(value) });
+                break;
+            default:
+                var path = PathArgument(parsed, 0, null, usage);
+                ExportTo(path, frame.ToOptions(_metadata));
+                return;
+        }
+
+        SwitchTab(PanelTab.Out);
+        Say(DescribeFrame());
+    }
+
+    private string DescribeFrame()
+    {
+        var frame = _session.Frame;
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"Frame {frame.Width} x {frame.Height} at scale {frame.Scale}, corner at {frame.X},{frame.Y}, {frame.Style.ToString().ToLowerInvariant()} pixels.");
+    }
+
+    private void DrawOutPanel(ScreenLayout layout)
+    {
+        var frame = _session.Frame;
+        var tiles = _session.Document.Tileset;
+        var x0 = layout.PanelLeft;
+        var heading = new CellStyle(UiColors.Accent, UiColors.Panel);
+        var dim = new CellStyle(UiColors.Dim, UiColors.Panel);
+        var text = UiColors.Normal;
+        canvas.Write(x0, layout.OutHeadingRow, "Output", heading);
+        canvas.Write(x0 + 7, layout.OutHeadingRow, "what is exported", dim);
+        canvas.Write(x0, layout.OutSizeRow, " < ", UiColors.Button);
+        canvas.Write(layout.OutSizeColumn, layout.OutSizeRow, string.Create(CultureInfo.InvariantCulture, $" {frame.Width}x{frame.Height} ").PadRight(13), UiColors.Button);
+        canvas.Write(layout.OutNextSizeColumn, layout.OutSizeRow, " > ", UiColors.Button);
+        canvas.Write(x0, layout.OutSizeRow + 1, Array.Find(_outSizes, size => (size.Width, size.Height) == (frame.Width, frame.Height)).Name ?? "own size", dim);
+
+        DrawStepper(layout, layout.OutScaleRow, "Scale", frame.Scale.ToString(CultureInfo.InvariantCulture), text);
+        canvas.Write(
+            x0,
+            layout.OutScaleRow + 1,
+            string.Create(CultureInfo.InvariantCulture, $"covers {frame.TilePixelsWide / tiles.Width:0.#} x {frame.TilePixelsHigh / tiles.Height:0.#} tiles"),
+            dim);
+
+        canvas.Write(x0, layout.OutPlaceRow, string.Create(CultureInfo.InvariantCulture, $"At {frame.X},{frame.Y}"), text);
+        canvas.Write(layout.OutCenterColumn, layout.OutPlaceRow, " Center ", UiColors.Button);
+        foreach (var style in Enum.GetValues<PixelStyle>())
+        {
+            canvas.Write(layout.OutStyleCell(style).Column, layout.OutStyleRow, $" {style} ", style == frame.Style ? UiColors.ButtonActive : UiColors.Button);
+        }
+
+        // The canvas slot after the palette's has the edge color here.
+        canvas.Write(x0, layout.OutEdgeRow, "Edge", text);
+        canvas.Write(x0 + 5, layout.OutEdgeRow, "   ", new CellStyle(UiColors.Text, CellColor.FromIndex((byte)_canvasSlot)));
+        canvas.Write(x0 + 9, layout.OutEdgeRow, ColorMath.ToHex(frame.EdgeOf(_session.Document)) + (frame.EdgeColor is null ? " auto" : string.Empty), dim);
+
+        canvas.Write(x0, layout.OutExportRow, " Export PNG ", UiColors.ButtonActive);
+        canvas.Write(layout.OutSvgColumn, layout.OutExportRow, " Export SVG ", UiColors.ButtonActive);
+        DrawHints(layout, layout.OutHintsTop, _outHints);
+    }
+
+    // Where the view can scroll in the Out tab, in tile pixels: as far around the drawing as the frame can go. It does not depend on
+    // where the frame is, so the view stays still while the frame is dragged.
+    private (double Left, double Top, double Right, double Bottom) OutScrollArea()
+    {
+        var frame = _session.Frame;
+        var pixels = _session.Document.Pixels;
+        var view = Layout.View;
+        var cell = CellSizeNow();
+        return (
+            -frame.TilePixelsWide,
+            -frame.TilePixelsHigh,
+            Math.Max(pixels.Width + frame.TilePixelsWide, view.Width * cell.Width / _drawing.Zoom),
+            Math.Max(pixels.Height + frame.TilePixelsHigh, view.Height * cell.Height / _drawing.Zoom));
+    }
+
+    // The drawing and the frame, in tile pixels, with room for the line around it.
+    private (double Left, double Top, double Right, double Bottom) OutBounds()
+    {
+        var frame = _session.Frame;
+        var pixels = _session.Document.Pixels;
+        var room = 1 + (4 / _drawing.Zoom);
+        return (
+            Math.Min(0, frame.X - room),
+            Math.Min(0, frame.Y - room),
+            Math.Max(pixels.Width, frame.X + frame.TilePixelsWide + room),
+            Math.Max(pixels.Height, frame.Y + frame.TilePixelsHigh + room));
+    }
+
+    // The picture of the drawing with the frame over it: the part in view.
+    private PictureLayer LayerWithFrame(DocumentImage image, CellRect view)
+    {
+        var frame = _session.Frame;
+        var document = _session.Document;
+        var cell = CellSizeNow();
+        var scale = image.PixelSize;
+        var bounds = OutBounds();
+        var left = (int)Math.Floor(Math.Max(_drawing.ScrollX, bounds.Left));
+        var top = (int)Math.Floor(Math.Max(_drawing.ScrollY, bounds.Top));
+        var right = (int)Math.Ceiling(Math.Min(_drawing.ScrollX + (view.Width * cell.Width / _drawing.Zoom), bounds.Right));
+        var bottom = (int)Math.Ceiling(Math.Min(_drawing.ScrollY + (view.Height * cell.Height / _drawing.Zoom), bounds.Bottom));
+        var area = (
+            left * scale,
+            top * scale,
+            Math.Clamp((right - left) * scale, 1, CanvasPicture.MaxSize),
+            Math.Clamp((bottom - top) * scale, 1, CanvasPicture.MaxSize));
+        var frameAt = (
+            frame.X * scale,
+            frame.Y * scale,
+            (int)Math.Round(frame.TilePixelsWide * scale),
+            (int)Math.Round(frame.TilePixelsHigh * scale));
+        var line = Math.Max(1, (int)Math.Round(2 * scale / _drawing.Zoom));
+        var edge = frame.EdgeOf(document);
+        object key = (_imageVersion, area, frameAt, line, edge);
+        if (_framedPicture is not { } framed || !framed.Key.Equals(key))
+        {
+            var drawingAt = (image.Cells.Column * document.Tileset.Width * scale, image.Cells.Row * document.Tileset.Height * scale, image.Width, image.Height);
+            var pixels = FramedPicture.Make(
+                image.Pixels, drawingAt, area, frameAt, line, (edge, UiColors.Values[UiColors.VoidOffset], UiColors.Values[UiColors.AccentOffset]));
+            framed = (key, new CanvasPicture(area.Item3, area.Item4, pixels));
+            _framedPicture = framed;
+        }
+
+        return new PictureLayer(framed.Picture, view, _drawing.Zoom / scale, (_drawing.ScrollX - left) * scale, (_drawing.ScrollY - top) * scale);
+    }
+}

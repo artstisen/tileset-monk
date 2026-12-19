@@ -2,7 +2,7 @@ namespace TilesetMonk.App;
 
 /// <summary>
 /// Completes the file or folder name at the end of a command line that takes one (<c>open</c>, <c>save</c>, <c>export</c>,
-/// <c>colors from</c>, <c>tiles</c>, <c>savetiles</c>, <c>stamp</c>), as a terminal does with Tab: as far as all matches agree, with a
+/// <c>colors from</c>, <c>tiles</c>, <c>savetiles</c>, <c>stamp</c>, <c>out</c>), as a terminal does with Tab: as far as all matches agree, with a
 /// separator after a folder. <c>~</c> is the home folder, <c>/</c> and <c>\</c> both separate folders, and names match without
 /// regard to case on Windows and with it elsewhere, as the file system does.
 /// </summary>
@@ -58,7 +58,7 @@ public static class PathCompletion
         var parsed = ParsedCommand.Parse(line);
         var words = parsed.Name switch
         {
-            "open" or "save" or "tiles" or "savetiles" or "stamp" => 1,
+            "open" or "save" or "tiles" or "savetiles" or "stamp" or "out" => 1,
             "export" when parsed.FirstSetting(0) == parsed.Count => 1,
             "colors" when parsed.Count >= 1 && parsed.Arguments[0].Equals("from", StringComparison.OrdinalIgnoreCase) => 2,
             _ => 0,

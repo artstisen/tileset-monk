@@ -5,8 +5,10 @@ namespace TilesetMonk;
 /// <param name="SourceImage">The full path of the picture the document was converted from, if any.</param>
 /// <param name="Conversion">The settings of that conversion, if any. A fixed <see cref="ConversionOptions.Palette"/> is not saved.</param>
 /// <param name="ShadeOffset">The offset (<see cref="ColorMath.Shade"/>) of the shades that empty cells were filled with.</param>
+/// <param name="Frame">The frame that crops exports, or null when none was chosen.</param>
 public sealed record TileProject(
     TileDocument Document,
     string? SourceImage = null,
     ConversionOptions? Conversion = null,
-    double ShadeOffset = ColorMath.DefaultShadeOffset);
+    double ShadeOffset = ColorMath.DefaultShadeOffset,
+    ExportFrame? Frame = null);

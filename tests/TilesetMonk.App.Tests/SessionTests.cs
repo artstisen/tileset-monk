@@ -2132,4 +2132,69 @@ public sealed class SessionTests : IDisposable
         Assert.True(session.Undo());
         Assert.False(session.Undo());
     }
+
+    [Fact]
+    public void Frame_NothingChosen_IsInTheMiddleAndFullOfTheDrawing()
+    {
+        // 80 x 30 cells are 240 x 150 tile pixels: 1280 x 640 needs a scale of 6 to lie within them.
+        var session = new Session(new Random(1));
+
+        var frame = session.Frame;
+
+        Assert.Equal((1280, 640, 6), (frame.Width, frame.Height, frame.Scale));
+        Assert.True(frame.X >= 0 && frame.X + frame.TilePixelsWide <= 240);
+        Assert.True(frame.Y >= 0 && frame.Y + frame.TilePixelsHigh <= 150);
+        Assert.InRange(frame.X - (240 - frame.X - frame.TilePixelsWide), -1, 1);
+        Assert.False(session.IsDirty);
+    }
+
+    [Fact]
+    public void SetFrame_FarOutside_KeepsAPartOfTheDrawingInIt()
+    {
+        var session = new Session(new Random(1));
+
+        session.SetFrame(session.Frame with { X = 5000, Y = -5000 });
+
+        Assert.Equal(239, session.Frame.X);
+        Assert.Equal(-106, session.Frame.Y);
+        Assert.NotNull(PngExporter.Render(session.Document, session.Frame.ToOptions()));
+        session.CenterFrame();
+        Assert.Equal((13, 21), (session.Frame.X, session.Frame.Y));
+    }
+
+    [Fact]
+    public void SetFrame_PictureJustConverted_IsNoEditAndStaysWhenConvertedAgain()
+    {
+        var session = new Session(new Random(1)) { Columns = 2 };
+        session.OpenPicture(FlatPicture());
+        var frame = new ExportFrame(20, 20, 4, 1, 1) { Style = PixelStyle.Gap, EdgeColor = 0x123456 };
+
+        session.SetFrame(frame);
+
+        Assert.True(session.IsDirty);
+        Assert.False(session.HasUnsavedEdits);
+        session.Reconvert();
+        Assert.Equal(frame, session.Frame);
+        session.Undo();
+        Assert.Equal(frame, session.Frame);
+        session.OpenPicture(FlatPicture());
+        Assert.NotEqual(frame, session.Frame);
+        session.Clear();
+        Assert.Equal(1280, session.Frame.Width);
+    }
+
+    [Fact]
+    public void SaveProject_Frame_ComesBack()
+    {
+        var path = Path.Combine(_folder, "frame.tmonk");
+        var saved = new Session(new Random(1));
+        var frame = new ExportFrame(300, 200, 5, -3, 7) { Style = PixelStyle.Rounded, EdgeColor = 0x123456 };
+        saved.SetFrame(frame);
+        saved.SaveProject(path);
+        var session = new Session();
+
+        session.OpenProject(path);
+
+        Assert.Equal(frame, session.Frame);
+    }
 }

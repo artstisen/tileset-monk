@@ -26,4 +26,10 @@ public enum ActionButton
 
     /// <summary>Writes a <c>stamp</c> command; in the Pixel tab, not in the button row.</summary>
     Stamp,
+
+    /// <summary>Writes an <c>out</c> command to a <c>.png</c> file; in the Out tab.</summary>
+    OutPng,
+
+    /// <summary>Writes an <c>out</c> command to an <c>.svg</c> file; in the Out tab.</summary>
+    OutSvg,
 }

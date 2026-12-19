@@ -41,8 +41,8 @@ internal sealed partial class MonkApp
             ShowTab(PanelTab.Tiles);
         }
 
-        // A tile editor opened by a command shows the Tiles tab.
-        if (_tab == PanelTab.Pixel && _editingTile is not null)
+        // A tile editor opened by a command shows the Tiles tab, and so does a color editor opened in the Out tab.
+        if ((_tab == PanelTab.Pixel && _editingTile is not null) || (_tab == PanelTab.Out && (_editingTile is not null || _colorEditor is not null)))
         {
             ShowTab(PanelTab.Tiles);
         }
@@ -182,13 +182,14 @@ internal sealed partial class MonkApp
     }
 
     // The canvas palette: the colors of the panel's palette (color i in slot i), then the canvas color's swatch (in the
-    // Pixel tab the pixel color's), then the color
+    // Pixel tab the pixel color's, in the Out tab the edge color's), then the color
     // editor's swatches. The drawing is a picture with colors of its own (DrawDrawing), so only the panel and the editor need
     // slots. While a palette color is edited, its swatch shows the color chosen so far. Sets _canvasSlot and _editorFirst.
     private ColorPalette BuildCanvasPalette(TileDocument document, ColorEditor? editor)
     {
         var colors = editor is { Target: ColorEditorTarget.PaletteColor } edited ? _session.Colors.With(edited.Index, editor.Current) : _session.Colors;
         var canvasColor = editor is { Target: ColorEditorTarget.Canvas } ? editor.Current
+            : _tab == PanelTab.Out ? _session.Frame.EdgeOf(document)
             : _tab == PanelTab.Pixel ? _session.OtherPixelColor ?? colors[_session.Brush.Foreground]
             : _session.CanvasColor ?? 0;
         var outline = editor is { Target: ColorEditorTarget.Outline } ? editor.Current : document.Outline.Color;
@@ -324,6 +325,12 @@ internal sealed partial class MonkApp
         if (_tab == PanelTab.Pixel)
         {
             DrawPixelPanel(layout);
+            return;
+        }
+
+        if (_tab == PanelTab.Out)
+        {
+            DrawOutPanel(layout);
             return;
         }
 

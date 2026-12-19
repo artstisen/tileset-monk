@@ -661,6 +661,7 @@ public sealed partial class Session
         SampledPalette = false;
         SourceImage = full;
         ProjectPath = null;
+        _frame = null;
         FinishConversion();
     }
 
@@ -702,6 +703,7 @@ public sealed partial class Session
         Replace(project.Document);
         _origins = [];
         ShadeOffset = project.ShadeOffset;
+        _frame = project.Frame;
         TakePicturePalette(SavedShades(Document, ShadeOffset));
         _sourceSize = null;
         ProjectPath = full;
@@ -745,7 +747,7 @@ public sealed partial class Session
             Preprocessing = Preprocessing,
             TileCount = TileCount,
         };
-        ProjectFile.Save(new TileProject(Document, SourceImage, conversion, ShadeOffset), target);
+        ProjectFile.Save(new TileProject(Document, SourceImage, conversion, ShadeOffset, _frame), target);
         ProjectPath = target;
         IsDirty = false;
     }
@@ -1543,6 +1545,7 @@ public sealed partial class Session
         Preprocessing = default;
         RandomTiles = false;
         AutoFillBlanks = true;
+        _frame = null;
         ShadeOffset = ColorMath.DefaultShadeOffset;
         Brush = new Brush(1, 1, 0, BrushMode.All);
         OtherPixelColor = null;
@@ -1789,7 +1792,7 @@ public sealed partial class Session
 
         var snapshot = from[^1];
         to.Add(new Snapshot(Document, Library, _origins, Palettes, _colorOrigins, Files(), snapshot.MarkDirty));
-        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _sourceSize) = snapshot.Files;
+        (ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _frame, _sourceSize) = FilesOf(snapshot.Files, sameFile: snapshot.Files.ProjectPath == ProjectPath && snapshot.Files.SourceImage == SourceImage);
         Document = snapshot.Document;
 
         // The set shown stays shown when both libraries hold it; when the step added or deleted a set, the selection of the
@@ -1825,7 +1828,10 @@ public sealed partial class Session
         return -1;
     }
 
-    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _sourceSize);
+    private FileState Files() => new(ProjectPath, SourceImage, Columns, Rows, PaletteSize, KeepPalette, SampledPalette, TileCount, ShadeOffset, _frame, _sourceSize);
+
+    // The frame is not part of undo: only undoing the opening of another file gives its frame back.
+    private FileState FilesOf(FileState files, bool sameFile) => sameFile ? files with { Frame = _frame } : files;
 
     // The document, the tilesets, the palettes and the owners of the document's tiles and colors as they were before a change.
     private sealed record Snapshot(
@@ -1849,6 +1855,7 @@ public sealed partial class Session
         bool SampledPalette,
         int? TileCount,
         double ShadeOffset,
+        ExportFrame? Frame,
         (int Width, int Height)? SourceSize);
 
     // A color of a palette: the palette's id and the index in it; or the shade of it that FillBlanks draws its tiles in.

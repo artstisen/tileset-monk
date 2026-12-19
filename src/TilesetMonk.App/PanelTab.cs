@@ -11,4 +11,7 @@ public enum PanelTab
 
     /// <summary>Drawing pixels over the tiles; the view shows the drawing.</summary>
     Pixel,
+
+    /// <summary>The frame that crops exports; the view shows the drawing with it.</summary>
+    Out,
 }

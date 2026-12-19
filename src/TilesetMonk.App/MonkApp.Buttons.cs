@@ -105,6 +105,7 @@ internal sealed partial class MonkApp
                 || ButtonSuggestions.Matches(ActionButton.ExportSvg, line)
                 || ButtonSuggestions.Matches(ActionButton.ColorsFrom, line) => line.Trim(),
             "stamp" => line.Trim(),
+            "out" when ButtonSuggestions.Matches(ActionButton.OutPng, line) || ButtonSuggestions.Matches(ActionButton.OutSvg, line) => line.Trim(),
             _ => null,
         };
         if (action is null)

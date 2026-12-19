@@ -34,17 +34,16 @@ internal sealed partial class MonkApp
         return size is { Width: > 0, Height: > 0 } ? size : new CellSize(canvas.FontSize * 0.6, canvas.FontSize * 1.2);
     }
 
-    // The size in tile pixels of what the view shows: the samples in the Pre tab (their grid can differ from the document's), else
-    // the document.
-    private (double Width, double Height) DrawingSize()
+    // What the view can show, in tile pixels: the samples in the Pre tab (their grid can differ from the document's), the document
+    // with the frame in the Out tab, else the document.
+    private (double Left, double Top, double Right, double Bottom) DrawingArea()
     {
         if (_tab == PanelTab.Pre && _previewSamples is { } samples)
         {
-            return (samples.Width, samples.Height);
+            return (0, 0, samples.Width, samples.Height);
         }
 
-        var document = _session.Document;
-        return ((double)document.Columns * document.Tileset.Width, (double)document.Rows * document.Tileset.Height);
+        return _tab == PanelTab.Out ? OutBounds() : (0, 0, _session.Document.Pixels.Width, _session.Document.Pixels.Height);
     }
 
     // A cell's height for a tile's height, as the drawing looked before it had a zoom of its own; fixed at the first cell size the
@@ -72,8 +71,7 @@ internal sealed partial class MonkApp
             _drawing = _drawing with { Zoom = DefaultZoom() };
         }
 
-        var (width, height) = DrawingSize();
-        _drawing = _drawing.Clamped(Layout.View, CellSizeNow(), width, height);
+        _drawing = _drawing.Clamped(Layout.View, CellSizeNow(), _tab == PanelTab.Out ? OutScrollArea() : DrawingArea());
     }
 
     // The view's cells are left for the picture (their background is the canvas's default, so the host does not paint them), and
@@ -115,7 +113,14 @@ internal sealed partial class MonkApp
 
         if (_image.Update(document, palette, outline, LayerWithStamp()) || _picture is null)
         {
+            _imageVersion++;
             _picture = new CanvasPicture(_image.Width, _image.Height, _image.Pixels);
+        }
+
+        if (_tab == PanelTab.Out)
+        {
+            canvas.PictureLayer = LayerWithFrame(_image, view);
+            return;
         }
 
         var (column, row, _, _) = _image.Cells;
@@ -191,7 +196,6 @@ internal sealed partial class MonkApp
         var layout = Layout;
         var view = layout.View;
         var cell = CellSizeNow();
-        var (width, height) = DrawingSize();
         var point = around ?? ((view.X + (view.Width / 2.0)) * cell.Width, (view.Y + (view.Height / 2.0)) * cell.Height);
         switch (how.ToLowerInvariant())
         {
@@ -208,7 +212,8 @@ internal sealed partial class MonkApp
                 _zoomChosen = false;
                 break;
             case "fit":
-                _drawing = DrawingView.Fit(view, cell, width, height);
+                var (left, top, right, bottom) = DrawingArea();
+                _drawing = DrawingView.Fit(view, cell, right - left, bottom - top) with { ScrollX = left, ScrollY = top };
                 _zoomChosen = true;
                 break;
             default:

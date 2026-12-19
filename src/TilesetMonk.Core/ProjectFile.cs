@@ -75,7 +75,17 @@ public static class ProjectFile
                     c.TileCount),
             new OutlineDto(document.Outline.Visible, ColorMath.ToHex(document.Outline.Color), document.Outline.Width),
             project.ShadeOffset,
-            ToDto(document));
+            ToDto(document),
+            project.Frame is not { } frame
+                ? null
+                : new FrameDto(
+                    frame.Width,
+                    frame.Height,
+                    frame.Scale,
+                    frame.X,
+                    frame.Y,
+                    frame.Style.ToString().ToLowerInvariant(),
+                    frame.EdgeColor is { } edge ? ColorMath.ToHex(edge) : null));
         Write(path, dto, ProjectJson.Default.ProjectDto);
     }
 
@@ -124,7 +134,19 @@ public static class ProjectFile
         var conversion = dto.Conversion is null
             ? null
             : ConversionOf(dto.Conversion);
-        return new TileProject(document, source, conversion, dto.ShadeOffset);
+        return new TileProject(document, source, conversion, dto.ShadeOffset, dto.Frame is null ? null : FrameOf(dto.Frame));
+    }
+
+    private static ExportFrame FrameOf(FrameDto dto)
+    {
+        Expect(Enum.TryParse<PixelStyle>(dto.Style, ignoreCase: true, out var style), $"'{dto.Style}' is not a style; expected square, gap or rounded.");
+        var frame = new ExportFrame(dto.Width, dto.Height, dto.Scale, dto.X, dto.Y)
+        {
+            Style = style,
+            EdgeColor = dto.Edge is null ? null : ParseColor(dto.Edge),
+        };
+        Expect(frame.IsValid, "The export frame is out of range.");
+        return frame;
     }
 
     private static ConversionOptions ConversionOf(ConversionDto conversion)

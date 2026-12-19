@@ -13,6 +13,9 @@ internal static class UiColors
     /// <summary>The place of <see cref="Void"/> among <see cref="Values"/>: the canvas's default background.</summary>
     public const int VoidOffset = 8;
 
+    /// <summary>The place of <see cref="Accent"/> among <see cref="Values"/>.</summary>
+    public const int AccentOffset = 2;
+
     // A span over constant data: callers can read the colors but not change them for everyone else.
     public static ReadOnlySpan<uint> Values =>
     [
@@ -33,7 +36,7 @@ internal static class UiColors
 
     public static CellColor Text => Color(1);
 
-    public static CellColor Accent => Color(2);
+    public static CellColor Accent => Color(AccentOffset);
 
     public static CellColor Dim => Color(3);
 
