@@ -293,7 +293,7 @@ public sealed partial class MonkApp
             case "reset":
                 ClosePictureColorEditor();
                 _session.Preprocessing = default;
-                Say("Preprocessing reset: nothing is changed. Process converts again.");
+                Say("Preprocessing reset, color changes too (Ctrl+Z does not bring them back). Process converts again.");
                 return;
             case "invert":
                 var invert = IsOn(args, 1, "pre invert on|off");

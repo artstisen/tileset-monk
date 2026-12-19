@@ -28,8 +28,8 @@ public static class ImageFile
     /// <exception cref="InvalidDataException">The data is not a picture Skia can decode.</exception>
     public static RgbImage Load(Stream stream, uint background = 0x000000)
     {
-        using var bitmap = DecodeRgba(stream);
-        var image = new RgbImage(bitmap.Width, bitmap.Height);
+        using var bitmap = DecodeRgba(stream, out var incomplete);
+        var image = new RgbImage(bitmap.Width, bitmap.Height) { IsIncomplete = incomplete };
         var source = bitmap.GetPixelSpan();
         var target = image.WritablePixels;
         var br = (int)((background >> 16) & 0xFF);
@@ -97,7 +97,9 @@ public static class ImageFile
     /// Decodes to unpremultiplied RGBA, so pixel bytes are R, G, B, A on every platform, and turns a photo upright that was saved
     /// as the camera was held (the orientation in the EXIF data of a JPEG or WebP; Skia does not tell it for a PNG).
     /// </summary>
-    internal static SKBitmap DecodeRgba(Stream stream, long maxPixels = MaxPixels)
+    internal static SKBitmap DecodeRgba(Stream stream, long maxPixels = MaxPixels) => DecodeRgba(stream, out _, maxPixels);
+
+    private static SKBitmap DecodeRgba(Stream stream, out bool incomplete, long maxPixels = MaxPixels)
     {
         ArgumentNullException.ThrowIfNull(stream);
         using var data = SKData.Create(stream);
@@ -113,7 +115,8 @@ public static class ImageFile
         var info = codec.Info.WithColorType(SKColorType.Rgba8888).WithAlphaType(SKAlphaType.Unpremul).WithColorSpace(srgb);
         var bitmap = new SKBitmap(info);
         var result = codec.GetPixels(info, bitmap.GetPixels());
-        if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+        incomplete = result == SKCodecResult.IncompleteInput;
+        if (!incomplete && result != SKCodecResult.Success)
         {
             bitmap.Dispose();
             throw new InvalidDataException($"The picture could not be decoded ({result}).");

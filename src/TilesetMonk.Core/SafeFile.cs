@@ -52,6 +52,28 @@ public static class SafeFile
         Write(path, stream => stream.Write(bytes));
     }
 
+    /// <summary>
+    /// Deletes the temporary files that a program stopped in the middle of a write left in <paramref name="folder"/>. Only for a
+    /// folder of the program itself. One that is being written now is in use and stays, or that write fails and can be tried again.
+    /// </summary>
+    /// <param name="folder">The folder; nothing happens when it does not exist.</param>
+    public static void DeleteLeftovers(string folder)
+    {
+        if (!Directory.Exists(folder))
+        {
+            return;
+        }
+
+        foreach (var file in Directory.GetFiles(folder, ".*.tmp"))
+        {
+            // As Write names them: .<name>.<32 digits>.tmp.
+            if (Guid.TryParseExact(Path.GetExtension(Path.GetFileNameWithoutExtension(file)).TrimStart('.'), "N", out _))
+            {
+                DeleteQuietly(file);
+            }
+        }
+    }
+
     // A symbolic link is followed, so the file it points to is written and the link stays.
     private static string RealPath(string path)
     {
@@ -76,7 +98,7 @@ public static class SafeFile
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The write already failed with a better message; a temporary file left behind is harmless.
+            // A temporary file left behind is harmless, and a write that failed has a better message already.
         }
     }
 }

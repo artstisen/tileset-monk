@@ -36,6 +36,9 @@ public sealed class RgbImage
     /// <summary>The height in pixels.</summary>
     public int Height { get; }
 
+    /// <summary>True when the file was cut off, so a part of the picture is missing (black).</summary>
+    public bool IsIncomplete { get; internal init; }
+
     /// <summary>The pixels as 0xRRGGBB, row by row.</summary>
     public ReadOnlySpan<uint> Pixels => _pixels;
 

@@ -15,6 +15,13 @@ public sealed partial class MonkApp
 
         // A command in the middle of a stroke ends it: after an undo, the rest of the stroke would be drawn without an undo step.
         EndStroke();
+
+        // The drawing shows the color being chosen, so it is used before the drawing is written or converted.
+        if (command.Name is "save" or "export" or "out" or "process" or "render" or "convert" && _colorEditor is { } editor && editor.Current != editor.Original)
+        {
+            UseEditedColor(editor);
+        }
+
         try
         {
             var keepRunning = Run(command);
@@ -87,7 +94,9 @@ public sealed partial class MonkApp
                 }
 
                 DocumentReplaced();
-                Say($"{Path.GetFileName(file)}: {Describe()}");
+                Say(session.IsPictureIncomplete
+                    ? $"{Path.GetFileName(file)} is incomplete: a part of the picture is missing. {Describe()}"
+                    : $"{Path.GetFileName(file)}: {Describe()}");
                 break;
             case "clear":
                 ClearAll();

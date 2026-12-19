@@ -108,6 +108,11 @@ public sealed partial class MonkApp(CellCanvas canvas, string? startFile = null,
             Execute($"open \"{startFile}\"");
         }
 
+        if (_loadWarning is not null)
+        {
+            Say(_loadWarning, error: true);
+        }
+
         SaveTilesetsIfChanged();
         SavePalettesIfChanged();
         Draw();

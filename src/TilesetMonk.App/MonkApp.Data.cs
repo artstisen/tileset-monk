@@ -9,6 +9,13 @@ public sealed partial class MonkApp
     private PaletteLibrary? _failedPalettes;
     private bool _saveAgain;
 
+    // The files of the libraries that this app read or wrote (NumberedFiles).
+    private List<int> _tilesetNumbers = [];
+    private List<int> _paletteNumbers = [];
+
+    // What went wrong when the data folder was read: shown after a picture is opened at start too.
+    private string? _loadWarning;
+
     // What could not be saved, told once until it works again.
     private readonly HashSet<string> _notSaved = [];
 
@@ -23,8 +30,13 @@ public sealed partial class MonkApp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say($"The data folder could not be made ({ex.Message}); using the built-in tiles.", error: true);
+            Warn($"The data folder could not be made ({ex.Message}); using the built-in tiles, and nothing is kept for the next start.");
             return;
+        }
+
+        foreach (var part in (string[])[folder, Path.Combine(folder, TilesetStore.FolderName), Path.Combine(folder, PaletteStore.FolderName)])
+        {
+            SafeFile.DeleteLeftovers(part);
         }
 
         try
@@ -34,6 +46,7 @@ public sealed partial class MonkApp
             var oldTileset = Path.Combine(folder, DataFolder.TilesetFile);
             var library = TilesetStore.Load(tilesetsFolder);
             _savedLibrary = library;
+            _tilesetNumbers = NumberedFiles.NumbersOf(library?.Count ?? 0);
             library ??= File.Exists(oldTileset) ? new TilesetLibrary([ProjectFile.LoadTileset(oldTileset)]) : null;
             if (library is not null)
             {
@@ -44,7 +57,7 @@ public sealed partial class MonkApp
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            Say($"The saved tilesets could not be read ({ex.Message}); using the built-in tiles, which are not saved.", error: true);
+            Warn($"The saved tilesets could not be read ({ex.Message}); using the built-in tiles, and new tilesets are not saved.");
         }
 
         try
@@ -52,6 +65,7 @@ public sealed partial class MonkApp
             var palettesFolder = Path.Combine(folder, PaletteStore.FolderName);
             var palettes = PaletteStore.Load(palettesFolder);
             _savedPalettes = palettes;
+            _paletteNumbers = NumberedFiles.NumbersOf(palettes?.Count ?? 0);
             if (palettes is not null)
             {
                 _session.StartWith(palettes);
@@ -61,7 +75,7 @@ public sealed partial class MonkApp
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            Say($"The saved palettes could not be read ({ex.Message}); using the built-in palette, which is not saved.", error: true);
+            Warn($"The saved palettes could not be read ({ex.Message}); using the built-in palette, and new palettes are not saved.");
         }
 
         try
@@ -74,7 +88,7 @@ public sealed partial class MonkApp
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Say($"The saved commands could not be read ({ex.Message}).", error: true);
+            Warn($"The saved commands could not be read ({ex.Message}).");
         }
     }
 
@@ -111,14 +125,16 @@ public sealed partial class MonkApp
 
         try
         {
-            TilesetStore.Save(_tilesetsFolder, library, _savedLibrary);
+            TilesetStore.Save(_tilesetsFolder, library, _savedLibrary, _tilesetNumbers);
             _savedLibrary = library;
             _failedLibrary = null;
             _notSaved.Remove("tilesets");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            // Some files can be written already: what they hold is not known, so the next save writes all.
             _failedLibrary = library;
+            _savedLibrary = null;
             SayNotSaved("tilesets", ex);
         }
     }
@@ -135,7 +151,7 @@ public sealed partial class MonkApp
 
         try
         {
-            PaletteStore.Save(_palettesFolder, palettes, _savedPalettes);
+            PaletteStore.Save(_palettesFolder, palettes, _savedPalettes, _paletteNumbers);
             _savedPalettes = palettes;
             _failedPalettes = null;
             _notSaved.Remove("palettes");
@@ -143,8 +159,15 @@ public sealed partial class MonkApp
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _failedPalettes = palettes;
+            _savedPalettes = null;
             SayNotSaved("palettes", ex);
         }
+    }
+
+    private void Warn(string warning)
+    {
+        _loadWarning ??= warning;
+        Say(_loadWarning, error: true);
     }
 
     private void SayNotSaved(string what, Exception error)

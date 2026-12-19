@@ -2433,6 +2433,21 @@ public sealed class SessionTests : IDisposable
     }
 
     [Fact]
+    public void Resample_PictureGone_KeepsTheShapeOfTheDrawing()
+    {
+        var picture = FlatPicture();
+        var session = new Session(new Random(1)) { Columns = 20 };
+        session.OpenPicture(picture);
+        File.Delete(picture);
+        session.ResizeDocument(10, 6);
+        session.UseTileset(new Tileset([new Tile("wide", TileMask.Parse("#...", "...."))]));
+
+        session.Resample(20);
+
+        Assert.Equal((20, 12), (session.Document.Columns, session.Document.Rows));
+    }
+
+    [Fact]
     public void Undo_TileCountOrOffsetChangedLater_KeepsThem()
     {
         var session = new Session(new Random(1));

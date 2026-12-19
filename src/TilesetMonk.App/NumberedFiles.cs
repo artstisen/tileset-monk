@@ -29,7 +29,7 @@ internal static class NumberedFiles
                 }
             }
 
-            WriteSelected(folder, selected);
+            WriteSelected(folder, selected + 1);
         }
 
         return (sets, selected);
@@ -45,29 +45,47 @@ internal static class NumberedFiles
                 : 1;
     }
 
-    public static void WriteSelected(string folder, int selected)
+    public static void WriteSelected(string folder, int number)
     {
-        SafeFile.WriteText(Path.Combine(folder, SelectedFile), string.Create(CultureInfo.InvariantCulture, $"{selected + 1}\n"));
+        SafeFile.WriteText(Path.Combine(folder, SelectedFile), string.Create(CultureInfo.InvariantCulture, $"{number}\n"));
     }
 
-    // Writes the sets that changed and deletes the files of those that are gone: only files this program wrote or read (saved, the
-    // sets as last saved or read), since another window can have added more. With more sets than before, the last is written first:
-    // a set that moved to a higher number is then safe there before its old file is replaced.
-    public static void SaveAll<T>(string folder, IReadOnlyList<T> sets, IReadOnlyList<T> saved, string extension, Action<T, string> write)
+    // The numbers of the files of a library just read: no gaps.
+    public static List<int> NumbersOf(int count) => [.. Enumerable.Range(1, count)];
+
+    // Writes the sets that changed and deletes the files of those that are gone. numbers are the files this program read or wrote, in
+    // the order of the sets, and follows what happens here, also when a write fails: another window can have added files, which are
+    // never replaced or deleted, so a new set gets a number after them. saved is what the files hold; empty when that is not known.
+    // With more sets than before, the last is written first: a set that moved to a later file is then safe there before the file it
+    // was in is replaced.
+    public static void SaveAll<T>(
+        string folder, IReadOnlyList<T> sets, IReadOnlyList<T> saved, List<int> numbers, int max, string extension, Action<T, string> write)
         where T : class
     {
+        while (numbers.Count < sets.Count)
+        {
+            var number = numbers.Count == 0 ? 1 : numbers[^1] + 1;
+            while (File.Exists(FileFor(folder, number, extension)))
+            {
+                number++;
+            }
+
+            numbers.Add(number <= max ? number : throw new IOException($"The folder has the most files it can hold ({max})."));
+        }
+
         for (var step = 0; step < sets.Count; step++)
         {
             var i = sets.Count > saved.Count ? sets.Count - 1 - step : step;
             if (i >= saved.Count || !ReferenceEquals(saved[i], sets[i]))
             {
-                write(sets[i], FileFor(folder, i + 1, extension));
+                write(sets[i], FileFor(folder, numbers[i], extension));
             }
         }
 
-        for (var number = sets.Count + 1; number <= saved.Count; number++)
+        while (numbers.Count > sets.Count)
         {
-            File.Delete(FileFor(folder, number, extension));
+            File.Delete(FileFor(folder, numbers[^1], extension));
+            numbers.RemoveAt(numbers.Count - 1);
         }
     }
 }

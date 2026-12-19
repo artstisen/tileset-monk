@@ -29,14 +29,22 @@ public static class TilesetStore
     /// Saves <paramref name="library"/> to <paramref name="folder"/>: the tilesets that are not the same objects as in
     /// <paramref name="saved"/> (all of them when it is null), the selected number, and no files for tilesets that are gone.
     /// </summary>
-    public static void Save(string folder, TilesetLibrary library, TilesetLibrary? saved)
+    /// <param name="folder">The folder of the library.</param>
+    /// <param name="library">The tilesets.</param>
+    /// <param name="saved">The library the files hold, or null when that is not known.</param>
+    /// <param name="numbers">
+    /// The numbers of the files this program read or wrote, kept between saves; null for those of a library just read.
+    /// </param>
+    public static void Save(string folder, TilesetLibrary library, TilesetLibrary? saved, List<int>? numbers = null)
     {
         ArgumentNullException.ThrowIfNull(library);
         Directory.CreateDirectory(folder);
-        NumberedFiles.SaveAll(folder, library.Sets, saved?.Sets ?? [], Extension, ProjectFile.SaveTileset);
-        if (saved is null || saved.Selected != library.Selected)
+        numbers ??= NumberedFiles.NumbersOf(saved?.Count ?? 0);
+        var before = numbers.ToArray();
+        NumberedFiles.SaveAll(folder, library.Sets, saved?.Sets ?? [], numbers, TilesetLibrary.MaxSets, Extension, ProjectFile.SaveTileset);
+        if (saved is null || before[saved.Selected] != numbers[library.Selected])
         {
-            NumberedFiles.WriteSelected(folder, library.Selected);
+            NumberedFiles.WriteSelected(folder, numbers[library.Selected]);
         }
     }
 }

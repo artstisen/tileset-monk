@@ -133,7 +133,8 @@ public sealed class ImageFileTests
     public void Load_PictureWithAColorProfile_GivesTheColorsItShows(SKEncodedImageFormat format)
     {
         using var profile = SKColorSpace.CreateRgb(SKColorSpaceTransferFn.Srgb, SKColorSpaceXyz.DisplayP3);
-        using var color = new SKPaint { Color = new SKColor(0xE6, 0x28, 0x1E) };
+        using var color = new SKPaint();
+        color.Color = new SKColor(0xE6, 0x28, 0x1E);
         using var photo = new SKBitmap(new SKImageInfo(16, 16, SKColorType.Rgba8888, SKAlphaType.Opaque, profile));
         using (var canvas = new SKCanvas(photo))
         {

@@ -34,6 +34,9 @@ public sealed partial class Session
     /// <summary>True when there is a source picture and the file is still there.</summary>
     public bool CanConvert => SourceImage is not null && File.Exists(SourceImage);
 
+    /// <summary>True when the file of the picture just converted was cut off.</summary>
+    public bool IsPictureIncomplete => _picture is var (path, picture) && path == SourceImage && picture.IsIncomplete;
+
     /// <summary>Converts the source picture again (after a change of the tiles or the preprocessing), as one undo step.</summary>
     public void Reconvert() => ReconvertWith(() => { });
 
@@ -103,8 +106,9 @@ public sealed partial class Session
     public int RowsForColumns(int columns)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(columns, 1);
-        var tiles = SourceImage is null ? Document.Tileset : Tiles;
-        if (SourceImage is not null && Rows is null && SourceSize() is var (width, height))
+        var converts = CanConvert;
+        var tiles = converts ? Tiles : Document.Tileset;
+        if (converts && Rows is null && SourceSize() is var (width, height))
         {
             return TileConverter.RowsFor(width, height, columns, tiles);
         }

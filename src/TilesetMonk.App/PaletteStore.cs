@@ -33,11 +33,18 @@ public static class PaletteStore
     /// palettes that are not the same objects as in <paramref name="saved"/> (all of them when it is null), the selected number
     /// when a saved palette is selected, and no files for palettes that are gone.
     /// </summary>
-    public static void Save(string folder, PaletteLibrary library, PaletteLibrary? saved)
+    /// <param name="folder">The folder of the palettes.</param>
+    /// <param name="library">The palettes.</param>
+    /// <param name="saved">The library the files hold, or null when that is not known.</param>
+    /// <param name="numbers">
+    /// The numbers of the files this program read or wrote, kept between saves; null for those of a library just read.
+    /// </param>
+    public static void Save(string folder, PaletteLibrary library, PaletteLibrary? saved, List<int>? numbers = null)
     {
         ArgumentNullException.ThrowIfNull(library);
         Directory.CreateDirectory(folder);
-        NumberedFiles.SaveAll(folder, [.. library.Saved], [.. saved?.Saved ?? []], Extension, Write);
+        numbers ??= NumberedFiles.NumbersOf(saved?.SavedCount ?? 0);
+        NumberedFiles.SaveAll(folder, [.. library.Saved], [.. saved?.Saved ?? []], numbers, PaletteLibrary.MaxSets, Extension, Write);
 
         // The selection is written when it moves among the saved palettes, also from the picture palette to the one after it
         // (whose position among the saved ones can equal the earlier one's).
@@ -46,7 +53,7 @@ public static class PaletteStore
             return;
         }
 
-        NumberedFiles.WriteSelected(folder, SavedSelected(library));
+        NumberedFiles.WriteSelected(folder, numbers[SavedSelected(library)]);
     }
 
     /// <summary>Reads a palette file: one <c>#rrggbb</c> color a line; blank lines are skipped.</summary>

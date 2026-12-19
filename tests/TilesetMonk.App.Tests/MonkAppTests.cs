@@ -420,7 +420,97 @@ public sealed class MonkAppTests : IDisposable
         Type(second, "tileset add");
         Type(second, "palette add");
 
-        Assert.Equal((3, 3), (SavedFiles(TilesetStore.FolderName, "*.tiles"), SavedFiles(PaletteStore.FolderName, "*.colors")));
+        Assert.Equal((4, 4), (SavedFiles(TilesetStore.FolderName, "*.tiles"), SavedFiles(PaletteStore.FolderName, "*.colors")));
+        var restarted = Start(out _);
+        Assert.Equal((4, 4), (restarted.Session.Library.Count, restarted.Session.Palettes.Count));
+    }
+
+    [Fact]
+    public void Step_DeleteThatIsPartlySavedAndUndone_LosesNoTileset()
+    {
+        // Replacing the second file fails, as when another program has it open, after the first one is written.
+        var app = Start(out _);
+        foreach (var command in (string[])["tileset add", "newtile x", "done", "tileset add", "newtile y", "done", "tileset 1"])
+        {
+            Type(app, command);
+        }
+
+        var second = Path.Combine(_folder, "data", TilesetStore.FolderName, "02.tiles");
+        File.Delete(second);
+        Directory.CreateDirectory(second);
+        Type(app, "tileset delete");
+        Directory.Delete(second);
+        Type(app, "undo");
+
+        var restarted = Start(out _);
+
+        Assert.Equal([24, 25, 26], restarted.Session.Library.Sets.Select(tiles => tiles.Count));
+    }
+
+    [Fact]
+    public void Step_SaveWhileAColorIsChosen_SavesTheColorShown()
+    {
+        var app = Start(out _);
+        var path = Path.Combine(_folder, "color.tmonk");
+        Type(app, "color 3");
+        app.Step(new KeyEvent(Key.Up));
+        var before = app.Session.Colors[3];
+
+        Type(app, $"save {path}");
+
+        Assert.NotEqual(before, app.Session.Colors[3]);
+        Assert.Contains(app.Session.Colors[3], ProjectFile.Load(path).Document.Palette.Colors);
+        Assert.False(app.Session.IsDirty);
+        app.Session.Undo();
+        Assert.Equal(before, app.Session.Colors[3]);
+    }
+
+    [Fact]
+    public void Start_DamagedTilesetAndAPicture_StillSaysThatTilesetsAreNotSaved()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_folder, "data", TilesetStore.FolderName)).FullName;
+        File.WriteAllText(Path.Combine(folder, "01.tiles"), "damaged");
+        var canvas = new CellCanvas(150, 48);
+        var app = new MonkApp(canvas, SavePicture("photo.png"), Path.Combine(_folder, "data"));
+
+        app.Start();
+
+        Assert.Contains("saved tilesets could not be read", Screen(canvas), StringComparison.Ordinal);
+        Assert.NotNull(app.Session.SourceImage);
+        Assert.Equal("damaged", File.ReadAllText(Path.Combine(folder, "01.tiles")));
+    }
+
+    [Fact]
+    public void Start_FilesLeftByAStoppedSave_AreRemoved()
+    {
+        Start(out _);
+        var left = Path.Combine(_folder, "data", TilesetStore.FolderName, $".01.tiles.{Guid.NewGuid():N}.tmp");
+        File.WriteAllText(left, "half");
+
+        Start(out _);
+
+        Assert.False(File.Exists(left));
+        Assert.Equal(1, SavedFiles(TilesetStore.FolderName, "*.tiles"));
+    }
+
+    [Fact]
+    public void Step_PictureCutOff_SaysSo()
+    {
+        var app = Start(out var canvas);
+        var noise = new RgbImage(64, 64);
+        for (var i = 0; i < 64 * 64; i++)
+        {
+            noise[i % 64, i / 64] = (uint)(i * 7919);
+        }
+
+        var path = Path.Combine(_folder, "cut.png");
+        ImageFile.SavePng(noise, path);
+        var bytes = File.ReadAllBytes(path);
+        File.WriteAllBytes(path, bytes[..(bytes.Length / 2)]);
+
+        Type(app, $"open {path}");
+
+        Assert.Contains("incomplete", Screen(canvas), StringComparison.Ordinal);
     }
 
     [Fact]
